@@ -126,6 +126,15 @@ with every address kept. On a phone its home page went from a Lighthouse speed s
 29 October 2026, the new site from its build before launch). Its writers now edit it with Markstage.
 [See the before and after](https://spcaeo.github.io/markstage/showcase/).
 
+## Moving from WordPress? Follow the step-by-step guide
+
+[**wp-to-markstage**](https://github.com/spcaeo/wp-to-markstage) is a free guide for moving a whole WordPress
+site to Markstage with an AI coding assistant, written so someone who does not write code can follow it. You download
+it, start the assistant and type *Start converting my WordPress site*. The assistant asks one question at a time,
+keeps every address and its SEO, adds the redirects and the sitemap, builds in international SEO from day one, and
+checks each page against the live one before it counts as done. Its tools are tested; the later steps (all pages,
+going live, a new look) are the plan, not yet proven on a full move.
+
 ---
 
 ## What's new
@@ -590,6 +599,11 @@ read-only in Source mode. Details: [docs/MDX.md](docs/MDX.md).
 **Can people without a GitHub account edit?**
 Yes. People sign in to Markstage with an email and password, with optional two-step sign-in, or through your
 single sign-on provider (OpenID Connect). Each save is still a git commit in their own name.
+
+**How do I move my WordPress site to Markstage?**
+Follow [wp-to-markstage](https://github.com/spcaeo/wp-to-markstage), a free step-by-step guide in which an AI coding
+assistant does the technical work and checks every page against the live one. Markstage can also import a whole site
+from WordPress on its own ([docs/API-IMPORT.md](docs/API-IMPORT.md)).
 
 **Is Markstage ready for production?**
 Markstage is pre-release and in active development. It is built and tested against a real 460-page Astro site, but
