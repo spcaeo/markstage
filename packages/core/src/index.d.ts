@@ -63,11 +63,11 @@ export function splitFrontmatter(text: string): { frontmatter: string; body: str
 /** Every URL a CommonMark renderer builds from this Markdown (links, autolinks, images, definitions; MDX: JSX href/src too). */
 export function markdownUrls(text: string, opts?: { mdx?: boolean }): string[];
 
-/** A prop of an MDX component: string, number and boolean are literals a writer may change; the rest is code. */
+/** A prop of an MDX component: string, number, boolean and json (a list or an object of plain data) are values a writer may change; the rest is code. */
 export interface MdxProp {
   name: string | null;
-  kind: 'string' | 'number' | 'boolean' | 'expression' | 'spread';
-  value: string | number | boolean;
+  kind: 'string' | 'number' | 'boolean' | 'json' | 'expression' | 'spread';
+  value: string | number | boolean | unknown[] | Record<string, unknown>;
 }
 /** An MDX file the converter will not open for editing: `mdx.line` (1-based, in the whole file) when known. */
 export class MdxError extends Error {

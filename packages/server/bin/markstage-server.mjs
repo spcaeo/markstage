@@ -20,8 +20,13 @@
 //   markstage-server media index [--dry]    the files already under the media folder, listed in place
 //   markstage-server import wordpress|ghost|prismic <export | --url … | --repo …> [--dry] --as <email>
 //                                           a whole site, as the Import screen does it (src/import/cli.mjs)
+//   markstage-server redirects import <file> [--from rankmath|redirection|ids] [--replace] [--dry] --as <email>
+//                                           import redirects from an SEO plugin's CSV or the importer's old-id list
 //   markstage-server translate --to <locale> [--only <collection,…>] [--include-translated] [--dry] --as <email>
 //                                           AI drafts of every entry in one region (src/translate/cli.mjs)
+//   markstage-server validate [<collection>[/<id>]] [--json]
+//                                           the site's Astro schema (config `schema: {astro}`) run on the entries on disk;
+//                                           exit 1 when one is refused (src/content/check-cli.mjs)
 //   markstage-server update [--check | --to vX.Y.Z | --rollback [--with-data]] [--remote origin]
 //                                           update this git checkout of Markstage (src/update.mjs)
 import fs from 'node:fs';
@@ -131,6 +136,9 @@ async function main() {
     } else if (cmd === 'import') {
       const { importCommand } = await import('../src/import/cli.mjs');
       process.exitCode = await importCommand(app, args);
+    } else if (cmd === 'redirects') {
+      const { redirectsCommand } = await import('../src/redirects/cli.mjs');
+      process.exitCode = await redirectsCommand(app, args);
     } else if (cmd === 'live') {
       // A deploy made outside Markstage (by hand, from CI, a ship script): say which commit is live now, so what
       // Markstage shows as live (env status, history's "live", health) and a rollback's step back are right.
@@ -143,11 +151,14 @@ async function main() {
         }
       }
       console.log(`Live: ${app.jobs.liveHead() ?? 'nothing recorded yet'}`);
+    } else if (cmd === 'validate') {
+      const { validateCommand } = await import('../src/content/check-cli.mjs');
+      process.exitCode = await validateCommand(app, args);
     } else if (cmd === 'translate') {
       const { translateCommand } = await import('../src/translate/cli.mjs');
       process.exitCode = await translateCommand(app, args);
     } else {
-      throw new Error(`Unknown command "${cmd}". Commands: serve, init, setup-code, reset-password, backup, live, forms import-wordpress, geoip update, env, library, media import, media index, import, translate.`);
+      throw new Error(`Unknown command "${cmd}". Commands: serve, init, setup-code, reset-password, backup, live, forms import-wordpress, geoip update, env, library, media import, media index, import, redirects import, translate, validate.`);
     }
   } finally {
     await app.close();

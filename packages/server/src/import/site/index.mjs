@@ -2,7 +2,7 @@
 // read, planned (a dry run: nothing written, nothing fetched but the source itself), then run as a job through the
 // same runs as the JSON import (POST import/:rid/run, GET import/:rid). Editors and up.
 //   POST /import/site            multipart {file, source, mapping?, siteUrl?, publicUrl?, rules?} (an export), or JSON
-//                                {source, from: 'api', url, user?, password? | url, key | repo, token?, endpoint?;
+//                                {source, from: 'api', url, user?, password?, via?: 'graphql' (endpoint?, seo?, fields?) | url, key | repo, token?, endpoint?;
 //                                mapping?, publicUrl?, rules?} -> 201 {run, plan}
 //   POST /import/:rid/replan     {mapping, rules?} -> 201 {run, plan}: the same source planned again with another
 //                                mapping (and the same converter rules, unless new ones are given)
@@ -14,11 +14,12 @@ import { DEFAULT_IMPORT_MAX } from '../../media/import.mjs';
 import { parseMultipart } from '../../library/multipart.mjs';
 import { HttpError, badRequest, conflict, forbidden, newId, nowIso } from '../../util.mjs';
 import { checkRules, isRuleError } from '../convert/rules.mjs';
-import { defaultFields } from './mapping.mjs';
+import { defaultFields, mediaOf } from './mapping.mjs';
 import { makeSitePlan, productName, sourceKey } from './plan.mjs';
 import { idsFileOf } from './run.mjs';
 import { readExportFile, readGhostApi, readPrismicApi, siteAddress } from './sources.mjs';
 import { readWordpressApi } from './wp-api.mjs';
+import { readWordpressGraphql } from './wp-graphql.mjs';
 
 const EXPIRES_MS = 60 * 60 * 1000;
 const SOURCES = ['wordpress', 'ghost', 'prismic'];
@@ -120,10 +121,13 @@ export function createSiteImport(app, entries, { mediaAt, load, runView, may }) 
       return keep(ctx, { bundle, mapping, product, from: 'file', name: String(input.name ?? '').slice(0, 200), rules });
     }
     let bundle;
-    if (product === 'wordpress') bundle = await readWordpressApi(app, { url: input.url, user: input.user, password: input.password, media: mapping.media === 'all' ? 'all' : 'used' });
+    const graphql = product === 'wordpress' && input.via === 'graphql';
+    if (product === 'wordpress' && input.via !== undefined && input.via !== null && !['rest', 'graphql'].includes(input.via)) throw new HttpError(422, 'invalid', 'via is "rest" (the REST API, the default) or "graphql" (the WPGraphQL plugin).', { field: 'via' });
+    if (graphql) bundle = await readWordpressGraphql(app, { url: input.url, endpoint: input.endpoint, user: input.user, password: input.password, seo: input.seo, fields: input.fields, media: mediaOf(mapping.media).which });
+    else if (product === 'wordpress') bundle = await readWordpressApi(app, { url: input.url, user: input.user, password: input.password, media: mediaOf(mapping.media).which });
     else if (product === 'ghost') bundle = await readGhostApi(app, { url: input.url, key: input.key, permalink: mapping.permalink });
     else bundle = await readPrismicApi(app, { repo: input.repo, token: input.token, endpoint: input.endpoint, siteUrl: input.siteUrl, fields: input.fields, routes: input.routes, slices: mapping.slices });
-    const name = product === 'prismic' ? `${input.repo} (Prismic API)` : `${new URL(siteAddress(input.url)).host} (${product === 'ghost' ? 'Content API' : 'REST API'})`;
+    const name = product === 'prismic' ? `${input.repo} (Prismic API)` : `${new URL(siteAddress(input.url)).host} (${product === 'ghost' ? 'Content API' : graphql ? 'GraphQL' : 'REST API'})`;
     return keep(ctx, { bundle, mapping, product, from: 'api', name, rules });
   }
 

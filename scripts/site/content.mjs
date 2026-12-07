@@ -37,6 +37,20 @@ export const DOC_GROUPS = [
         summary: 'What the head kit builds: a Markdown copy of every page, the OKF bundle, llms.txt, RSS feeds and analytics tags by ID, all set in Site settings.',
       },
       {
+        id: 'redirects',
+        file: 'REDIRECTS.md',
+        title: 'Redirects: a built-in store and import',
+        seo: 'Redirects in Markstage: Store, Build Files and Import',
+        summary: 'Keep old addresses in one file in your repo, manage them in the editor, get _redirects, an nginx map and redirect pages at build, and import Rank Math lists.',
+      },
+      {
+        id: 'design-tokens',
+        file: 'DESIGN-TOKENS.md',
+        title: 'Design tokens: the check that keeps the pickers honest',
+        seo: 'Design Token Check: markstage check tokens',
+        summary: 'markstage check tokens finds colours and sizes typed into a component, var() names nothing defines and component colours that skip the semantic layer.',
+      },
+      {
         id: 'deploy',
         file: 'DEPLOY.md',
         title: 'Deploying Markstage',
@@ -124,6 +138,8 @@ export const DOC_GROUPS = [
       { id: 'api-integrations', file: 'API-INTEGRATIONS.md', title: 'Integration fields', seo: 'Markstage Integration Fields: Choices from Other Systems', summary: 'A Post settings choice whose options come from another system, such as a product catalogue or a CRM’s plans, fetched from a JSON address on a schedule.' },
       { id: 'api-preview', file: 'API-PREVIEW.md', title: 'Preview render', seo: 'Markstage Preview: Unsaved Changes on the Real Page', summary: 'How Markstage shows a page with unsaved changes on the site’s own dev server, on an origin of its own, so author HTML never runs with the editor’s session.' },
       { id: 'api-edit', file: 'API-EDIT.md', title: 'Section gallery and “Edit this page”', seo: 'Section Gallery and Edit This Page Links in Markstage', summary: 'Every section type the site’s pages use, drawn by the site’s own components, and an “Edit this page” link on the live site for people signed in to Markstage.' },
+      { id: 'api-schema', file: 'API-SCHEMA.md', title: 'Field types from zod schemas', seo: 'Field Types from Astro Zod Schemas in Markstage', summary: 'Read the site’s own Astro content schemas, so the editor shows dropdowns, every section type and known defaults, and a free command checks each entry.' },
+      { id: 'settings-page', file: 'SETTINGS-PAGE.md', title: 'Site settings as a page', seo: 'Edit the Header, Footer and Pop-ups on the Real Page', summary: 'Open the settings file that holds the header, the footer and the pop-ups on a real page of the site, so an editor changes them where they stand.' },
     ],
   },
 ];

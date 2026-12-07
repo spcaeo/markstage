@@ -43,12 +43,44 @@ for Markdown.
 | `<Callout type="tip">` with text inside | A component that holds text | A card with its name and settings. The text inside is typed in like any other text. |
 | `<Chart data={saves} height={160} />` | A component | A card with its name and settings. |
 | A setting written as text, a number or on/off: `type="tip"`, `height={160}`, `animate` | A literal prop | Changed in the side panel (click the card). The save rewrites only that value, in its own quote style. |
+| A list or a group written as plain data: `items={[{ q: 'Why?', a: 'Because.' }]}`, `cta={{ label: 'Go', href: '/go/' }}`, `tags={['a', 'b']}` | A data prop | Changed in the side panel as rows (one row for each item, one box for each field): edit the words, add, move, duplicate or delete a row. See "Lists and groups" below. |
 | A setting that is code: `data={saves}`, `{...props}` | An expression prop | Shown read-only in the side panel, with a copy button. |
 | `{year}` or `{/* a note */}` on its own line | An expression | A quiet locked line with the code shown. |
 | `<Badge>New</Badge>` inside a sentence | Inline JSX | One token, kept as written. The words around it are edited as usual. |
 
 Inside a sentence, a few tags are simply formatting: `<strong>`, `<b>`, `<em>`, `<i>`, `<del>` and `<s>` with no
 attributes are bold, italic and strikethrough; `<br />` is a line break; a plain `<a href="…">` is a link.
+
+### Lists and groups
+
+A setting whose value is only data (text, numbers, `true`, `false`, `null`, and lists and objects of those) is not
+code, so a writer can change it. Imported FAQs, cards and technology rows are written this way:
+
+```mdx
+<Faq
+  items={[
+    { q: 'What does it cost?', a: 'Nothing to start.' },
+    { q: 'Can I cancel?', a: 'Any time.' },
+  ]}
+/>
+```
+
+Click the card and the side panel shows **items** as rows: one row for each item, with a box for each field (`q`, `a`).
+A row can be dragged, moved, duplicated or deleted, and **Add item** makes a new one with the same fields, empty. A
+group of fields (`cta={{ label: 'Go', href: '/go/' }}`) is one box for each field; a list of plain words
+(`tags={['a', 'b']}`) is one row for each word. A number stays a number, and `true` or `false` is a choice.
+
+What is written:
+
+- **Changing the words of one field** rewrites only that text, in its own quote style (`'` stays `'`). The rest of the list
+  is not touched, so the git diff is that one line.
+- **Adding, moving, duplicating or deleting a row** writes the whole list again, in the style of the old one: its quotes,
+  keys with or without quotes (`q:` or `"q":`), one line or a row each, a trailing comma, the indent. A list with a
+  comment inside it is kept read-only, so no comment is lost.
+- Only data is ever written, never code: a list that holds a name, a call (`items={getItems()}`), a spread, a computed key
+  or a template with `${}` stays an expression, read-only. A list of lists, or an item with a list inside it, is shown
+  read-only too (change it in Source mode). An empty list `items={[]}` is read-only as well, because the fields of its
+  items are not known yet.
 
 ### What stays read-only, and why
 
@@ -69,7 +101,7 @@ they show as typed and the file still builds.
 
 ### Roles
 
-A contributor (and any role without the raw HTML right) may change words and literal settings, and may remove a
+A contributor (and any role without the raw HTML right) may change words, literal settings and lists or groups of data, and may remove a
 component like any block. Adding or changing code is refused with "Your role cannot add or change code or raw HTML
 in an MDX file. Ask an editor." Editors and above may change the code in Source mode.
 
@@ -112,10 +144,13 @@ reads as code, so they are not offered there; an image has no caption or width s
 - A changed literal prop is written in place: the reader finds that attribute's value in the original tag and
   replaces just it. A string keeps its quote (`"` or `'`; that quote inside the value becomes `&quot;` or `&#39;`).
   A number or a boolean is written as `{n}`, a bare flag turned off as `={false}`.
+- A list or group of data is read from the code's syntax tree, so a name, a call, a spread or a computed key is never
+  taken for data. A changed leaf is written in place; a changed shape is written again by `mdx-literal.mjs`, which writes
+  only text, numbers, `true`, `false`, `null`, lists and plain objects (never a function, `NaN` or a `__proto__` key).
 - When a file opens, Markstage checks that writing it back with no edit gives the same bytes. If not, the file is
   treated as unreadable (above), so a save can never quietly change code.
 
 Tests: `packages/core/test/mdx.test.mjs` (a corpus of MDX files: byte-identical round trips, one-paragraph edits,
-prop edits, files refused), `packages/editor/test/mdx.test.ts` (the cards and the side panel's settings),
+prop edits, files refused), `packages/editor/test/mdx.test.ts` (the cards and the side panel's settings, rows included), `packages/core/test/mdx-lists.test.mjs` (lists and groups of data), `packages/server/e2e/mdx-lists.e2e.mjs` (a FAQ edited as rows in a browser),
 `packages/server/test/mdx.test.mjs` (the collection on the server) and `packages/server/e2e/mdx.e2e.mjs` (the
 example guide in a browser: a paragraph and the Callout's type edited, and the git diff is exactly those two lines).

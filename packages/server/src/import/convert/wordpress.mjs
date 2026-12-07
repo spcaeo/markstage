@@ -8,13 +8,14 @@
 // ?attachment_id=<id>, an author's archive. Every post type that is content comes in (custom ones too, with their
 // ACF fields); a hierarchical one keeps its parent's path. Pure.
 import { decodeEntities, hostsOf, isoOf, plainText, seoText } from './bundle.mjs';
+import { phpValue } from './php.mjs';
 import { wpContentToHtml } from './wp-content.mjs';
 import { attr, closeOf, elements, field } from './xml.mjs';
 
 // post types that are WordPress's own machinery, not content
 const MACHINERY = /^(?:attachment|revision|nav_menu_item|custom_css|customize_changeset|oembed_cache|user_request|wp_block|wp_template|wp_template_part|wp_global_styles|wp_navigation|wp_font_family|wp_font_face|wpcf7_contact_form|feedback|acf-field|acf-field-group|elementor_library|jp_[\w-]+|wp_[\w-]+)$/;
 const STATUS = { publish: 'published', future: 'scheduled', draft: 'draft', pending: 'draft', private: 'private' };
-const SEO_KEYS = { title: ['_yoast_wpseo_title', 'rank_math_title'], description: ['_yoast_wpseo_metadesc', 'rank_math_description'], canonical: ['_yoast_wpseo_canonical', 'rank_math_canonical_url'], image: ['_yoast_wpseo_opengraph-image', 'rank_math_facebook_image'] };
+const SEO_KEYS = { title: ['_yoast_wpseo_title', 'rank_math_title'], description: ['_yoast_wpseo_metadesc', 'rank_math_description'], canonical: ['_yoast_wpseo_canonical', 'rank_math_canonical_url'], image: ['_yoast_wpseo_opengraph-image', 'rank_math_facebook_image'], robots: ['rank_math_robots'], focus: ['rank_math_focus_keyword', '_yoast_wpseo_focuskw'] };
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 /** WordPress post types that are its machinery, not content (menus, revisions, templates, forms, field groups). */
 export const isMachinery = (type) => MACHINERY.test(String(type ?? ''));
@@ -41,9 +42,26 @@ function seoOf(meta, { title, site, excerpt }, head = null) {
   const image = pick(SEO_KEYS.image)?.trim();
   if (canonical) out.canonical = canonical;
   if (image) out.image = image;
-  if (head) for (const k of ['title', 'description', 'robots', 'image', 'canonical']) if (head[k]) out[k] = head[k];
+  // Rank Math's robots (a PHP list of choices in an export, a list or a text through the REST API) and focus keywords
+  const robots = robotsOf(meta[SEO_KEYS.robots[0]]);
+  if (robots) out.robots = robots;
+  const focus = keywordsOf(pick(SEO_KEYS.focus));
+  if (focus.length) out.focusKeywords = focus;
+  if (head) for (const k of ['title', 'description', 'robots', 'image', 'canonical', 'focusKeywords']) if (head[k]?.length) out[k] = head[k];
   for (const k of Object.keys(out)) if (!out[k]) delete out[k];
   return Object.keys(out).length ? { title: out.title ?? null, description: out.description ?? null, ...out } : null;
+}
+
+/** Rank Math's robots meta as the words a robots tag has ("index, follow"), or null. */
+function robotsOf(v) {
+  const list = typeof v === 'string' ? (phpValue(v) ?? v) : v;
+  const words = (Array.isArray(list) ? list : typeof list === 'string' ? list.split(',') : []).map((x) => String(x).trim()).filter((x) => /^[a-z][a-z0-9:-]*$/i.test(x));
+  return words.length ? words.join(', ') : null;
+}
+
+/** A focus keyword meta (Rank Math keeps several, comma-separated, the first the main one) as a list. */
+function keywordsOf(v) {
+  return typeof v === 'string' ? v.split(',').map((x) => x.trim()).filter(Boolean) : [];
 }
 
 /** The ACF fields of an export's post: a meta key whose "_<key>" twin names an ACF field (field_…). */
@@ -51,6 +69,17 @@ function acfOfMeta(meta) {
   const out = {};
   for (const [k, v] of Object.entries(meta)) if (!k.startsWith('_') && /^field_[0-9a-f]+$/i.test(String(meta[`_${k}`] ?? ''))) out[k] = v;
   return Object.keys(out).length ? out : null;
+}
+
+/** The meta a mapping may name: text, numbers and lists (a PHP-serialized value read), never WordPress's own bookkeeping. */
+function metaOf(meta) {
+  const out = {};
+  for (const [k, v] of Object.entries(isObj(meta) ? meta : {})) {
+    if (k === '__proto__' || /^_(?:edit_|wp_|oembed|thumbnail_id|pingme|encloseme)/.test(k)) continue;
+    const value = typeof v === 'string' ? (phpValue(v) ?? v) : v;
+    if (['string', 'number', 'boolean'].includes(typeof value) || Array.isArray(value) || isObj(value)) out[k] = value;
+  }
+  return out;
 }
 
 /** The path of a page address, or null (a ?p= link, another kind of address). */
@@ -128,6 +157,8 @@ function itemsOf(posts, { attachments, site }) {
       notes,
       parent: p.parent ? (byId.has(String(p.parent)) ? sid(byId.get(String(p.parent))) : `${p.type === 'page' ? 'page' : 'post'}-${p.parent}`) : null,
       acf: isObj(p.acf) ? p.acf : acfOfMeta(p.meta ?? {}),
+      // the post's other meta, for `meta.<key>` in the mapping (a PHP-serialized value is read as the list it holds)
+      meta: metaOf(p.meta),
     };
   });
 }

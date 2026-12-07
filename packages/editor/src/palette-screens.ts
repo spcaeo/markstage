@@ -27,7 +27,7 @@ const WORDS: Record<string, string> = {
   releases: 'go live release publish together launch',
   jobs: 'scheduled history jobs publishing builds log queue',
   settings: 'site settings locks alerts tokens rules roles options preferences',
-  searchAi: 'markdown llms.txt llms okf ai tools feed feeds rss search engines assistants',
+  searchAi: 'markdown llms.txt llms okf ai tools feed feeds rss search engines assistants social share card twitter x handle favicon icon share picture og image site name language organization company logo structured data schema json-ld sitemap robots.txt crawler bot gptbot claudebot disallow',
   tracking: 'tracking analytics google tag manager gtm ga4 ahrefs skald plausible',
   translations: 'languages regions locales translate',
   users: 'people access users team invite roles accounts',
@@ -62,7 +62,7 @@ const PARTS: ScreenHit[] = [
 
 /** The parts of the head kit (config `head`): only a site that uses it has them. */
 const HEAD_PARTS: (ScreenHit & { words: string })[] = [
-  { label: 'Site settings · Search & AI', href: '#/settings/search-ai', hint: 'Markdown copies, llms.txt, feeds', words: '' },
+  { label: 'Site settings · Search & AI', href: '#/settings/search-ai', hint: 'Markdown copies, llms.txt, feeds, social card', words: '' },
   { label: 'Site settings · Tracking', href: '#/settings/tracking', hint: 'analytics and tag IDs', words: '' },
 ];
 

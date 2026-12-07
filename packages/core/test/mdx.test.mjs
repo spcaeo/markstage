@@ -91,7 +91,7 @@ test('the code becomes locked nodes; prose stays prose', () => {
   ]);
   assert.equal(callout.content[0].type, 'paragraph', 'the children are prose');
   const chart = find(doc, 'mdxComponent', 'Chart');
-  assert.deepEqual(chart.attrs.props.map((p) => [p.name, p.kind, p.value]), [['data', 'expression', '[3, 5, 8]'], ['height', 'number', 240], ['animate', 'boolean', true]]);
+  assert.deepEqual(chart.attrs.props.map((p) => [p.name, p.kind, p.value]), [['data', 'json', [3, 5, 8]], ['height', 'number', 240], ['animate', 'boolean', true]]);
   assert.equal(find(doc, 'mdxComponent', 'Note.Small').attrs.props[0].kind, 'spread');
   // nested JSX: Tab cards inside the Tabs card
   assert.equal(find(doc, 'mdxContainer', 'Tabs').content[0].type, 'mdxContainer');
@@ -153,7 +153,8 @@ test('expression and spread props cannot be changed through the props', () => {
   const text = fixture('docs-page.mdx');
   const { doc } = mdx.mdToDoc(text);
   const chart = find(doc, 'mdxComponent', 'Chart');
-  chart.attrs.props[0].value = 'alert(1)';
+  // a list of data is a json setting (docs/MDX.md "Lists and groups"): only data can be written into it
+  chart.attrs.props[0].value = () => 'alert(1)';
   find(doc, 'mdxComponent', 'Note.Small').attrs.props[0].value = '...other';
   assert.equal(mdx.docToMd(doc, text), text);
 });
@@ -219,8 +220,10 @@ test('the code of an MDX file counts as code for the raw-HTML rule, its literal 
   assert.ok(before.some((c) => c.startsWith('import ')));
   find(doc, 'mdxContainer', 'Callout').attrs.props[0].value = 'warning';
   assert.deepEqual(rawHtmlOf(doc), before, 'a literal prop is not code');
-  find(doc, 'mdxComponent', 'Chart').attrs.props[0].value = 'other';
-  assert.notDeepEqual(rawHtmlOf(doc), before, 'an expression is');
+  find(doc, 'mdxComponent', 'Chart').attrs.props[0].value = [1, 2];
+  assert.deepEqual(rawHtmlOf(doc), before, 'a list of data is not code');
+  find(doc, 'mdxComponent', 'Note.Small').attrs.props[0].value = '...other';
+  assert.notDeepEqual(rawHtmlOf(doc), before, 'a spread is');
   assert.deepEqual(rawHtmlOf(doc, { mdx: false }), [], 'only HTML');
 });
 

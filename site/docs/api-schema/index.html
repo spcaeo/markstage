@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Field Types from Astro Zod Schemas in Markstage</title>
+    <meta name="description" content="Read the site’s own Astro content schemas, so the editor shows dropdowns, every section type and known defaults, and a free command checks each entry." />
+    <link rel="canonical" href="https://spcaeo.github.io/markstage/docs/api-schema/" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e1a0b" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Markstage" />
+    <meta property="og:title" content="Field Types from Astro Zod Schemas in Markstage" />
+    <meta property="og:description" content="Read the site’s own Astro content schemas, so the editor shows dropdowns, every section type and known defaults, and a free command checks each entry." />
+    <meta property="og:url" content="https://spcaeo.github.io/markstage/docs/api-schema/" />
+    <meta property="og:image" content="https://spcaeo.github.io/markstage/og/docs.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Markstage documentation: set up, write, deploy and run the editor." />
+    <meta property="og:locale" content="en_US" />
+    <meta property="article:modified_time" content="2026-11-03" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Field Types from Astro Zod Schemas in Markstage" />
+    <meta name="twitter:description" content="Read the site’s own Astro content schemas, so the editor shows dropdowns, every section type and known defaults, and a free command checks each entry." />
+    <meta name="twitter:image" content="https://spcaeo.github.io/markstage/og/docs.png" />
+    <meta name="twitter:image:alt" content="Markstage documentation: set up, write, deploy and run the editor." />
+    <link rel="icon" href="../../favicon.ico" sizes="32x32" />
+    <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../../apple-touch-icon.png" />
+    <link rel="alternate" type="text/plain" title="Markstage for AI assistants" href="../../llms.txt" />
+    <link rel="preload" href="../../fonts/figtree.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="../../fonts/bricolage-grotesque-800.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="../../styles.css" />
+
+    <script src="../../enhance.js" defer></script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://spcaeo.github.io/markstage/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Docs",
+          "item": "https://spcaeo.github.io/markstage/docs/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Field types from zod schemas",
+          "item": "https://spcaeo.github.io/markstage/docs/api-schema/"
+        }
+      ]
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "TechArticle",
+      "headline": "Field Types from Astro Zod Schemas in Markstage",
+      "description": "Read the site’s own Astro content schemas, so the editor shows dropdowns, every section type and known defaults, and a free command checks each entry.",
+      "url": "https://spcaeo.github.io/markstage/docs/api-schema/",
+      "inLanguage": "en",
+      "dateModified": "2026-11-03",
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "Markstage",
+        "url": "https://spcaeo.github.io/markstage/"
+      },
+      "about": {
+        "@type": "SoftwareApplication",
+        "name": "Markstage",
+        "url": "https://spcaeo.github.io/markstage/"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Space-O Technologies",
+        "url": "https://www.spaceo.ca",
+        "email": "rp@spaceo.ca",
+        "founder": {
+          "@type": "Person",
+          "name": "Rakesh Patel"
+        }
+      }
+    }
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="topbar">
+      <div class="wrap topbar-row">
+        <a class="brand" href="../../" aria-label="Markstage, home"><svg class="logo" viewBox="0 0 32 32" width="40" height="40" aria-hidden="true" focusable="false"><rect class="lt" width="32" height="32" rx="9"/><path class="ls" fill="none" stroke-width="4.2" stroke-linecap="round" d="M8.6 23.75 15.9 8.25"/><rect class="lc" x="21" y="8" width="4" height="16" rx="1.4"/></svg><span class="brand-text"><span class="brand-name">markstage</span><span class="brand-tag">Type it. Ship it.</span></span></a>
+        <nav id="main-nav" class="main-nav" aria-label="Main">
+          <a href="../../features/">Features</a>
+          <a href="../../ai/">AI &amp; MCP</a>
+          <a href="../../compare/">Compare</a>
+          <a href="../../showcase/">Showcase</a>
+          <a href="../../docs/" aria-current="page">Docs</a>
+        </nav>
+        <div class="topbar-end">
+          <a class="gh-btn" href="https://github.com/spcaeo/markstage" target="_blank" rel="noopener" aria-label="Star Markstage on GitHub"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg><span>Star<span class="gh-long"> on GitHub</span></span><span class="gh-count" data-repo="spcaeo/markstage"></span></a>
+          <button type="button" class="menu-btn" aria-expanded="false" aria-controls="main-nav" aria-label="Menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="wrap doc-layout">
+      <aside class="docs-nav" aria-label="Docs topics"><div class="docs-group"><p class="docs-group-title">Guides</p><ul><li><a href="../../docs/writing/">Writing with Markstage</a></li><li><a href="../../docs/config/">markstage.config: every key</a></li><li><a href="../../docs/head-kit/">Markdown for AI tools, feeds and tracking</a></li><li><a href="../../docs/redirects/">Redirects: a built-in store and import</a></li><li><a href="../../docs/design-tokens/">Design tokens: the check that keeps the pickers honest</a></li><li><a href="../../docs/deploy/">Deploying Markstage</a></li><li><a href="../../docs/scaling/">Several server processes on one data dir</a></li><li><a href="../../docs/docker/">Markstage with Docker</a></li><li><a href="../../docs/starter/">The starter site</a></li><li><a href="../../docs/import/">Importing a site from WordPress, Ghost or Prismic</a></li><li><a href="../../docs/operations/">Running a site, task by task</a></li><li><a href="../../docs/canvas-fidelity/">The canvas and the real page</a></li><li><a href="../../docs/environments/">Environments: local, staging, production</a></li><li><a href="../../docs/security/">Markstage server: security</a></li></ul></div><div class="docs-group"><p class="docs-group-title">API and integrations</p><ul><li><a href="../../docs/api/">Markstage API (contract)</a></li><li><a href="../../docs/mdx/">Editing MDX</a></li><li><a href="../../docs/api-mcp/">The MCP server: AI agents</a></li><li><a href="../../docs/api-ai/">AI suggestions</a></li><li><a href="../../docs/api-library/">The Library</a></li><li><a href="../../docs/api-releases/">Releases and share links</a></li><li><a href="../../docs/api-env/">Environments API</a></li><li><a href="../../docs/api-links/">Topics and internal links</a></li><li><a href="../../docs/api-page-types/">Page frames and page types</a></li><li><a href="../../docs/api-authors/">Authors</a></li><li><a href="../../docs/api-roles/">Custom roles</a></li><li><a href="../../docs/api-permissions/">Permissions</a></li><li><a href="../../docs/api-sso/">Single sign-on (OpenID Connect)</a></li><li><a href="../../docs/api-webhooks/">Webhooks</a></li><li><a href="../../docs/api-import/">Importing entries and media</a></li><li><a href="../../docs/api-inbox/">Forms, messages and alerts</a></li><li><a href="../../docs/api-translations/">Translation status</a></li><li><a href="../../docs/api-integrations/">Integration fields</a></li><li><a href="../../docs/api-preview/">Preview render</a></li><li><a href="../../docs/api-edit/">Section gallery and “Edit this page”</a></li><li><a href="../../docs/api-schema/" aria-current="page">Field types from zod schemas</a></li><li><a href="../../docs/settings-page/">Site settings as a page</a></li></ul></div></aside>
+      <article class="doc">
+        <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Home</a></li><li><a href="../../docs/">Docs</a></li><li aria-current="page">Field types from zod schemas</li></ol></nav>
+        <h1>Field types from zod schemas</h1>
+        <p class="lead left">Read the site’s own Astro content schemas, so the editor shows dropdowns, every section type and known defaults, and a free command checks each entry.</p>
+        <nav class="toc" aria-label="On this page"><p class="docs-group-title">On this page</p><ul><li><a href="#turn-it-on">Turn it on</a></li><li><a href="#what-each-zod-type-becomes">What each zod type becomes</a></li><li><a href="#what-a-save-writes">What a save writes</a></li><li><a href="#the-free-check">The free check</a></li></ul></nav>
+        <div class="prose">
+<p>A JSON page (a page made of sections) needs to know its field types: which field is a choice, which is a picture,
+which section kinds exist. Markstage can read them from a Keystatic config (docs/API.md &quot;Field schema&quot;). A site without
+Keystatic already describes its content in <code>src/content.config.ts</code>, in zod, so Markstage can read that instead. Without
+either, the editor guesses the types from the data: a choice is free text, &quot;Add section&quot; offers only the section types
+already on the page, and no default is known.</p>
+<h2 id="turn-it-on">Turn it on</h2>
+<p>In <code>markstage.config</code>:</p>
+<pre data-lang="js"><code class="language-js">export default {
+  collections: [{ id: 'pages', format: 'json', dir: 'src/content/pages', fields: { url: 'uri' } }],
+  schema: { astro: true },
+};</code></pre>
+<ul><li><code>schema: { astro: true }</code> reads <code>src/content.config.ts</code> (also <code>.mts</code>, <code>.js</code>, <code>.mjs</code>, and Astro's older
+<code>src/content/config.ts</code>). <code>schema: { astro: './path/to/content.config.ts' }</code> names the file.</li><li>Name <code>keystatic</code> or <code>astro</code>, not both.</li><li>Each JSON collection takes the content-config collection with the same name, else the one named like its folder
+(<code>src/content/pages</code> is <code>pages</code>). <code>schema: { astro: true, collections: { pages: 'landingPages' } }</code> names one by hand.</li><li>It works the same in <code>astro dev</code> and on the Markstage server. Restart the server after changing the config; <code>astro dev</code>
+reads a changed content config by itself.</li><li>Zod 3 and zod 4 are both read. The config may be TypeScript: Node 22.18 and newer strip the types by themselves, older
+Node versions (22.13 and up) are helped by Markstage. A schema may be a function of Astro's <code>{ image }</code>.</li></ul>
+<p>Astro's <code>astro:content</code> module only exists inside Astro's own build, so Markstage answers it with a small stand-in
+made from the site's own zod (<code>astro/zod</code>, else <code>zod</code>): <code>defineCollection</code>, <code>z</code>, <code>reference</code> and <code>image</code>. Nothing else
+of <code>astro:content</code> (<code>getCollection</code> and so on) runs while the config is read.</p>
+<h2 id="what-each-zod-type-becomes">What each zod type becomes</h2>
+<div class="table-wrap"><table><thead><tr><th scope="col">In zod</th><th scope="col">In the editor</th></tr></thead><tbody><tr><td><code>z.string()</code></td><td>text; <code>.url()</code> a link, <code>.max(200)</code> or more a text area, <code>z.iso.date()</code> or <code>z.date()</code> a date</td></tr><tr><td><code>z.number()</code>, <code>.int()</code></td><td>number</td></tr><tr><td><code>z.boolean()</code></td><td>checkbox</td></tr><tr><td><code>z.enum([...])</code>, a union of <code>z.literal</code></td><td>a dropdown</td></tr><tr><td><code>z.object({ src, alt })</code>, <code>{ href, text }</code></td><td>an image, a link; any other object is a group of fields</td></tr><tr><td><code>z.array(x)</code></td><td>a list</td></tr><tr><td><code>z.discriminatedUnion('discriminant', [z.object({ discriminant: z.literal('hero'), value: heroSchema }), ...])</code></td><td>the section kinds: &quot;Add section&quot; offers every one, also on a page that has none yet</td></tr><tr><td><code>image()</code> (Astro's helper), <code>reference('authors')</code></td><td>an image picker, a pick from that collection's entries</td></tr><tr><td><code>.optional()</code>, <code>.nullable()</code>, <code>.default(x)</code>, <code>.describe(text)</code></td><td>may be missing, may be null, what a new item starts with, a hint under the field</td></tr><tr><td>anything else (<code>z.record</code>, a flat union, a union of numbers)</td><td>shown as stored, read-only</td></tr></tbody></table></div>
+<ul><li>A section list is read when every option is <code>{ &lt;tag&gt;: z.literal(kind), &lt;key&gt;: schema }</code> with the same one other key,
+stored as <code>{ &quot;discriminant&quot;: &quot;hero&quot;, &quot;value&quot;: {...} }</code>. Options with several flat fields are not a section list; the
+field is shown read-only.</li><li><code>options</code> (next to <code>astro</code>) is as for the Keystatic adapter: <code>rich</code>, <code>multiline</code> and <code>roles</code>, each called with the
+zod schema and the dotted path (<code>pages.sections.*.value.lead</code>). A relationship needs no <code>options.collections</code>, because
+<code>reference('authors')</code> names the collection.</li></ul>
+<h2 id="what-a-save-writes">What a save writes</h2>
+<p>Inserted values take the schema's key order. A field that may be missing (<code>.optional()</code>, <code>.default(x)</code>) is left out of
+the file when it holds nothing, or a plain value equal to its default, because zod fills it in. A list or an object
+that may be missing stays, since adding to a list needs it there. A required field keeps its empty value, so the
+editor shows what is still to be filled in. In the editor, a choice that is required has no &quot;(none)&quot;, and a missing
+choice shows its default.</p>
+<h2 id="the-free-check">The free check</h2>
+<p>The same schema is a check. <code>markstage-server validate [&lt;collection&gt;[/&lt;id&gt;]] [--json]</code> runs it on the entries on disk
+and prints each refused field with its path:</p>
+<pre><code>pages/home
+  sections.0.value.tone: Invalid option: expected one of &quot;light&quot;|&quot;dark&quot;
+1 entry checked, 1 refused by the schema.</code></pre>
+<p>The exit code is 1 when any entry is refused, so it fits a pre-commit hook or CI. It checks only JSON collections that
+have a schema (the others are named in the last line). It never blocks a save: an empty heading on a section just
+added is not an error while the writer is still typing; the site's own build stays the final check.</p>
+<p>For code: <code>@markstage/core/json/zod</code> has <code>loadAstroContent(file, options)</code>, which gives <code>{ described, policy,
+validate(collection, data) }</code>, and <code>zodSchema(collections, options, { image })</code> for a collections object you already
+have.</p>
+        </div>
+        <p class="small muted">Source: <a href="https://github.com/spcaeo/markstage/blob/main/docs/API-SCHEMA.md" target="_blank" rel="noopener">docs/API-SCHEMA.md</a> on GitHub. Something unclear? <a href="https://github.com/spcaeo/markstage/issues" target="_blank" rel="noopener">Open an issue</a>.</p>
+        <nav class="pager" aria-label="More docs">
+          <a class="prev" href="../api-edit/"><span class="small muted">Previous</span>Section gallery and “Edit this page”</a>
+          <a class="next" href="../settings-page/"><span class="small muted">Next</span>Site settings as a page</a>
+        </nav>
+      </article>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap footer-grid">
+        <div>
+          <p class="footer-brand"><a class="brand" href="../../" aria-label="Markstage, home"><svg class="logo" viewBox="0 0 32 32" width="40" height="40" aria-hidden="true" focusable="false"><rect class="lt" width="32" height="32" rx="9"/><path class="ls" fill="none" stroke-width="4.2" stroke-linecap="round" d="M8.6 23.75 15.9 8.25"/><rect class="lc" x="21" y="8" width="4" height="16" rx="1.4"/></svg><span class="brand-text"><span class="brand-name">markstage</span><span class="brand-tag">Type it. Ship it.</span></span></a></p>
+          <p class="muted">Writers edit your Astro site on its real page; the content stays Markdown and JSON in git. Built by Space-O Technologies for its own site, free to self-host.</p>
+          <p class="muted small">Contact: <span class="copyable"><span class="copyable-value">rp@spaceo.ca</span><button type="button" class="icon-btn copy-btn" data-copy="rp@spaceo.ca" aria-label="Copy email address" title="Copy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M9 9h10v10H9zM5 15V5h10"/></svg></button><a class="icon-btn" href="mailto:rp@spaceo.ca" target="_blank" rel="noopener" aria-label="Open email address in a new tab" title="Open in a new tab"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></span></p>
+        </div>
+        <nav aria-label="Footer" class="footer-cols">
+          <div>
+            <p class="footer-head">Product</p>
+            <a href="../../features/">Features</a>
+            <a href="../../ai/">AI and MCP</a>
+            <a href="../../demo/">Live demo</a>
+            <a href="../../#install">Install</a>
+            <a href="../../compare/">Compare</a>
+            <a href="../../alternatives/">Alternatives</a>
+            <a href="../../faq/">FAQ</a>
+            <a href="../../glossary/">Glossary</a>
+            <a href="../../why/">Why we built it</a>
+            <a href="../../showcase/">Showcase</a>
+            <a href="../../roadmap/">Roadmap</a>
+          </div>
+          <div>
+            <p class="footer-head">Docs</p>
+            <a href="../../docs/">All docs</a>
+            <a href="../../docs/writing/">Writing with Markstage</a>
+            <a href="../../docs/config/">Site config</a>
+            <a href="../../docs/deploy/">Deploy the server</a>
+            <a href="../../docs/security/">Security</a>
+          </div>
+          <div>
+            <p class="footer-head">Project</p>
+            <a href="https://github.com/spcaeo/markstage" target="_blank" rel="noopener">Source code</a>
+            <a href="https://github.com/spcaeo/markstage/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+            <a href="https://github.com/spcaeo/markstage/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a>
+            <a href="https://github.com/spcaeo/markstage/blob/main/SECURITY.md" target="_blank" rel="noopener">Report a security problem</a>
+            <a href="https://github.com/spcaeo/markstage/issues" target="_blank" rel="noopener">Issues</a>
+          </div>
+        </nav>
+      </div>
+      <div class="wrap footer-row small muted">
+        <span><a href="https://github.com/spcaeo/markstage/blob/main/LICENSE" target="_blank" rel="noopener">Source-available under the Elastic License 2.0</a>, free to self-host.</span>
+        <span>© 2026 <a href="https://www.spaceo.ca" target="_blank" rel="noopener">Space-O Technologies</a></span>
+        <span class="trademarks">Notion, Ghost, Prismic, WordPress and Astro are trademarks of their owners, named here only to compare; Markstage is not affiliated with them.</span>
+      </div>
+    </footer>
+  </body>
+</html>

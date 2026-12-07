@@ -1,0 +1,13 @@
+---
+import raw from '../../content/posts/hello.md?raw';
+import { readFrontmatter } from '@markstage/core';
+import Head from '@markstage/astro/seo';
+export function getStaticPaths() {
+  return [{ params: { id: 'hello' } }];
+}
+const data = readFrontmatter(raw);
+---
+<html lang="en-US">
+  <head><meta charset="utf-8" /><Head collection="posts" entry={{ id: 'hello', data }} /></head>
+  <body><h1>{data.title}</h1></body>
+</html>

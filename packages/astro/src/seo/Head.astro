@@ -1,0 +1,51 @@
+---
+// Everything a page's <head> needs for search engines and share cards, from the entry's own fields: the title, the
+// description, robots, canonical, hreflang, icons, Open Graph, Twitter and one JSON-LD graph. Draw it once, inside <head>.
+// docs/HEAD-KIT.md "The head component". Every prop is optional; a prop overrides the field it would be read from.
+//
+//   <head><Head collection="posts" entry={post} trail={[{ name: 'Home', path: '/' }, { name: post.data.title, path: Astro.url.pathname }]} /></head>
+import { headFor, siteConfig } from './index.mjs';
+import { decodedPath } from '../head/urls.mjs';
+
+export interface Props {
+  /** the collection (markstage.config) and the entry ({id, data}) the page is: their `seo`, `social` and `schema` settings fill the rest */
+  collection?: string;
+  entry?: { id: string; data: Record<string, unknown> };
+  /** the page's fields when it has no entry of its own (a list page, a landing page); the collection's keys read them */
+  data?: Record<string, unknown>;
+  /** the page's address, decoded; the page being drawn by default */
+  path?: string;
+  title?: string;
+  description?: string;
+  /** the social card's own title, description and picture; each falls back to the page's, then the site's defaults */
+  card?: { title?: string; description?: string; image?: string };
+  /** the page's picture (a media path, a site path or a full address) and its alt text */
+  image?: string;
+  imageAlt?: string;
+  robots?: string | string[];
+  canonical?: string;
+  type?: 'website' | 'article';
+  published?: Date | string;
+  modified?: Date | string;
+  tags?: string[];
+  section?: string;
+  /** an author slug (an author file) or a name */
+  author?: string;
+  /** the breadcrumbs, the page itself last: [{name, path}] */
+  trail?: { name: string; path: string }[];
+  /** the page's sections (a JSON entry's own by default): an FAQ and a video make their structured data */
+  sections?: unknown[];
+  sectionRules?: Record<string, unknown>;
+  /** extra structured data nodes for this page */
+  jsonLd?: object[];
+  /** how the title is written: "%s | {site}" (the default); "%s" is the title alone */
+  titleTemplate?: string;
+}
+
+const cfg = await siteConfig();
+const model = headFor(cfg, { path: decodedPath(Astro.url.pathname), ...Astro.props });
+const graph = JSON.stringify(model.graph).replace(/</g, '\\u003c');
+---
+<title>{model.title}</title>
+{model.tags.map((t) => (t.tag === 'meta' ? <meta {...t.attrs} /> : <link {...t.attrs} />))}
+<script type="application/ld+json" set:html={graph} />

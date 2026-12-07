@@ -54,7 +54,7 @@ Then replace the demo pages and posts in `src/content/` with your own, and the b
 | Lists | The blog with pages, a hub per topic, an authors page and a page per author |
 | Calls to action | A sticky bar with a reading line, one booking dialog that every button opens, an exit popup with a page's own words, a closing card, a dark offer box, a strip under the FAQ, and a contact form that posts to Markstage's inbox |
 | Motion | Reveal on scroll, count-up numbers and a light sweep on cards, all off when the visitor asks for reduced motion |
-| Countries | US English at the root and British English under `/en-gb/`: the same files, respelled and re-linked when the site is built, with `hreflang`, a sitemap per copy, a picker in the footer and a banner that suggests the visitor's own copy and never moves them |
+| Countries | US English at the root and British English under `/en-gb/`: the same files, respelled and re-linked when the site is built, with `hreflang`, one sitemap with every copy's `hreflang`, a picker in the footer and a banner that suggests the visitor's own copy and never moves them |
 | Search and AI | Titles, descriptions, canonical links, one structured-data graph a page, a share picture, `robots.txt`, redirects, and Markstage's head kit: a Markdown copy of every page, `llms.txt` and an RSS feed |
 | Checks | The build stops on a broken internal link, a missing or one-sided `hreflang`, two `h1`, a missing title or description, or two pages with one title |
 | Look | Light and dark, four widths from a phone to a wide screen, 126 line icons and two fonts kept as files |

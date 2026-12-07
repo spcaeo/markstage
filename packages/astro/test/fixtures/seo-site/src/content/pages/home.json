@@ -1,0 +1,6 @@
+{
+  "title": "Home",
+  "uri": "/",
+  "seo": { "title": "Example Co: plan and ship", "description": "We plan and ship.", "ogImage": "home.png" },
+  "sections": []
+}

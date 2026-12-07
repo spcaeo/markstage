@@ -75,3 +75,43 @@ test('a site’s hidden fields are not taken; the list filter keeps only what pa
   );
   assert.deepEqual(kept.map((f) => f.path), ['sections.0.value.heading']);
 });
+
+// ---- the site's settings as a page (config `settings`): the named parts of one entry replace "inside a section" ----------
+
+const settingsData = {
+  title: 'Site',
+  header: { cta: { text: 'Book a call', href: '/contact/' }, logo: { src: '/logo.png', alt: 'Logo' }, note: 'Open 9 to 5' },
+  footer: { text: 'Copyright', links: [{ text: 'Privacy', href: '/privacy/' }] },
+  popups: { quote: { title: 'Get a quote' } },
+  seo: { title: 'Site' },
+  codeInjection: { head: '' },
+  sections: [{ discriminant: 'hero', value: { heading: 'Not a part' } }],
+};
+const settingsRoot = inferField(settingsData);
+const PARTS = ['header', 'footer', 'popups'];
+const part = (path: string, kind: BoundField['kind'], hidden = none) => frameFieldOk({ path, kind }, settingsRoot, settingsData, hidden, PARTS);
+
+test('on the settings page, a field inside a named part is taken, as the page binds it', () => {
+  assert.equal(part('header.cta.text', 'text'), true);
+  assert.equal(part('header.note', 'text'), true);
+  assert.equal(part('header.cta', 'link'), true);
+  assert.equal(part('header.logo', 'image'), true);
+  assert.equal(part('footer.text', 'text'), true);
+  assert.equal(part('footer.links', 'list'), true);
+  assert.equal(part('popups.quote.title', 'text'), true);
+});
+
+test('on the settings page, nothing outside the named parts is taken: not other keys, not sections, not SEO or code injection', () => {
+  for (const path of ['title', 'sections.0.value.heading', 'seo.title', 'codeInjection.head', 'header.nope', 'headerx.note', '__proto__.x']) assert.equal(part(path, 'text'), false, path);
+  assert.equal(part('header.__proto__', 'text'), false);
+  assert.equal(part('header._lock', 'text'), false, 'a lock marker never comes from a page');
+  assert.equal(part('header.note', 'image'), false, 'a kind that does not match');
+  assert.equal(part('header.cta.href', 'text'), false, 'an address is set in the panel');
+  assert.equal(part('header.note', 'text', (p) => p.endsWith('.note')), false, 'a hidden field');
+});
+
+test('without parts, a path outside a section is still refused (an ordinary page)', () => {
+  assert.equal(frameFieldOk({ path: 'header.note', kind: 'text' }, settingsRoot, settingsData, none), false);
+  assert.equal(frameFieldOk({ path: 'sections.0.value.heading', kind: 'text' }, settingsRoot, settingsData, none), true);
+  assert.deepEqual(frameFields([{ path: 'header.note', kind: 'text' }, { path: 'seo.title', kind: 'text' }], settingsRoot, settingsData, none, PARTS).map((f) => f.path), ['header.note']);
+});

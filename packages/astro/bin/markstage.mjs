@@ -9,6 +9,10 @@
 //   markstage mcp login <url> [--token-stdin]    keep an AI agent's token (scopes mcp:read, mcp:draft) for a server
 //   markstage mcp [<url>]                        the MCP server over stdio, for an AI client (Claude and others):
 //                                                each JSON-RPC line relayed to the server's <base>/api/mcp
+//   markstage check tokens [--root <site>] [--json]
+//                                                for a site with design.tokens: no raw colour or size in a component,
+//                                                every var() defined, every component colour a semantic colour
+//                                                (docs/DESIGN-TOKENS.md); exit 1 with the list when something is wrong
 //   markstage build-editor --out <dir> [--root <site>]
 //                                                build the editor for a Markstage server (its editorDir), from the
 //                                                site's markstage.config; run in the site, after npm install
@@ -291,7 +295,12 @@ async function main() {
   if (cmd === 'pull') return pull(args);
   if (cmd === 'promote') return promote(args);
   if (cmd === 'build-editor') return buildEditorCli(args);
-  console.log('markstage pull [--from main] | login <url> | status | promote <branch> <env> [--run] [--reason "…"] | mcp login <url> | mcp [<url>] | build-editor --out <dir>');
+  if (cmd === 'check' && args[0] === 'tokens') {
+    const { runCheckTokens } = await import('../src/check-tokens-cli.mjs');
+    process.exitCode = await runCheckTokens(args.slice(1));
+    return;
+  }
+  console.log('markstage pull [--from main] | login <url> | status | promote <branch> <env> [--run] [--reason "…"] | mcp login <url> | mcp [<url>] | build-editor --out <dir> | check tokens [--root <site>] [--json]');
   process.exitCode = cmd ? 1 : 0;
 }
 

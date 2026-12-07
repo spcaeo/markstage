@@ -89,6 +89,8 @@ export interface PanelCtx {
   segmented: (label: string, options: [string, string][], get: () => string, set: (v: string) => void) => Field;
   /** rows of repeated fields kept in one array attribute */
   rows: (attr: string, fields: RowField[], blank: Record<string, string>, noun: string) => void;
+  /** the same rows, kept anywhere (a list inside a setting): `rows()` reads them as they are now, `write()` takes the next ones */
+  rowList: (o: { rows: () => Record<string, string>[]; write: (next: Record<string, string>[]) => void; fields: RowField[]; blank: Record<string, string>; noun: string }) => void;
   /** the box's own items (its children: FAQ questions, fact cards), to go to, reorder, duplicate and delete;
    *  `label` is what a row says (the item's words by default) */
   items: (noun: string, label?: (child: PMNode) => string) => void;
@@ -225,8 +227,9 @@ export function panelCtx(editor: Editor, pos: number, body: HTMLElement, syncs: 
       return { el: wrap, sync };
     },
     rows(attr, fields, blank, noun) {
-      const rows = (): Record<string, string>[] => (node()?.attrs[attr] as Record<string, string>[]) ?? [];
-      const write = (next: Record<string, string>[]) => set({ [attr]: next });
+      ctx.rowList({ rows: () => (node()?.attrs[attr] as Record<string, string>[]) ?? [], write: (next) => set({ [attr]: next }), fields, blank, noun });
+    },
+    rowList({ rows, write, fields, blank, noun }) {
       attrRows({
         body,
         rows,

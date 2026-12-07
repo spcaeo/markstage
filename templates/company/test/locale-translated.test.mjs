@@ -57,12 +57,11 @@ test('a copy without every page has no page the translators did not write', () =
   assert.ok(!site.exists('fr/index.html'));
 });
 
-test('the sitemap index names the French sitemap, which lists its two pages; the group page carries every alternate', () => {
-  assert.match(site.read('sitemap.xml'), /sitemap-fr\.xml/);
-  const fr = site.read('sitemap-fr.xml');
-  assert.match(fr, /<loc>https:\/\/www\.example\.com\/fr\/a-propos\/<\/loc>/);
-  assert.match(fr, /<loc>https:\/\/www\.example\.com\/fr\/seulement\/<\/loc>/);
-  const entry = fr.match(/<url><loc>https:\/\/www\.example\.com\/fr\/a-propos\/<\/loc>.*?<\/url>/)[0];
+test('the sitemap lists the two French pages; the group page carries every alternate', () => {
+  const xml = site.read('sitemap.xml');
+  assert.match(xml, /<loc>https:\/\/www\.example\.com\/fr\/a-propos\/<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/www\.example\.com\/fr\/seulement\/<\/loc>/);
+  const entry = xml.match(/<url><loc>https:\/\/www\.example\.com\/fr\/a-propos\/<\/loc>.*?<\/url>/)[0];
   assert.equal((entry.match(/<xhtml:link /g) ?? []).length, LOCALES.filter((l) => l.everyPage).length + 2, 'one alternate per regional copy, the French page and x-default');
 });
 

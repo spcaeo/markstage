@@ -1,0 +1,11 @@
+{
+  "redirects": [
+    {"from":"/old-post/","to":"/blog/hello/"},
+    {"from":"/older/","to":"/old-post/"},
+    {"from":"/about/","to":"/"},
+    {"from":"/loop-a/","to":"/loop-b/"},
+    {"from":"/loop-b/","to":"/loop-a/"},
+    {"from":"/moved.html","to":"https://other.example/x","status":302},
+    {"from":"/?p=5","to":"/blog/hello/"}
+  ]
+}

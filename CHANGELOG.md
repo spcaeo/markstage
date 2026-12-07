@@ -4,6 +4,94 @@ What changed in each Markstage release, in plain words. The newest is first. Ver
 [semantic versioning](https://semver.org); while Markstage is 0.x, a minor version may change how things work.
 docs/RELEASES.md says how a release is made.
 
+## 0.6.0 (7 December 2026)
+
+### Added
+
+- A **Social** part in Site settings → Search & AI (docs/HEAD-KIT.md "Social"): the site name, page language, the card
+  shape on X, the site's @handle, the default share picture and the site's icons are set once by the owner, kept in
+  the `social` key of the head settings file and checked in plain words by `readHead` for the build, the server and the
+  editor alike.
+- A page of a JSON collection can have its own share card: a JSON collection may now name a `social` setting beside its
+  `seo` one (docs/CONFIG.md "Page settings of a JSON collection"), and its pages get a **Search and sharing** button
+  above the sections with the Google result and the social card preview, with the same fallbacks as an article.
+- Field types from Astro's own zod schemas: `schema: { astro: true }` in `markstage.config` reads the site's
+  `src/content.config.ts`, so a JSON page gets real field types without Keystatic. An enum is a dropdown (a missing
+  value shows its default, and a required choice has no "(none)"), a discriminated union is the list of section kinds
+  ("Add section" offers every one, also on a new page), `.default(x)` is what a new item starts with and is not
+  written to the file, `image()` and `reference()` are an image picker and a pick from another collection, and an
+  object with `src` + `alt` or `href` + `text` is an image or a link. Zod 3 and zod 4 are both read. The same
+  schema is a free check: `markstage-server validate [<collection>[/<id>]] [--json]` runs it on the entries on disk
+  and exits 1 when one is refused, with the path of each bad field (docs/API-SCHEMA.md). It reads the same way in
+  `astro dev` and on the server.
+- Editable list settings in MDX components: an array or an object written as plain data in a component's setting
+  (`items={[{ q: 'Why?', a: 'Because.' }]}`, `cta={{ label: 'Go', href: '/go/' }}`, `tags={['a', 'b']}`) is no longer
+  read-only. The side panel shows a list as rows, with a box for each field, to edit, add, move, duplicate and delete,
+  and a group as a box for each field. A changed word is written as that one text in its own quote style (the git diff
+  is one line); an added, moved or deleted row writes the list again in the style of the old one (quotes, bare keys, a
+  row each, trailing comma, indent). Only data is ever written: a name, a call, a spread or a comment inside keeps the
+  setting read-only, and so does a list inside an item or an empty list (docs/MDX.md "Lists and groups").
+- Site settings as a real page: `settings: { collection, entry, page, parts }` in `markstage.config` opens one settings
+  entry (the header, footer and pop-ups) on a real page of the site, and the editor takes fields from that page for any
+  path inside the named parts, not only `sections.<n>.value`. The list on the left is the parts (nothing to add or
+  move), text is typed where it stands, a part's other fields are in the side panel, and the More menu leads there. A
+  page that marks any other key of the entry (SEO, code injection, a section) changes nothing. It replaces the workaround
+  of locked fake "sections" for settings (docs/SETTINGS-PAGE.md).
+
+- A head component: `<Head>` from `@markstage/astro/seo` writes a page's title, description, robots, canonical,
+  hreflang, icons, Open Graph, Twitter tags and one structured-data (JSON-LD) graph from the entry's own fields, the
+  collection's `seo` and `social` settings, `locales` and the head settings file, so a site no longer keeps its own
+  `Seo.astro` (docs/HEAD-KIT.md "The head component"). `headFor` and `headHtml` (`@markstage/astro/seo/data`) give the
+  same head without Astro.
+- Structured data from the fields (docs/SEO.md §1, now built): a collection's `schema` (`{type: 'BlogPosting',
+  datePublished: 'date', image: 'cover.src', …}`) builds its JSON-LD at build time, so the headline can never differ from
+  the visible title; an FAQ or video section makes its own FAQPage or VideoObject; the Organization comes from a new
+  `organization` part of the head settings, edited in Site settings → Search & AI → Organization.
+- The company template builds its head with the shared model instead of its own tag and graph code.
+- WordPress importer: JSON sections, and a WPGraphQL source. A converter rule may say `"section": "hero"` in place of
+  `component`: each wrapper it matches becomes a section `{discriminant, value}` of a JSON page, in the order the old blocks
+  stood, with the same props sources and a new `html` source; the text between them is one section of the `sections.rest`
+  kind (as Markdown or clean HTML), and text that has no place is noted. A headless site that blocks the REST API is read
+  through WPGraphQL (`via: "graphql"`, `--graphql`): every content type, its media and authors, an SEO plugin's fields
+  (`seo`) and any other selection (`fields`), with only GET requests, tested on recorded answers (docs/IMPORT.md).
+- WordPress importer: media paths, no double files, and more SEO fields. `media: {keepPaths: true}` keeps a picture's
+  upload folder (`2024/05`) instead of this month's, and a picture whose bytes a library file already holds (found by size,
+  then SHA-256, in any folder) is used and not stored again. Rank Math's robots and focus keywords (and Yoast's focus
+  keyword) now come over from an export and from the REST head (`seoRobots`, new `focusKeywords`), and any other post meta
+  can be mapped with `meta.<key>`; PHP-serialized meta is read as the list it holds (docs/IMPORT.md).
+- The Import screen has WordPress through GraphQL (the address, the search plugin and more fields, under "The site's API") and the "Where pictures are kept" choice (`keepPaths`), on the first step and when planning again, so it matches the API and the command line (docs/IMPORT.md).
+- A sitemap and robots.txt in the head kit (docs/HEAD-KIT.md "Sitemap and robots.txt"), switched on in Site settings →
+  Search & AI: `sitemap.xml` lists exactly the pages the kit already treats as indexable (live, not noindex, not the 404
+  page, not a redirect, its own canonical), with `lastmod` from each page's own date, `hreflang` alternates with
+  x-default (only for sets that point back) and, when asked, pictures; past 50,000 addresses it becomes an index.
+  `robots.txt` has the sitemap line, the paths to keep every crawler out of and one block per AI crawler the owner
+  chooses to keep out (GPTBot, ClaudeBot, Google-Extended, PerplexityBot, CCBot and others). Both are off until switched
+  on, and a file the site builds itself is kept. The company template uses them in place of its own.
+- A built-in redirects store (docs/REDIRECTS.md): `redirects: true` in `markstage.config` uses a shipped hook over
+  `src/site/redirects.json`, so a site no longer writes its own. The Redirects screen, moves and the import all use it;
+  the build writes `_redirects` (Netlify, Cloudflare Pages) with chains followed to their end, a small redirect page at each
+  old path for a static host, and with `nginx` two nginx maps, and spreads the root copy's redirects over the regional copies
+  that are named in `locales`. A loop is left out and named. A site's own hook keeps working.
+- Import of redirects from other tools (Redirects screen: Import, and `markstage-server redirects import`): a Rank Math or
+  Redirection CSV export, and the old-id list (`/?p=123`) the WordPress importer writes. A dry run first; every row that
+  is not a plain old path to a new address (a pattern, a switched-off row, a 410) is named with its row number; an old
+  address the site already redirects elsewhere keeps its place unless asked.
+- A release line for the site itself (`@markstage/astro/release`, docs/RELEASES.md "A site's own release line"): the version
+  from the site's `package.json`, the build number from the commit count (or `MARKSTAGE_BUILD`), and the build time in
+  `MARKSTAGE_TIME_ZONE`, so a build on the server and one on a laptop show the same line and the number never goes down. A
+  shallow clone is named, since its count is too small. The company template shows it in its footer.
+- A design-value check, `markstage check tokens` (docs/DESIGN-TOKENS.md), for a site with `design.tokens`: no raw colour or
+  size typed into a component's CSS, every `var()` defined, and every colour in a component token a semantic colour
+  (`var(--color-…)` or a `color-mix()` of one), so the colour, font and size pickers reach every part. Each problem is a
+  `file:line` with plain words; `--json` for a build step. The company template runs it (`npm run check:tokens`).
+
+### Fixed
+
+- Astro 7.4.14 for the site packages, the examples and the company template: it clears two moderate advisories
+  (GHSA-mh32-jxcr-mh9f, GHSA-r3h5-4585-7x3w).
+- The preview dev server: a port taken by another program between the check and the dev server's own listen is
+  retried on the next free port, and a dev server that stops while starting now says why.
+
 ## 0.5.0 (26 November 2026)
 
 ### Added

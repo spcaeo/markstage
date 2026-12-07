@@ -11,6 +11,11 @@ import { type FeedRow, type HeadDoc, type Raw, saveHead } from './doc';
 import { feedsSection } from './feeds';
 import { type BarState, saveBar, switchRow, uid } from './fields';
 import { type Part, mountHeadPart } from './screen';
+import { type CrawlDraft, crawlDraftOf, crawlSection, robotsRaw, sitemapRaw } from './crawl';
+import { orgDraftOf, orgRaw, organizationSection } from './organization';
+import { socialSection } from './social';
+import type { OrgDraft } from './org-draft';
+import { type SocialDraft, socialDraftOf, socialRaw } from './social-draft';
 
 interface Draft {
   pages: boolean;
@@ -18,11 +23,14 @@ interface Draft {
   llms: boolean;
   skip: string[];
   feeds: FeedRow[];
+  social: SocialDraft;
+  organization: OrgDraft;
+  crawl: CrawlDraft;
 }
 
 const draftOf = (doc: HeadDoc): Draft => {
   const { markdown, feeds } = doc.head!;
-  return structuredClone({ pages: markdown.pages, okf: markdown.okf, llms: markdown.llms, skip: markdown.skip, feeds });
+  return structuredClone({ pages: markdown.pages, okf: markdown.okf, llms: markdown.llms, skip: markdown.skip, feeds, social: socialDraftOf(doc), organization: orgDraftOf(doc), crawl: crawlDraftOf(doc) });
 };
 
 /** The addresses a switch makes: each with copy and open icons, written out in full. */
@@ -136,6 +144,9 @@ function make(doc: HeadDoc, ctx: ScreenCtx, reload: () => Promise<void>): Part {
     root.replaceChildren(
       copies(),
       skip(),
+      socialSection({ doc, draft: draft.social, edit, errors, changed }),
+      organizationSection({ doc, draft: draft.organization, edit, errors, changed }),
+      crawlSection({ doc, draft: draft.crawl, edit, errors, changed, redraw: draw }),
       feedsSection({
         feeds: draft.feeds,
         collections: doc.collections ?? [],
@@ -162,6 +173,18 @@ function make(doc: HeadDoc, ctx: ScreenCtx, reload: () => Promise<void>): Part {
     const md = raw.markdown && typeof raw.markdown === 'object' && !Array.isArray(raw.markdown) ? (raw.markdown as Raw) : {};
     raw.markdown = { ...md, pages: draft.pages, okf: draft.okf, llms: draft.llms, skip: draft.skip };
     raw.feeds = draft.feeds.map((f) => ({ id: f.id, title: f.title.trim(), ...(f.description.trim() ? { description: f.description.trim() } : {}), path: f.path.trim(), collections: f.collections, limit: f.limit }));
+    const social = socialRaw(draft.social);
+    if (social) raw.social = social;
+    else delete raw.social;
+    const organization = orgRaw(draft.organization);
+    if (organization) raw.organization = organization;
+    else delete raw.organization;
+    const sitemap = sitemapRaw(draft.crawl);
+    if (sitemap) raw.sitemap = sitemap;
+    else delete raw.sitemap;
+    const robots = robotsRaw(draft.crawl);
+    if (robots) raw.robots = robots;
+    else delete raw.robots;
     try {
       await saveHead(doc, raw, ctx, 'The settings are saved. The site builds them now.', () => void reload());
       await reload();
@@ -187,8 +210,8 @@ function make(doc: HeadDoc, ctx: ScreenCtx, reload: () => Promise<void>): Part {
 export function mountSearchAi(el: HTMLElement, ctx: ScreenCtx): { update(c: ScreenCtx): void } {
   return mountHeadPart(el, ctx, {
     title: 'Search & AI',
-    lead: 'Make your pages easy for AI tools and feed readers to read: Markdown copies, a bundle of the whole site, llms.txt and feeds. Markstage builds them with your site.',
-    owns: ['markdown', 'feeds'],
+    lead: 'Make your pages easy for AI tools, feed readers and shared links to read: Markdown copies, a bundle of the whole site, llms.txt, feeds and how a link to your site looks and who the site belongs to, a sitemap and robots.txt. Markstage builds them with your site.',
+    owns: ['markdown', 'feeds', 'social', 'organization', 'sitemap', 'robots'],
     make: (doc, reload) => make(doc, ctx, reload),
   });
 }

@@ -577,7 +577,20 @@ export interface RedirectTest {
   build: { kind: 'page' | 'redirect' | null; to: string | null } | null;
   live: { hops?: Hop[]; verdict?: 'ok' | 'page' | 'error' | 'loop' | 'away' | 'long'; status?: number | null; text?: string; error?: string };
 }
+export interface RedirectImport {
+  kind: 'csv' | 'ids';
+  dry: boolean;
+  commit: string | null;
+  job: string | null;
+  counts: { added: number; changed: number; same: number; kept: number; skipped: number; chains: number };
+  /** how many of each list are sent */
+  shown: number;
+  skipped: { row: number | string; from: string; why: string }[];
+  kept: { from: string; to: string; was: string }[];
+  loops: [string, string][];
+}
 export const redirects = () => request<RedirectList>('site/redirects');
+export const importRedirects = (text: string, o: { format?: string; replace?: boolean; dry?: boolean } = {}) => request<RedirectImport>('site/redirects/import', json('POST', { text, ...o }));
 export const saveRedirect = (from: string, to: string, was?: string) => request<{ commit: string | null; job: string | null; redirect: Redirect }>('site/redirects', json('POST', { from, to, ...(was ? { was } : {}) }));
 export const removeRedirects = (from: string[]) => request<{ commit: string | null; job: string | null; removed: number }>('site/redirects/remove', json('POST', { from }));
 export const testRedirect = (from: string) => request<RedirectTest>('site/redirects/test', json('POST', { from }));

@@ -91,6 +91,21 @@ and a review note says so. Only GET requests are ever sent.
 `field_…` key) is offered in the mapping as `acf.<name>`. Map it to a front matter key, for example
 `"acf.contentLayout": "layout"`. An ACF field nobody maps is left out.
 
+**Robots, focus keywords and other meta.** Rank Math's robots (`rank_math_robots`, a list such as `noindex, follow`) and
+focus keywords (`rank_math_focus_keyword`, comma-separated, the first the main one; Yoast's `_yoast_wpseo_focuskw` too)
+are read from an export's post meta, and from the head Rank Math gives the REST API. Map them with `seoRobots` and
+`focusKeywords` (a list; a site's SEO setting with a `keyphrase` key gets it by default). Any other post meta is offered
+as `meta.<key>` (WordPress's own bookkeeping, such as `_edit_lock`, is not): `"meta.subtitle": "subtitle"`. A value
+WordPress saved as PHP-serialized text is read as the list it holds. A robots, focus keyword or canonical address the
+source has and the collection keeps nowhere is said once in the review list, not dropped quietly.
+
+**Media you already have.** A site that moved its files first, or runs `markstage-server media index`, should not get
+every picture twice. `media: {keepPaths: true}` puts a picture of the old site in its own upload folder
+(`/wp-content/uploads/2024/05/truck.jpg` is `<media folder>/2024/05/truck.jpg`, a Ghost `/content/images/2024/05/` the
+same), instead of this month's. And before any picture is stored, the library is asked for a file with exactly the
+same bytes (the same size, then the same SHA-256, in any folder): if one is there it is used, in the pages and in the
+moved addresses, and nothing is stored; the run's log says so. A file the library does not hold comes in as usual.
+
 **Rank Math's head.** When the site has the `rankmath/v1` REST namespace, the import asks Rank Math for each published
 page's head (`/wp-json/rankmath/v1/getHead?url=<permalink>`, two at a time) and takes the title (`og:title` when there
 is no `<title>`), the description, robots, the share picture (`og:image`, brought in like any picture) and the
@@ -103,6 +118,36 @@ the WordPress host is then read as the public one. A link to a page that is impo
 a page that is not goes to the public address, never to the WordPress host. Pictures written on the public host are
 still fetched from WordPress.
 
+**Through GraphQL.** A headless site (a Next.js or Faust front end) often blocks the REST API but keeps the WPGraphQL
+plugin. Read it instead of the REST API with `via: "graphql"` (`--graphql`): the entries of every content type
+(`contentNodes`: posts, pages, custom types), each with its author, featured picture, categories, tags and parent, the
+pictures they use, and the users. It goes to `<site>/graphql` (`endpoint` says another address). Only GET requests are
+sent, with the query in the address, never a mutation, one at a time and with the same limits and the same guard against
+private addresses as every source. With an application password the entries come with every status and the block markup
+itself (`content(format: RAW)`); without one, as the theme shows them, published only. The rest of the import is the
+same as for REST: the mapping, the public address, `only`, the converter rules and the moved addresses.
+
+Two options say what else to read from each entry:
+
+- `seo`: `"rankmath"` or `"yoast"` adds that plugin's fields (title, description, robots, focus keyword, canonical
+  address, share picture). The selections are in `wp-graphql.mjs` (`SEO_SELECTIONS`); a plugin version that names them
+  otherwise is read with `fields`.
+- `fields`: a GraphQL selection added to every entry, such as `... on Page { pageFields { contentLayout } }`. What it
+  returns is offered in the mapping as `acf.<name>`, by the name of each key it adds (`acf.pageFields`). It must be plain
+  selection syntax with balanced braces; a query, a mutation or a fragment is refused.
+
+```sh
+markstage-server import wordpress --url https://www.example.com --graphql --seo rankmath \
+  --fields ./fields.graphql --user editor --password-file ./app-password.txt --rules ./rules.json --dry --as editor@example.com
+```
+
+On the Import screen, choose WordPress, then **The site's API**, then **GraphQL (WPGraphQL)**: it asks for the GraphQL address
+(optional), the search plugin and the extra fields, beside the user name and application password. Every source's form
+and the mapping step also have **Where pictures are kept** (this month's folder, or their old upload folder, `keepPaths`).
+
+Tested on recorded answers only (`packages/server/test/fixtures/import/wpgraphql.json`, written from the plugin's
+documentation), never on a live site.
+
 **One part at a time.** `"only": ["/portal-development/"]` (or `--only`) plans just the entries whose path starts with
 one of the paths given. The rest are counted as "outside". Links to them go to the public address now, and to their
 new path once a later part brings them in. Run the parts one after the other with the same mapping.
@@ -112,7 +157,7 @@ new path once a later part brings them in. Run the parts one after the other wit
 A site built with a page builder or its own CSS classes has patterns Markdown cannot hold: a call-to-action box, an
 FAQ with numbered questions, a row of cards, a list of steps. A rules file says, for one site, which old pattern
 becomes which MDX component and where each of its props comes from. It applies to MDX collections only; in a Markdown
-collection the usual conversion is kept, with a note. A pattern with no rule keeps today's behaviour. Inline
+collection the usual conversion is kept, with a note. A pattern with no rule keeps today's behaviour. A rule can also make a **section of a JSON page** instead (below). Inline
 `<style>`, `<script>` and JSON-LD are always left out and noted.
 
 ```json
@@ -150,6 +195,38 @@ collection the usual conversion is kept, with a note. A pattern with no rule kee
   checked.
 - **report**: class prefixes of the site's own blocks. A block with one of them and no rule is noted once, with its
   heading, so you see which patterns still need a rule.
+
+### The same rules as the sections of a JSON page
+
+A page-builder site (Gutenberg patterns, Elementor, Divi) is mostly section pages. For a JSON collection with a
+`sections` key (the mapping's `fields.<collection>.sections`, `sections` by default), a rule with `section` in place
+of `component` makes a section, `{discriminant, value}`, of each wrapper it matches, in the order the wrappers stood in
+the old page, with the same `props` sources:
+
+```json
+{
+  "sections": { "rest": { "section": "prose", "field": "html", "format": "html" } },
+  "rules": [
+    { "match": "hero_wrap", "section": "hero", "props": {
+        "heading": { "from": "heading", "select": "h1", "required": true },
+        "lead": { "from": "text", "select": "p" },
+        "action": { "from": "link", "select": ".btn" },
+        "image": "image" } },
+    { "match": "faq_blk", "section": "faq", "props": { "items": { "from": "qa", "question": "h3", "required": true } } }
+  ]
+}
+```
+
+- The text between the wrappers is one section of the `sections.rest` kind each: its `section` name, and its text under
+  `field` as `format` `"markdown"` (the default) or `"html"`. Without `rest`, text between sections is left out and
+  noted, never silently dropped.
+- `html` is a source like `markdown`: the match as clean HTML (headings, paragraphs, lists, tables, links and pictures;
+  nothing that runs, no attributes but addresses and alt text). Links and pictures are put to their new places as everywhere.
+- A rule is a component (an MDX collection) or a section (a JSON one), not both; it has no `children` (put words in a prop).
+  `drop` and `keep` rules serve both. A page with no section rule in the rules keeps its old behaviour (a `body`).
+- A wrapper whose rule finds nothing it requires is not used and noted, and its words stay in the text between sections.
+- The plan says how many of each section the rules made ("Converter rules made 1 hero, 1 faq").
+- The section names are the site's own: the same schema (docs/API-SCHEMA.md) that lists its section kinds checks them at save.
 
 After converting, the old words are compared with the props: words no prop kept are noted ("did not keep some of the
 old words"). Simple text props are written as `heading="…"`, which the editor can change; lists and objects as
@@ -232,13 +309,13 @@ excerpt roles (`fields`), its first image setting (the cover and its alt), a `ca
 | Key | What |
 |---|---|
 | `types` | each kind of item to a collection id, or `null` to leave it out. Default: posts to `posts` (or the first Markdown collection with drafts), pages to `pages`, a Prismic type to the collection of its own name. |
-| `fields` | per collection, each of `title`, `date`, `updated`, `author`, `tags`, `categories`, `excerpt`, `cover`, `coverAlt`, `seoTitle`, `seoDescription`, `seoRobots`, `seoImage`, `canonical`, `body`, `url`, `sections` and any `acf.<name>` to a key (dotted for nested), or `null` |
+| `fields` | per collection, each of `title`, `date`, `updated`, `author`, `tags`, `categories`, `excerpt`, `cover`, `coverAlt`, `seoTitle`, `seoDescription`, `seoRobots`, `seoImage`, `canonical`, `focusKeywords`, `body`, `url`, `sections`, any `acf.<name>` and any `meta.<key>` to a key (dotted for nested), or `null` |
 | `publicUrl` | the address readers use, when WordPress runs on another host: links, canonicals and old addresses on the WordPress host are read as this one |
 | `only` | paths (starting with `/`, at most 200): only the entries under them are planned; the rest are counted as outside |
 | `ids` | `slug` (the default) or `path`: each id made from the whole old path, in a collection that keeps the path |
 | `onCollision` | an address already taken: `both` (the new one gets `-2`), `skip` (the new one is left out) or `replace` (it is saved over what is there, through the editor's save: locks and checks hold) |
 | `drafts` | drafts and private posts, for a collection without drafts: `skip` or `include` |
-| `media` | `used` (the pictures the pages show and link to) or `all` (every file in the export) |
+| `media` | `used` (the pictures the pages show and link to) or `all` (every file in the export); or `{which: 'used' \| 'all', keepPaths: true}`: a picture keeps its upload folder (`2024/05`), see "Media you already have" |
 | `slices` | Prismic slice types to sections of a JSON collection: `{section, fields: {key: 'primary.x' or 'items'}}`; a heading alone becomes its words, other rich text Markdown, a picture `{src, alt}` |
 | `permalink` | Ghost's old address pattern per kind: `{slug}`, `{year}`, `{month}`, `{day}` |
 
@@ -290,6 +367,7 @@ markstage-server import wordpress --url https://www.example.com --user editor --
 markstage-server import ghost ./example.ghost.2024-05-10.json --site-url https://blog.example.com --as editor@example.com
 markstage-server import ghost --url https://blog.example.com --key-file ./content-key.txt --as editor@example.com
 markstage-server import prismic --repo example-repo --token-file ./token.txt --routes ./routes.json --as editor@example.com
+markstage-server import wordpress --url https://www.example.com --graphql --seo rankmath --user editor --password-file ./app-password.txt --as editor@example.com
 ```
 
 Options: `--mapping <file.json>`, `--on-collision both|skip|replace`, `--drafts skip|include`, `--rules <file.json>`
@@ -302,5 +380,5 @@ nothing written; the plan also opens in the Import screen at `#/import/<id>`).
 second run, collisions, mapping), `import-sources.test.mjs` (Ghost's export and Content API, Prismic's recorded
 answers, WordPress's REST API, the SSRF and credential checks), `import-cli.test.mjs`, `import-wp-types.test.mjs` (custom types, real paths, `context=edit` and its fallback,
 ACF, Rank Math's head two at a time and GET only, `publicUrl`, `only`, path ids, an export's custom types and ACF
-meta), `import-rules.test.mjs` (the converter rules, each output parsed as MDX), and
+meta), `import-rules.test.mjs` (the converter rules, each output parsed as MDX), `import-sections.test.mjs` (section rules: a page as sections), `import-media-seo.test.mjs` (kept upload folders, files not stored twice, robots and focus keywords, other meta, PHP-serialized meta), `import-graphql.test.mjs` (WPGraphQL on recorded answers), and
 `e2e/import.e2e.mjs` (the Import screen on a copy of examples/blog with the WXR fixture).

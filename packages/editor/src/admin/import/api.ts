@@ -59,6 +59,8 @@ export interface Mapping {
   onCollision: Collision;
   drafts: 'skip' | 'include';
   media: 'used' | 'all';
+  /** A picture keeps its upload folder of the old site (2024/05) instead of this month's. */
+  keepPaths?: boolean;
   /** The address readers use (links on the WordPress host are rewritten to it), or null. */
   publicUrl?: string | null;
   /** One part of the site: only the entries under these paths. */

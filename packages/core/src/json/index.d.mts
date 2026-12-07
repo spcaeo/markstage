@@ -1,6 +1,14 @@
 // Types for @markstage/core/json (the JSON entry engine and the schema descriptor, schema.mjs).
 
-export type Field =
+/** What a schema may say about any field: it may be missing (`optional`) or must be there (`required`), may be null, and what a new item starts with. */
+export interface FieldFlags {
+  optional?: boolean;
+  required?: boolean;
+  nullable?: boolean;
+  default?: unknown;
+}
+
+export type Field = (
   | { type: 'text'; label?: string; description?: string; multiline?: boolean; rich?: boolean }
   | { type: 'number'; label?: string; description?: string; integer?: boolean }
   | { type: 'checkbox'; label?: string; description?: string; default?: boolean }
@@ -20,7 +28,9 @@ export type Field =
     }
   | { type: 'slug'; label?: string; description?: string; stored?: boolean }
   | { type: 'content' | 'ignored'; label?: string; description?: string }
-  | { type: 'custom'; label?: string; description?: string; default?: unknown };
+  | { type: 'custom'; label?: string; description?: string; default?: unknown }
+) &
+  FieldFlags;
 
 export type BindKind = 'text' | 'rich' | 'image' | 'link' | 'list';
 export type PathSegment = string | number;

@@ -9,6 +9,8 @@ errors. Every check runs on the built HTML (what Google gets), not on guesses fr
 
 ## 1. Schema is generated from the fields, never stored by hand
 
+Built: the collection's `schema` mapping and the `<Head>` component write it (docs/HEAD-KIT.md "The head component").
+
 Why: on a real site we measured, article JSON-LD is a frozen Rank Math blob in frontmatter (`seo.jsonLd`). The
 build already syncs its description and FAQ, but not the headline: **97 of 145 built articles publish a BlogPosting
 headline that differs from the visible H1** (some entirely, e.g. "Why Choose Tool A Over Tool B?" vs schema

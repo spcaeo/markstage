@@ -1,5 +1,5 @@
 // Reads the built pages (the .html files in the output folder) into plain facts: title, description, robots,
-// canonical, hreflang links, headings, links and dates. The sitemaps, the build checks and the tests all read pages
+// canonical, hreflang links, headings, links and dates. The build checks and the tests read pages
 // this one way, so they agree on what a page says. Plain JavaScript with no dependency: the pages are written by this
 // site's own components, so a tag scan is enough.
 import crypto from 'node:crypto';

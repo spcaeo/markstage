@@ -5,7 +5,6 @@ import mdx from '@astrojs/mdx';
 import markstage from '@markstage/astro';
 import { SITE, LOCALES, DEFAULT_LOCALE, astroLocale } from './src/site/site.mjs';
 import { seo } from './src/lib/seo/index.mjs';
-import { astroRedirects } from './src/lib/seo/redirects.mjs';
 
 const others = LOCALES.filter((l) => l !== DEFAULT_LOCALE);
 
@@ -16,8 +15,6 @@ export default defineConfig({
   // site that shares the same packages would also share: a stale entry from one copy then shows up in another.
   cacheDir: './.astro-cache',
   build: { format: 'directory' },
-  // old addresses (src/site/redirects.json); the build also writes them to dist/_redirects
-  redirects: astroRedirects(),
   // Every copy with `everyPage` is the root's pages again under its prefix: Astro renders each root route there
   // with Astro.currentLocale set, and the page respells and re-links itself (src/components/locale/Finish.astro).
   i18n: {
@@ -29,7 +26,7 @@ export default defineConfig({
   // scripts are always files, never inlined into a page, so the security policy (public/_headers) can say 'self' for
   // them and needs a hash only for the small inline scripts the layout writes
   vite: { build: { assetsInlineLimit: 0 } },
-  // seo(): the redirect file, the sitemaps and the build checks (src/lib/seo/). It comes after markstage(), whose head
+  // seo(): the build checks (src/lib/seo/); the sitemap, robots.txt and the redirect files come from Markstage's head kit and redirects step. It comes after markstage(), whose head
   // kit writes the Markdown copies first, so a link to one is found.
   integrations: [mdx(), markstage(), seo()],
 });

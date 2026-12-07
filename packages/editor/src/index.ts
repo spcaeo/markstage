@@ -60,7 +60,7 @@ import { collectionWord } from './shell-words';
 import { mountSignedIn, skipHotReload, unreadCount } from './top-bar';
 import { NO_SCREEN, ScreenCheck } from './screen-check';
 import { applyTheme } from './theme';
-import { PageHost } from './page-host';
+import { PageHost, withPage } from './page-host';
 import { Panel } from './panel';
 import { PostSettings } from './post';
 import { resizablePanels } from './resize';
@@ -98,7 +98,7 @@ export function start(opts: StartOptions): void {
   applyTheme();
   const cfg = opts.config;
   const app = opts.mount ?? document.getElementById('markstage')!;
-  const editables = [...editable(), ...cfg.collections.filter((c) => c.format === 'json' && c.hasUrl && PageHost.available)];
+  const editables = [...editable(), ...cfg.collections.filter((c) => c.format === 'json' && (c.hasUrl || c.id === cfg.settings?.collection) && PageHost.available)];
   const noun = editables.length === 1 ? editables[0].label : 'Content';
   // what the drawer and Home list as content: the pages and the kinds of writing (not data such as authors)
   const kinds = editables.filter((c) => c.format === 'md' || collectionWord(c) === 'Pages');
@@ -558,7 +558,7 @@ export function start(opts: StartOptions): void {
       const e = await getEntry(c, id);
       const r = router.route();
       if (r.collection !== c || r.id !== id) return; // the writer moved on meanwhile
-      if (e.format === 'json') return openPage(e);
+      if (e.format === 'json') return openPage(withPage(e));
       const unreadable = mdxUnreadable(e);
       if (e.format !== 'md' || !e.doc) throw new ApiError('This entry cannot be edited here.', 415);
       pageHost.close();
@@ -633,7 +633,7 @@ export function start(opts: StartOptions): void {
     if (!palette.entries.length) void takeIndex().then(() => !entry && blank.classList.contains('is-home') && mount(), () => {});
   }
 
-  /** A JSON entry: in the pages editor when it has a page and the editor is built in; otherwise not here. */
+  /** A JSON entry: in the pages editor when it has a page (the settings entry: the page that shows it) and the editor is built in; otherwise not here. */
   function openPage(e: Entry): void {
     if (!e.url || !PageHost.available) throw new ApiError('This entry is data (JSON) without a page: it cannot be edited here yet.', 415);
     if (router.route().mode !== 'p') router.go({ mode: 'p' });

@@ -122,6 +122,9 @@ export function createPreview(app, entries) {
   let watched = null;
   let watcher = null;
 
+  /** The page an entry is previewed on: its own address, or for the site's settings entry (config `settings`) the page that shows it. */
+  const pageOf = (c, id, summary) => summary.url ?? (config.settings?.collection === c.id && config.settings.entry === id ? config.settings.page : null);
+
   // --- CMS side ------------------------------------------------------------------------------------------------
   function apiRoutes(router) {
     // the section gallery's throwaway pages (gallery.mjs), before /preview/:c/:id would take its path
@@ -130,10 +133,12 @@ export function createPreview(app, entries) {
       const c = coll(ctx.params.c);
       if (!c) throw notFound('No such collection.');
       const summary = store.summarize(c, ctx.params.id, store.read(c, ctx.params.id).text);
-      if (!summary.url) throw new HttpError(409, 'no-url', 'This collection has no page URL to preview.');
+      // the site's settings entry has no address of its own: it is shown on the page that shows what it holds (config `settings`)
+      const page = pageOf(c, ctx.params.id, summary);
+      if (!page) throw new HttpError(409, 'no-url', 'This collection has no page URL to preview.');
       // `locale` is the editor's name for the same thing
       const region = ctx.query.get('region') ?? ctx.query.get('locale');
-      const at = regionPath(summary.url, region);
+      const at = regionPath(page, region);
       if (at === undefined) throw new HttpError(422, 'invalid', `Unknown region "${region}".`, { regions: config.locales?.list.map((l) => l.code) ?? [] });
       if (config.devNoAuth || !pv.origin) {
         if (!pv.devServer) throw notFound('Preview is not set up on this server (preview.origin).');
@@ -280,8 +285,9 @@ export function createPreview(app, entries) {
       // unknown entry: same answer as no rights
     }
     if (!summary) return page(res, 404, 'Not available to you', '<p>This entry does not exist or is not available to you.</p>', OWN_CSP);
-    if (!summary.url) return page(res, 409, 'No page to preview', '<p>This collection has no page URL.</p>', OWN_CSP);
-    const at = regionPath(summary.url, region);
+    const shown = pageOf(c, id, summary);
+    if (!shown) return page(res, 409, 'No page to preview', '<p>This collection has no page URL.</p>', OWN_CSP);
+    const at = regionPath(shown, region);
     if (at === undefined) return page(res, 400, 'Unknown region', '<p>This site has no such region. Open the preview again from the editor.</p>', OWN_CSP);
     db.prepare('UPDATE preview_sessions SET collection = ?, entry_id = ? WHERE token_hash = ?').run(c.id, id, who.row.token_hash);
     res.statusCode = 303;

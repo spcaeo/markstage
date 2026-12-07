@@ -18,7 +18,7 @@ const DEFAULT_TYPES = [{ slug: 'post', name: 'Posts', rest_base: 'posts', hierar
 const soft = (e) => e instanceof HttpError && ['source-refused', 'source-failed', 'source-not-found'].includes(e.code);
 
 /** The media ids an entry names: its featured image, wp-image-<id> classes, the blocks' "id", a gallery's ids. */
-function mediaIdsOf(p) {
+export function mediaIdsOf(p) {
   const out = new Set();
   if (p.featured_media) out.add(Number(p.featured_media));
   const text = String(p.content?.raw ?? p.content?.rendered ?? '');

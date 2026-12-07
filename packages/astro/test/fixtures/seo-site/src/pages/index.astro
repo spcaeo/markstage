@@ -1,0 +1,8 @@
+---
+import Head from '@markstage/astro/seo';
+import data from '../content/pages/home.json';
+---
+<html lang="en-US">
+  <head><meta charset="utf-8" /><Head collection="pages" entry={{ id: 'home', data }} /></head>
+  <body><h1>{data.title}</h1></body>
+</html>

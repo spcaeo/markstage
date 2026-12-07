@@ -85,6 +85,34 @@ items:
     shipped: 0.5.0
     doc: docs/head-kit/
     rows: []
+  - id: zod-fields
+    title: Field types from Astro's own schemas
+    what: The editor reads a site's content.config.ts, so choices are dropdowns and Add section offers every section type.
+    status: shipped
+    shipped: 0.6.0
+    doc: docs/api-schema/
+    rows: []
+  - id: seo-head
+    title: Search, sharing and sitemaps
+    what: One head component for titles, social cards and structured data, with social and company defaults, a sitemap and robots.txt, set in Site settings.
+    status: shipped
+    shipped: 0.6.0
+    doc: docs/head-kit/
+    rows: []
+  - id: mdx-lists
+    title: Lists in MDX components
+    what: FAQ items, cards and other lists in an MDX component are edited as rows in the side panel.
+    status: shipped
+    shipped: 0.6.0
+    doc: docs/mdx/#lists-and-groups
+    rows: []
+  - id: settings-page
+    title: Site settings on a real page
+    what: The header, footer and pop-ups are edited where they stand, on a real page of the site.
+    status: shipped
+    shipped: 0.6.0
+    doc: docs/settings-page/
+    rows: []
   - id: adapters
     title: Adapters beyond Astro
     what: The core has no framework in it; more site generators after Astro.

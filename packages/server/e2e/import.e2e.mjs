@@ -1,8 +1,9 @@
 // Import a site (#/import, editor src/admin/import/) in a real browser, against a real server on 127.0.0.1 whose site
 // is a copy of examples/blog: a WordPress export (the WXR fixture) uploaded, the dry run's plan in plain words with
 // nothing written, its tabs in the URL (Back and Forward), the run as a job with its steps, then the report and the
-// review list, with the posts, authors, images and moved addresses written in the copy. The old site's files are on
-// a small local server reached through the test seam only.
+// review list, with the posts, authors, images and moved addresses written in the copy. Also WordPress through GraphQL
+// from the screen (the endpoint, the search plugin, more fields, and where pictures are kept), planned from recorded
+// answers. The old site's files and its GraphQL answers are on a small local server reached through the test seam only.
 //
 //   npm run test:e2e -w packages/server        (part of `npm test`; e2e/run.mjs)
 //
@@ -24,6 +25,7 @@ import { IMPORT_PORTS, SHOTS, blank, pw, skip } from './support.mjs';
 const [PORT, OLD_PORT] = IMPORT_PORTS;
 const BASE = `http://127.0.0.1:${PORT}`;
 const OLD = `http://127.0.0.1:${OLD_PORT}`;
+const RECORDED = JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../test/fixtures/import/wpgraphql.json'), 'utf8'));
 const BLOG = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples/blog');
 
 /** examples/blog without its build output, its config's one import made local (the server needs no packages). */
@@ -37,6 +39,7 @@ function copyBlog(to) {
 describe('importing a site in a browser', { skip, timeout: 240_000 }, () => {
   let fx, app, old, browser, ctx, page, owner, wxrFile;
   const hits = [];
+  const queries = [];
   const hash = () => decodeURIComponent(new URL(page.url()).hash);
   const read = (rel) => fs.readFileSync(path.join(fx.site, rel), 'utf8');
   const shot = async (name) => {
@@ -46,8 +49,20 @@ describe('importing a site in a browser', { skip, timeout: 240_000 }, () => {
   before(async () => {
     // the old site: its uploads, nothing else
     const files = oldFiles();
+    // its GraphQL answers are recorded ones (test/fixtures/import/wpgraphql.json), with the old address swapped for this one
+    const answer = (query, after) => {
+      const pick = query.includes('generalSettings') ? RECORDED.generalSettings : query.includes('contentTypes(') ? RECORDED.contentTypes : query.includes('contentNodes(') ? RECORDED.contentNodes[after ? 1 : 0] : query.includes('mediaItems(') ? RECORDED.mediaItems : query.includes('users(') ? RECORDED.users : { errors: [{ message: 'Cannot query that field' }] };
+      return JSON.stringify(pick).split('https://old.example.com').join(OLD);
+    };
     old = http.createServer((req, res) => {
       hits.push(req.url);
+      if (req.url.startsWith('/graphql?')) {
+        const u = new URL(req.url, OLD);
+        const query = u.searchParams.get('query') ?? '';
+        queries.push(query);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(answer(query, JSON.parse(u.searchParams.get('variables') ?? '{}').after));
+      }
       const f = files[req.url.split('?')[0]];
       res.writeHead(f ? 200 : 404, { 'Content-Type': f?.type ?? 'text/plain' });
       res.end(f?.body ?? 'not here');
@@ -92,8 +107,44 @@ describe('importing a site in a browser', { skip, timeout: 240_000 }, () => {
     await new Promise((ok) => (old ? old.close(ok) : ok()));
   });
 
+  test('WordPress through GraphQL, from the screen: the endpoint, the search plugin, more fields, and where pictures are kept', async () => {
+    await blank(page);
+    await page.goto(`${BASE}/markstage/#/import?source=wordpress&from=api`);
+    await page.getByLabel('The site’s address').waitFor();
+    assert.equal(await page.getByLabel('GraphQL address (optional)').count(), 0, 'the REST form has no GraphQL fields');
+    await page.getByRole('button', { name: 'GraphQL (WPGraphQL)' }).click();
+    await page.waitForURL(/via=graphql/);
+    await page.getByLabel('GraphQL address (optional)').waitFor();
+    await page.getByLabel('The site’s address').fill(OLD);
+    await page.getByLabel('Search plugin').selectOption('rankmath');
+    await page.getByLabel('More fields to read (optional)').fill('... on Page { pageFields { contentLayout } }');
+    await page.getByLabel('Where pictures are kept').selectOption('keep');
+    await shot('graphql-form');
+    await page.getByRole('button', { name: 'Read it and make the plan' }).click();
+    await page.waitForURL(/#\/import\/im_[\w-]+$/);
+    const sentence = page.locator('.ms-imp-sentence');
+    await sentence.waitFor();
+    assert.match(await sentence.textContent(), /^1 page, 1 post, 1 case study, 1 image/);
+    const asked = queries.find((q) => q.includes('contentNodes('));
+    assert.match(asked, /NodeWithRankMathSeo/);
+    assert.match(asked, /pageFields \{ contentLayout \}/);
+    // the pictures keep their old folder, and the choice stays on the screen and through "Plan again"
+    await page.getByRole('button', { name: /^Images and files \(\d+\)$/ }).click();
+    await page.waitForURL(/show=media/);
+    assert.match(await page.locator('.ms-adm-table').textContent(), /\/2024\/05\/truck\./);
+    await page.goto(`${BASE}/markstage/${hash().split('?')[0]}`);
+    await page.locator('.ms-imp-mapping').waitFor();
+    assert.equal(await page.locator('.ms-imp-mapping select[name="keepPaths"]').inputValue(), 'keep');
+    await page.getByRole('button', { name: 'Plan again with these' }).click();
+    await page.waitForURL((u) => /#\/import\/im_/.test(u.hash));
+    await page.locator('.ms-imp-mapping').waitFor();
+    assert.equal(await page.locator('.ms-imp-mapping select[name="keepPaths"]').inputValue(), 'keep', 'kept when planned again');
+    assert.ok(hits.some((h) => h.startsWith('/graphql?')) && !hits.some((h) => /\.(jpg|png|pdf)$/.test(h)), 'only GraphQL was asked: no picture fetched by the plan');
+  });
+
   test('choose WordPress, upload the export: the plan in plain words, nothing written or fetched', async () => {
     const headBefore = fx.git('rev-parse', 'HEAD').trim();
+    hits.length = 0; // what the GraphQL plan before it asked is not this plan's
     await blank(page);
     await page.goto(`${BASE}/markstage/#/import`);
     await page.locator('.ms-imp-source', { hasText: 'WordPress' }).click();

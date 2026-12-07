@@ -8,6 +8,9 @@
 //   redirects  every old address to its new one through the site's redirects hook, and the ?p= / ?page_id= /
 //              ?attachment_id= map (plus the paths, when the site has no hook) in markstage/import/<source>.json.
 // Everything is remembered by source id (import_map), so a second run updates or leaves alone, never duplicates.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { safeFetch } from '../../library/fetch.mjs';
 import { HttpError, nowIso, sha1 } from '../../util.mjs';
 import { nameOfUrl } from '../../media/import.mjs';
@@ -16,6 +19,7 @@ import { makeSitePlan, productName } from './plan.mjs';
 export const BATCH = Object.freeze({ media: 50, entries: 25 });
 const ACCEPT = 'image/avif,image/webp,image/png,image/jpeg,image/gif,image/heic,application/pdf;q=0.8';
 const TYPE_OK = /^(image\/|application\/pdf$|application\/octet-stream$|binary\/octet-stream$)/;
+const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const chunks = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
 
@@ -34,6 +38,19 @@ export function createSiteRun(app, entries, { mediaAt, remember }) {
     return r.body;
   }
 
+  /** A library file that holds exactly these bytes (an import that came before, `media index`), or null: it is used, not stored again. */
+  function sameBytes(buf) {
+    const digest = sha256(buf);
+    for (const row of app.db.prepare('SELECT * FROM media WHERE bytes = ?').all(buf.length)) {
+      try {
+        if (sha256(fs.readFileSync(path.join(config.contentRoot, row.path))) === digest) return row;
+      } catch {
+        // a file that is gone from the disk is not the same
+      }
+    }
+    return null;
+  }
+
   /** The job's work for run `runId` of `stored` ({bundle, mapping}); returns the result to keep. */
   async function run(ctx, runId, stored, step) {
     const word = productName(stored.bundle.kind);
@@ -45,17 +62,20 @@ export function createSiteRun(app, entries, { mediaAt, remember }) {
       const p = await planOf();
       const fetch = p.plan.media.filter((m) => m.action === 'fetch');
       const groups = chunks(fetch, BATCH.media);
+      let reused = 0;
       for (const [i, group] of groups.entries()) {
-        const sources = group.map((m) => ({ label: m.sourceId, name: nameOfUrl(m.url), alt: m.alt, read: () => fetchMedia(m.url) }));
+        const sources = group.map((m) => ({ label: m.sourceId, name: nameOfUrl(m.url), alt: m.alt, sub: m.sub, same: sameBytes, read: () => fetchMedia(m.url) }));
         const r = await app.mediaImport.storeAll(ctx, sources, { message: (n) => `Import ${plural(n, 'media file')} from ${word}${groups.length > 1 ? ` (batch ${i + 1} of ${groups.length})` : ''}`, source: p.source, log });
         if (r.commit) result.commits.push(r.commit);
         for (const m of group) {
           const row = r.byLabel.get(m.sourceId);
           if (!row) continue;
+          if (row.reused) reused++;
           remember(p.source, 'media', m.sourceId, { target: row.id, inputHash: sha1(m.url), written: row.path, runId });
           fetchedNow.add(m.sourceId);
         }
       }
+      if (reused) log(`\n${plural(reused, 'file')} already in the library with the same bytes: used, not stored again.\n`);
       log(`\n${plural(fetch.length, 'media file')} to fetch, ${plural(p.plan.media.length - fetch.length, 'already here or left out', 'already here or left out')}.\n`);
       return 0;
     });

@@ -3,7 +3,7 @@
 // limit applies to a file read from disk. A password, key or token is never taken on the command line (it would stay
 // in the shell's history and show in the process list): it is read from a file (--password-file, --key-file,
 // --token-file) or from MARKSTAGE_IMPORT_SECRET, used for the one read, and kept nowhere.
-//   import wordpress <export.xml> | --url <https://site> [--user <name>]
+//   import wordpress <export.xml> | --url <https://site> [--user <name>] [--graphql [--endpoint <url>] [--seo rankmath|yoast] [--fields <selection.graphql>]]
 //   import ghost <export.json> --site-url <https://site> | --url <https://site>
 //   import prismic --repo <name> [--site-url <https://site>] [--routes <routes.json>]
 //   and for all: [--mapping <mapping.json>] [--rules <rules.json>] [--public-url <https://site>] [--only </path/,…>]
@@ -17,6 +17,7 @@ import { productName } from './site/plan.mjs';
 const USAGE = `Usage:
   markstage-server import wordpress <export.xml> [options] --as <email>
   markstage-server import wordpress --url <https://site> [--user <name> --password-file <file>] [options] --as <email>
+  markstage-server import wordpress --url <https://site> --graphql [--endpoint <https://site/graphql>] [--seo rankmath|yoast] [--fields <file>] [options] --as <email>
   markstage-server import ghost <export.json> --site-url <https://site> [options] --as <email>
   markstage-server import ghost --url <https://site> --key-file <file> [options] --as <email>
   markstage-server import prismic --repo <name> [--token-file <file>] [--site-url <https://site>] [--routes <file.json>] [options] --as <email>
@@ -88,7 +89,7 @@ export async function importCommand(app, args, { out = console.log, env = proces
   if (value(args, '--rules')) input.rules = readJsonFile(value(args, '--rules'), 'The converter rules');
   const file = target && !target.startsWith('--') ? path.resolve(target) : null;
   if (file) Object.assign(input, { data: fs.readFileSync(file), name: path.basename(file) });
-  else if (product === 'wordpress') Object.assign(input, { url: value(args, '--url'), user: value(args, '--user'), password: value(args, '--user') ? secretFrom(args, '--password-file', env) : undefined });
+  else if (product === 'wordpress') Object.assign(input, { url: value(args, '--url'), user: value(args, '--user'), password: value(args, '--user') ? secretFrom(args, '--password-file', env) : undefined }, args.includes('--graphql') ? { via: 'graphql', endpoint: value(args, '--endpoint'), seo: value(args, '--seo'), fields: value(args, '--fields') ? fs.readFileSync(path.resolve(value(args, '--fields')), 'utf8') : undefined } : {});
   else if (product === 'ghost') Object.assign(input, { url: value(args, '--url'), key: secretFrom(args, '--key-file', env) });
   else Object.assign(input, { repo: value(args, '--repo'), token: secretFrom(args, '--token-file', env), routes: value(args, '--routes') ? readJsonFile(value(args, '--routes'), 'The routes') : undefined });
   if (!file && product !== 'prismic' && !input.url) throw new Error(USAGE);

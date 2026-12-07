@@ -920,3 +920,10 @@
 .ms-adm-plain {
   cursor: help;
 }
+
+/* Redirects → Import: what a check of the file found (redirects-import.ts) */
+.ms-adm-importresult { margin-top: 16px; display: grid; gap: 8px; }
+.ms-adm-importresult details { border-top: 1px solid var(--ms-line); padding-top: 8px; }
+.ms-adm-importresult summary { cursor: pointer; font-weight: 600; }
+.ms-adm-importlist { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; color: var(--ms-muted); font-size: 13px; }
+.ms-adm-importlist code { color: var(--ms-fg, inherit); overflow-wrap: anywhere; }

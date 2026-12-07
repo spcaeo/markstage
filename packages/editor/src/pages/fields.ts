@@ -136,15 +136,19 @@ function drawOne(parent: HTMLElement, path: string, field: Field, key: string | 
       f.append(h('span', 'ms-field__label', label));
       const el = h('select', 'ms-input');
       const fill = (options: { value: string; label: string }[]) => {
-        el.replaceChildren(...[{ value: '', label: '(none)' }, ...options].map((o) => Object.assign(document.createElement('option'), { value: o.value, textContent: o.label })));
+        // a choice the schema says is required, or that has a default, has no "(none)" to pick
+        const none = field.type === 'select' && (field.required || (field.optional && field.default !== undefined)) ? [] : [{ value: '', label: '(none)' }];
+        el.replaceChildren(...[...none, ...options].map((o) => Object.assign(document.createElement('option'), { value: o.value, textContent: o.label })));
         sync();
       };
-      el.addEventListener('change', () => (el.value === '' && field.type === 'relationship' ? ctx.model.change({ op: 'remove', path }) : set(el.value)));
+      // "(none)" takes the key out of the file (a relationship, or a choice the schema lets be missing)
+      el.addEventListener('change', () => (el.value === '' && (field.type === 'relationship' || field.optional) ? ctx.model.change({ op: 'remove', path }) : set(el.value)));
       f.append(el);
       hint(f);
       wrap(f);
       const sync = () => {
-        const v = str(get());
+        // a missing value shows the schema's default (zod's `.default('x')`)
+        const v = str(get() ?? (field.type === 'select' && field.optional ? field.default : undefined));
         if (v && ![...el.options].some((o) => o.value === v)) el.append(Object.assign(document.createElement('option'), { value: v, textContent: v }));
         el.value = v;
       };

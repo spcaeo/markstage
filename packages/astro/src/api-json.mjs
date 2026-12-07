@@ -3,7 +3,9 @@
 // collection, before its own routes, and stops when it returns true. The same contract as the Markstage server
 // (docs/API.md "Field schema" and "Save"): the site config's `schema: { keystatic, options }` gives each JSON
 // collection its Keystatic schema (matched by folder, else by name), and `changes` are applied in order by core's
-// JsonEntry with {schema, policy: keystaticPolicy}, so the file stays as Keystatic's own Save would write it.
+// JsonEntry with {schema, policy: keystaticPolicy}, so the file stays as Keystatic's own Save would write it. With
+// `schema: { astro: true }` the fields come from the zod schemas of the site's own content config instead (matched by
+// name, else by folder name), and the policy is core's zodPolicy.
 //
 // ctx: { c (the normalized collection), parts (the path after /markstage/api/, split on '/'), method, req, res,
 //        url (URL), cfg (the normalized site config, cfg.root the project), readBody(req) -> Promise<object>,
@@ -97,6 +99,32 @@ async function jsonEngine(HttpError) {
 // is edited).
 const cache = new Map();
 
+// The same, for the site's Astro content config: the config file and its change time.
+const astroCache = new Map();
+
+async function astroSchemaOf(cfg, c, schema, HttpError) {
+  const zod = await import('@markstage/core/json/zod');
+  if (schema.keystatic !== undefined) throw new HttpError(500, 'config', 'schema: name keystatic or astro, not both.');
+  const asked = schema.astro;
+  if (asked !== true && (typeof asked !== 'string' || !asked)) throw new HttpError(500, 'config', 'schema.astro must be true (src/content.config.ts) or the path of the content config, e.g. "./src/content.config.ts".');
+  const file = asked === true ? zod.findAstroConfig(cfg.root) : path.resolve(cfg.root, asked);
+  if (!file || !file.startsWith(cfg.root + path.sep) || !fs.existsSync(file)) throw new HttpError(500, 'config', `schema.astro: ${asked === true ? 'src/content.config.ts' : asked} is not a file in the project.`);
+  const key = `${file}:${fs.statSync(file).mtimeMs}`;
+  if (!astroCache.has(key)) {
+    astroCache.clear();
+    astroCache.set(key, zod.loadAstroContent(file, schema.options ?? {}));
+  }
+  let content;
+  try {
+    content = await astroCache.get(key);
+  } catch (e) {
+    astroCache.clear();
+    throw new HttpError(500, 'config', `schema.astro: ${path.basename(file)} could not be loaded: ${e.message}`);
+  }
+  const name = zod.astroCollectionFor(content, c, schema.collections ?? {});
+  return name ? { schema: content.described.collections[name].entry, policy: content.policy } : null;
+}
+
 /** The collection's {schema, policy}, or null when the site config gives none for it. */
 export async function schemaOf(cfg, c, HttpError) {
   const configFile = CONFIG_FILES.map((f) => path.join(cfg.root, f)).find((f) => fs.existsSync(f));
@@ -104,6 +132,7 @@ export async function schemaOf(cfg, c, HttpError) {
   const raw = await import(`${pathToFileURL(configFile).href}?t=${fs.statSync(configFile).mtimeMs}`);
   const schema = (raw.default ?? raw).schema;
   if (!schema) return null;
+  if (schema.astro !== undefined) return astroSchemaOf(cfg, c, schema, HttpError);
   if (typeof schema.keystatic !== 'string' || !schema.keystatic) throw new HttpError(500, 'config', 'schema.keystatic must be the path of the keystatic config, e.g. "./keystatic.config.ts".');
   const ksFile = path.resolve(cfg.root, schema.keystatic);
   if (!ksFile.startsWith(cfg.root + path.sep) || !fs.existsSync(ksFile)) throw new HttpError(500, 'config', `schema.keystatic: ${schema.keystatic} is not a file in the project.`);

@@ -9,6 +9,8 @@ import * as router from './router';
 import type { Banner } from './shell';
 import { mediaValue } from './assets';
 
+export { withPage } from './settings-page';
+
 const mods = import.meta.glob<{ mountPageEditor?: MountPageEditor }>('./pages/index.ts', { eager: true });
 const mountPageEditor = Object.values(mods)[0]?.mountPageEditor ?? null;
 

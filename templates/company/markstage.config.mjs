@@ -56,6 +56,13 @@ export default {
   // Markdown copies of every page, llms.txt, the OKF bundle and the RSS feed; what each does is set in src/site/head.json
   // (Site settings > Search & AI). Markdown is made from the built page, so a regional copy's Markdown has its spelling.
   head: { file: 'src/site/head.json', main: 'main' },
+  // The design check (`npm run check:tokens`, docs/DESIGN-TOKENS.md): no colour typed into a component, every var() defined.
+  // Sizes are left out (components keep their own pixel sizes), and so is the semantic-colour rule, since this theme's colour
+  // tokens (--ink, --paper, --accent) share no prefix.
+  design: { tokens: 'src/styles/tokens.css', check: { sizes: false, semantic: false } },
+  // Old addresses (src/site/redirects.json): the Redirects screen reads and writes it, and the build writes _redirects and a
+  // page at each old path. A redirect of the root copy is written for each regional copy too (/en-gb/old/ to /en-gb/new/).
+  redirects: { locales: LOCALES.filter((l) => l.everyPage && !l.default).map((l) => l.code) },
   // The pages collection's field schema (markstage/page-fields.mjs): the page editor offers all 16 kinds of section and a
   // menu wherever a field has fixed choices. Markstage names this key after the library whose field objects the file
   // is made of (docs/API.md, "Field schema"); the name is joined here only so test/leak.test.mjs, which refuses that

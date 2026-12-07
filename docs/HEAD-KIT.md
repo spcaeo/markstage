@@ -312,6 +312,188 @@ height of 0, so a strict policy has nothing to object to. The loader and the fra
 (`cspHashes`) with no problems.
 
 
+## Sitemap and robots.txt
+
+Two files search engines read first, written by the build and switched on in **Site settings → Search & AI → Sitemap and
+robots.txt**. Both are off until the owner turns them on, so a site that builds its own keeps working; a file the site
+already builds itself (`sitemap.xml`, `robots.txt`) is always kept, and the build log says so.
+
+```json
+{
+  "sitemap": { "enabled": true, "images": false },
+  "robots": { "enabled": true, "blockAi": ["gptbot", "ccbot"], "disallow": ["/private/"] }
+}
+```
+
+**`/sitemap.xml`** lists exactly the pages the kit already treats as indexable: live (a page of an entry that is
+protected, a draft or scheduled for later is never listed), not `noindex`, not the 404 page, not a redirect page, and its
+own canonical address (a page whose canonical is another page is left out). Page paths stay decoded in the kit and the
+addresses are written encoded (`/caf%C3%A9/`). Each address gets:
+
+- **`lastmod`** from the page's own `modified` date (its `article:modified_time`, or the `dateModified` in its structured
+  data). A page with no date has no `lastmod`: it is never invented.
+- **`hreflang` alternates** (with `x-default`), from the `<link rel="alternate" hreflang>` links in the page's head (what
+  `<Head>` writes from `locales`) or, for a page whose head has none, from `locales` in `markstage.config`. A set is written
+  only when every address in it is a listed page and lists the page back, with the same set on each, as search engines
+  require.
+- **Pictures** (with `images`): the page's share picture and the pictures with alt text in its content, at most 1,000
+  a page.
+
+More than 50,000 addresses go in `/sitemap-1.xml`, `/sitemap-2.xml`, … with `/sitemap.xml` as their index.
+
+**`/robots.txt`** says every crawler may read everything (`User-agent: *`, `Allow: /`), or keeps them out of the paths in
+`disallow`, then one block per AI crawler in `blockAi`, then the `Sitemap:` line when the sitemap is on. The editor lists the
+crawlers by who runs them and what they do (`gptbot`, `oai-searchbot`, `chatgpt-user`, `claudebot`, `claude-searchbot`,
+`claude-user`, `google-extended`, `perplexitybot`, `perplexity-user`, `applebot-extended`, `ccbot`, `bytespider`,
+`meta-externalagent`). Asking a crawler to stay out is a request, not a lock, and a search engine's own crawler is not
+affected by an AI crawler's line. Do not list a page you want out of search results in `disallow`: a crawler that cannot
+read the page never sees its `noindex`.
+
+With the sitemap on, every page's head also gets `<link rel="sitemap" type="application/xml" href="/sitemap.xml">`.
+
+
+## Social: the site-wide defaults of every page's head
+
+The `social` part of the settings file holds what a page's head takes from the site when the page says nothing itself.
+The owner sets it in **Site settings → Search & AI → Social**. Every key is optional.
+
+```json
+{
+  "social": {
+    "siteName": "Example Co",
+    "locale": "en-US",
+    "twitterCard": "summary_large_image",
+    "twitterSite": "@exampleco",
+    "image": "/share.png",
+    "icons": { "favicon": "/favicon.svg", "appleTouchIcon": "/apple-touch-icon.png" }
+  }
+}
+```
+
+| Key | What it is for | Default |
+|---|---|---|
+| `siteName` | `og:site_name`, the site's name on a shared link | `siteName` in `markstage.config` |
+| `locale` | the page language: `<html lang>` and `og:locale` (`en-US` is written `en_US` in the card) | none |
+| `twitterCard` | `summary_large_image` (a big picture above the title) or `summary` (a small square one) | `summary_large_image` |
+| `twitterSite` | the site's account on X, written with its `@` | none |
+| `image` | the share picture a page without its own gets (`og:image`, `twitter:image`) | none |
+| `icons.favicon`, `icons.appleTouchIcon` | the tab icon and the phone home-screen icon | none |
+
+`image` and the icons are a path on the site (starts with one `/`) or a full `https://` address. The checks are
+`readHead` in `@markstage/core/head`, the same for the build, the server and the editor, so a wrong value is refused
+in plain words under its field and by a build that reads a hand-edited file. A page's own social card (its share
+title, description and picture, from the `social` setting of its collection) always comes before these.
+
+A page of a JSON collection (a landing page made of sections) can have its own card too: name the `seo` and `social`
+settings of the collection in `markstage.config` (docs/CONFIG.md "Page settings of a JSON collection") and the page
+gets a **Search and sharing** button above its sections, with the Google result and the card preview.
+
+
+## Organization: who the site belongs to
+
+The `organization` part of the settings file is the company behind the site, written into every page's structured data
+(JSON-LD) as one Organization with the same `@id` on every page, so search engines see one company. The owner sets it in
+**Site settings → Search & AI → Organization**. Every key is optional; with none, the site's name from
+`markstage.config` is the organization's name.
+
+```json
+{
+  "organization": {
+    "name": "Example Co",
+    "legalName": "Example Co Ltd.",
+    "logo": "/logo.png",
+    "description": "Plan, track and ship work together.",
+    "email": "hello@example.com",
+    "phone": "+1 555 010 0100",
+    "address": "1 Main Street, Toronto",
+    "country": "CA",
+    "foundingYear": 2019,
+    "sameAs": ["https://www.linkedin.com/company/example", "https://x.com/exampleco"]
+  }
+}
+```
+
+`logo` is a path on the site or a full address; `country` is two letters; `sameAs` is the company's pages on other
+sites, one `https://` address each. Each wrong value is refused in plain words, by the editor, the server and the
+build alike.
+
+
+## The head component
+
+`<Head>` from `@markstage/astro/seo` writes everything a page's `<head>` needs for search engines and share cards, from
+the entry's own fields, so a site no longer keeps its own `Seo.astro`:
+
+```astro
+---
+import Head from '@markstage/astro/seo';
+const post = await getEntry('posts', Astro.params.id);
+---
+<head>
+  <meta charset="utf-8" />
+  <Head collection="posts" entry={post} trail={[{ name: 'Home', path: '/' }, { name: post.data.title, path: Astro.url.pathname }]} />
+</head>
+```
+
+It writes, in this order: the `<title>`, `description`, `robots`, `canonical`, the `hreflang` links, the icons, the
+Open Graph tags (`og:site_name`, `og:locale` and one `og:locale:alternate` per other language, `og:type`, `og:title`,
+`og:description`, `og:url`, `og:image` with its alt text, and for an article `article:published_time`,
+`article:modified_time`, `article:author`, `article:section` and one `article:tag` per tag), the Twitter tags, and one
+`<script type="application/ld+json">` graph.
+
+**Where each value comes from.** A prop of `<Head>` wins; then the entry's field named by the collection's settings in
+`markstage.config`; then the site's defaults (the `social` part above).
+
+| Tag | Prop | The collection's field |
+|---|---|---|
+| title, description | `title`, `description` | its `seo` setting (`title`, `description`), then the collection's `title` and `excerpt` fields |
+| social card title, description, picture | `card: {title, description, image}` | its `social` setting (`title`, `description`, `image`); an empty one is the search title or description, then the page's, then the site's default share picture (`social.image`) |
+| robots | `robots` | the key named by `hreflang.robots` (default `seo.robots`); with none: `index, follow, max-image-preview:large` |
+| canonical | `canonical` | the key named by `hreflang.canonical` (default `seo.canonical`); with none: the page's own address |
+| picture and its alt | `image`, `imageAlt` | the collection's first `image` setting, with its `alt` and `altFallback` keys |
+| dates, tags | `published`, `modified`, `tags` | the collection's `date`, `modified` and `tags` fields |
+| author | `author` | the collection's `author` field: an author file (config `authors`) makes the Person, linked from the article and from `article:author`; any other text is the person's name |
+
+- **The title** gets the site's name after it (`Hello | Example Co`), unless the title already says it or the page is the
+  home page. `titleTemplate="%s"` writes the title alone.
+- **A picture** is a full address, a path on the site (`/share.png`) or a media path (`2026/cover.jpg`, served from the
+  media folder only when `media.dir` is under `public/`). A site that builds its pictures (`src/assets`) gives the built
+  address in `image`; a media path <Head> cannot place is left out and the site's default share picture is used.
+- **Languages.** With `locales`, the page's language is the one its path belongs to, `hreflang` lists every copy and
+  `x-default`, and `og:locale` is the copy's code (`en-CA` is written `en_CA`). A page marked noindex, or whose
+  canonical is another address, writes no `hreflang`. Without `locales`, the page language of the `social` settings is
+  used; `langOf(path)` from `@markstage/astro/seo/data` gives it for `<html lang>`.
+- **Tracking is never here.** The head kit adds it after the build, and never in a preview (see "Tracking").
+- The head kit runs after the build and adds its own `<link>`s beside these.
+
+### Structured data from the fields
+
+The graph holds the Organization (from the head settings), the site, the page, its breadcrumbs, and:
+
+- **The collection's `schema`**: which schema.org type its pages are and which field fills each property. It is built
+  at build time from the entry, so the headline can never differ from the title a reader sees.
+
+  ```js
+  { id: 'posts', /* … */
+    schema: { type: 'BlogPosting', datePublished: 'date', dateModified: 'modified', image: 'cover.src',
+              author: 'author', articleSection: 'categories[0]', keywords: 'tags', inLanguage: { value: 'en-US' } } }
+  ```
+
+  A property is a field's key (dotted, with `[n]` for a list item) or `{value: …}` for a fixed one. Dates become ISO
+  dates, a picture becomes an `ImageObject`, `keywords` a text list. For an article type (`Article`, `BlogPosting`,
+  `NewsArticle`, `TechArticle`) the headline, description, picture and language follow the page's own when the mapping
+  does not name them, and the organization is the publisher. The config is checked when the site starts, in plain words.
+- **Sections that say something**: a JSON page's `faq` section (`items` with `question` and `answer`) makes an
+  `FAQPage`, a `video` section (`title`, `poster`, `uploadDate`, `embedUrl`) a `VideoObject`. A section with a
+  part missing that Google requires makes nothing. `sections` and `sectionRules` props change which sections and keys.
+  Honest scope: Google shows FAQ rich results for few sites; the markup is for meaning and AI answers, not a promise.
+- **Breadcrumbs**: the `trail` prop, the page itself last; one crumb makes none.
+- **Your own**: `jsonLd={[node, …]}` adds nodes to the graph; `faqNode`, `videoNode` and `breadcrumbNode` from
+  `@markstage/astro/seo/data` build the usual ones.
+
+`headFor(config, props)` and `headHtml(model)` in `@markstage/astro/seo/data` give the same head without Astro, for a
+site that writes its own layout or a script.
+
+
 ## The settings screens and API
 
 <!-- head-kit: settings (settings-ui) -->
@@ -326,7 +508,10 @@ to you"):
   out; the feeds. A feed is a row (title, its address with copy and open); the open one is in the URL
   (`#/settings/search-ai?feed=<id>`) and shows its form: title, address (ends in `.xml`), short description, the kinds
   of page it lists (the site's collections, by their labels) and how many items. A feed's `id` is made from its
-  address and never shown.
+  address and never shown. Then **Social**: the site name, page language, the card shape on X, the handle, the
+  default share picture and the two icons, each with one sentence under it, and **Organization**: the company's name,
+  logo, contacts and profile links, and **Sitemap and robots.txt**: the two switches with their addresses, a switch for
+  pictures, the AI crawlers to keep out (each by who runs it and what it does) and paths to keep every crawler out of.
 - **Tracking** (`#/settings/tracking`): one field per tool (Tag Manager, Analytics 4, Ahrefs, Skald, Plausible) with
   its hint under it and the tool's own example as the placeholder. An ID is checked as it is typed with the
   pattern the build uses (the server sends it as the source of a regular expression), the message sits under the

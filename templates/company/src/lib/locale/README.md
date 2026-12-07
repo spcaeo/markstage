@@ -14,7 +14,7 @@ The site has one copy per country or language. They are listed in `src/site/site
   `x-default` at the root), and the title and description in the copy's spelling. A page that is `noindex`, or whose
   canonical is another page, writes no `hreflang` at all.
 - The region banner suggests the visitor's own copy from their browser's languages. It never redirects.
-- Sitemaps are written at the end of the build, one per copy (`/sitemap-en-gb.xml`) and an index (`/sitemap.xml`).
+- One sitemap (`/sitemap.xml`) is written at the end of the build by Markstage's head kit, listing every copy's pages, each with its `hreflang` alternates.
 - The build stops when an `hreflang` link names a page that was not built or does not link back, when an internal
   link points nowhere, when a page has two `h1`, or when two pages of one copy share a title
   (`src/lib/seo/check.mjs`).
@@ -44,7 +44,7 @@ A translated language has only the pages someone translated, joined to the origi
    { "groups": [ { "en-US": "/about/", "fr": "/fr/a-propos/" } ] }
    ```
 
-   Each page of a group then lists all its copies, the British one included, and the French sitemap lists the
+   Each page of a group then lists all its copies, the British one included, and the sitemap lists the
    French page with those alternates. A French page that is in no group has no `hreflang`. A link on a French page to
    an original that has a translation goes to the translation; any other link stays on the original.
 6. Build. The checks name any set that does not point back.

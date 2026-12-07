@@ -8,13 +8,15 @@
 //   mdxInline     {name, source}                                 JSX or an {expression} inside a line
 //
 // props: [{name, kind, value}] in the order written; kind 'string' | 'number' | 'boolean' are literals the writer may
-// change (value decoded), 'expression' | 'spread' are code (value is its source) and stay as written. `fixed`: the
+// change (value decoded), 'json' is data written as a list or an object (`items={[{ q: 'Why?' }]}`, value the data:
+// mdx-literal.mjs), 'expression' | 'spread' are code (value is its source) and stay as written. `fixed`: the
 // props could not be placed in the source again (code in a list or a quotation): all of them read-only.
 // A changed literal rewrites that attribute's value only, in its own quote style; every other byte stays.
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkMdx from 'remark-mdx';
+import { NOT_DATA, dataOf, patchText, sameData, serialize, styleOf } from './mdx-literal.mjs';
 
 export const mdxParser = unified().use(remarkParse).use(remarkGfm).use(remarkMdx);
 
@@ -43,7 +45,20 @@ export function mdxErrorOf(e, lineOffset = 0) {
 }
 
 const NUMBER = /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/;
-export const LITERAL_KINDS = new Set(['string', 'number', 'boolean']);
+export const LITERAL_KINDS = new Set(['string', 'number', 'boolean', 'json']);
+
+/**
+ * The expression of a JSX attribute value when it is a list or an object of plain data (and has no comment in it, which
+ * a rewrite would lose), with that data; else null.
+ */
+function dataExpression(a) {
+  const est = a.value?.data?.estree;
+  if (!est || est.body?.length !== 1 || est.body[0].type !== 'ExpressionStatement' || est.comments?.length) return null;
+  const node = est.body[0].expression;
+  if (node.type !== 'ArrayExpression' && node.type !== 'ObjectExpression') return null;
+  const data = dataOf(node);
+  return data === NOT_DATA ? null : { node, data };
+}
 
 /** One mdast JSX attribute -> {name, kind, value}. */
 function propOf(a) {
@@ -53,6 +68,8 @@ function propOf(a) {
   const v = String(a.value.value ?? '').trim();
   if (NUMBER.test(v)) return { name: a.name, kind: 'number', value: Number(v) };
   if (v === 'true' || v === 'false') return { name: a.name, kind: 'boolean', value: v === 'true' };
+  const d = dataExpression(a);
+  if (d) return { name: a.name, kind: 'json', value: d.data };
   return { name: a.name, kind: 'expression', value: String(a.value.value ?? '') };
 }
 
@@ -76,7 +93,7 @@ function placeProps(source) {
         const eq = source.indexOf('=', s + a.name.length);
         let vs = eq + 1;
         while (/\s/.test(source[vs])) vs++;
-        return { prop, start: vs, end: e, raw: source.slice(vs, e), flag: false };
+        return { prop, start: vs, end: e, raw: source.slice(vs, e), flag: false, node: prop.kind === 'json' ? dataExpression(a).node : null, nameAt: s };
       });
     }
   } catch {
@@ -93,7 +110,7 @@ export const propsPlaceable = (source, props) => {
   return !!at && at.length === props.length && at.every((p, i) => p.prop.name === props[i].name && p.prop.kind === props[i].kind);
 };
 
-const sameValue = (a, b) => a === b || (typeof a === 'number' && typeof b === 'number' && Number.isNaN(a) && Number.isNaN(b));
+const sameValue = (a, b) => a === b || (typeof a === 'number' && typeof b === 'number' && Number.isNaN(a) && Number.isNaN(b)) || sameData(a, b);
 
 /** A JSX string value in quote `q`: the quote and anything that reads as a character reference become references. */
 function jsxString(value, q) {
@@ -118,6 +135,20 @@ function literalText(prop, at) {
 }
 
 /**
+ * A data setting's new text (from the value's start, braces and all): only the leaves that changed are written when the
+ * shape is the same, else the whole list again in the style of the old one. Null when `value` is not plain data.
+ */
+function jsonText(source, at, value) {
+  try {
+    const patched = patchText(source, at.node, at.prop.value, value);
+    const text = patched ?? serialize(value, styleOf(source, at.node, at.nameAt));
+    return source.slice(at.start, at.node.start) + text + source.slice(at.node.end, at.end);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * `source` (one element's text, or the text around a container's children) with the literal props that differ from
  * it written in. Props whose name or kind no longer match their place are left as written; so is everything else.
  */
@@ -132,7 +163,9 @@ export function applyProps(source, props) {
     if (!p || p.name !== a.prop.name || p.kind !== a.prop.kind || !LITERAL_KINDS.has(p.kind) || sameValue(p.value, a.prop.value)) return;
     // a bare flag set to true again stays bare
     if (a.flag && p.kind === 'boolean' && p.value === true) return;
-    out += source.slice(from, a.start) + literalText(p, a);
+    const text = p.kind === 'json' ? jsonText(source, a, p.value) : literalText(p, a);
+    if (text === null) return; // not data: the source stays as written
+    out += source.slice(from, a.start) + text;
     from = a.end;
   });
   return out + source.slice(from);

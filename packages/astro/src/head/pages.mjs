@@ -1,12 +1,14 @@
 // Every built HTML page in the output folder, read for the head kit (head/index.mjs).
 //   readPages(outDir, {siteUrl, skip}) -> Promise<Page[]>, sorted by path, where Page is
-//     {file, path, html, title, description, canonical, lang, indexed, modified}
+//     {file, path, html, title, description, canonical, lang, indexed, listed, modified, alternates, ogImage}
 //   file: absolute path of the .html; path: its site path ("/", "/posts/hello/", "/404.html" -> "/404/");
 //   title: <title> (decoded); description: meta description; canonical: <link rel=canonical> href or siteUrl+path;
 //   lang: <html lang> or ''; modified: article:modified_time / dateModified when the page has one, else null;
 //   indexed: false for a page whose robots meta says noindex, the 404 page, a redirect page (meta refresh), a file
 //   that is not a page (no <html>, <head> or <body>, such as a search engine's verification file), and a path in
-//   `skip` (exact, or a prefix when the skip ends in "/*"); true otherwise.
+//   `skip` (exact, or a prefix when the skip ends in "/*"); true otherwise. `listed` is the same without `skip` (the sitemap's
+//   rule: `skip` is for the Markdown copies). `alternates`: the page's own <link rel="alternate" hreflang> as
+//   [{hreflang, href}]; `ogImage`: its og:image address or ''.
 // Only the head is read with patterns (a few tags); the body is read later, by markdown.mjs, with the tolerant reader.
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -59,12 +61,11 @@ function readHead(html) {
     .map((a) => (a.content ?? '').toLowerCase())
     .join(',');
   let canonical = '';
+  const alternates = [];
   for (const m of head.matchAll(/<link\b([^<>]*)>/gi)) {
     const a = attrsOf(m[1].replace(/\/\s*$/, ''));
-    if (/(^|\s)canonical(\s|$)/i.test(a.rel ?? '') && a.href) {
-      canonical = a.href.trim();
-      break;
-    }
+    if (!canonical && /(^|\s)canonical(\s|$)/i.test(a.rel ?? '') && a.href) canonical = a.href.trim();
+    if (/(^|\s)alternate(\s|$)/i.test(a.rel ?? '') && a.hreflang && a.href) alternates.push({ hreflang: a.hreflang.trim(), href: a.href.trim() });
   }
   return {
     title: title ? collapse(title[1]) : '',
@@ -73,6 +74,8 @@ function readHead(html) {
     noindex: /(^|[\s,])(noindex|none)([\s,]|$)/.test(robots),
     refresh: metas.some((a) => (a['http-equiv'] ?? '').toLowerCase() === 'refresh'),
     modified: meta('article:modified_time', 'og:updated_time'),
+    alternates,
+    ogImage: meta('og:image'),
   };
 }
 
@@ -103,6 +106,7 @@ export async function readPages(outDir, { siteUrl, skip = [] } = {}) {
       }
     }
     const modified = dateOrNull(h.modified) ?? dateOrNull(/"dateModified"\s*:\s*"([^"]+)"/.exec(html)?.[1]);
+    const listed = isPage && !h.noindex && !h.refresh && !isNotFound(p);
     pages.push({
       file,
       path: p,
@@ -111,8 +115,11 @@ export async function readPages(outDir, { siteUrl, skip = [] } = {}) {
       description: h.description,
       canonical,
       lang: lang ? collapse(attrsOf(lang[1].replace(/\/\s*$/, '')).lang ?? '') : '',
-      indexed: isPage && !h.noindex && !h.refresh && !isNotFound(p) && !skipped(p, skip),
+      indexed: listed && !skipped(p, skip),
+      listed,
       modified,
+      alternates: h.alternates,
+      ogImage: h.ogImage,
     });
   }
   return pages.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));

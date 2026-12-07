@@ -68,6 +68,14 @@ describe('Head settings API', () => {
     assert.equal(new RegExp(gtm.pattern).test('GTM-ABC1234'), true, 'the pattern travels as source, so the editor checks as the build does');
     assert.equal(new RegExp(gtm.pattern).test('UA-1234'), false);
     assert.deepEqual(g.json.gtmLoads, ['first-interaction', 'at-once']);
+    assert.deepEqual(g.json.head.social, { siteName: '', locale: '', twitterCard: 'summary_large_image', twitterSite: '', image: '', icons: { favicon: '', appleTouchIcon: '' } });
+    assert.deepEqual(g.json.social.cards, ['summary_large_image', 'summary']);
+    assert.deepEqual(g.json.head.sitemap, { enabled: false, images: false });
+    assert.deepEqual(g.json.head.robots, { enabled: false, blockAi: [], disallow: [] });
+    assert.ok(g.json.crawlers.some((c) => c.id === 'gptbot' && c.agent === 'GPTBot' && c.by === 'OpenAI'));
+    assert.equal(g.json.head.organization.name, '');
+    assert.match(g.json.organization.fields.sameAs.hint, /one address per line/);
+    assert.match(g.json.social.fields.twitterSite.hint, /account on X/);
     const c = await contributor.get('/head');
     assert.equal(c.status, 200);
     assert.equal(c.json.canEdit, false);
@@ -143,6 +151,54 @@ describe('Head settings API', () => {
     const f = await owner.put('/head', { version: r.json.version, settings: feeds });
     assert.equal((await job(f.json.job)).status, 'succeeded');
     assert.match(gitLog(fx, FILE)[0], /\|Site settings: search and AI$/);
+  });
+
+  test('PUT: the social part is checked in plain words, saved and named in the commit message', async () => {
+    const cur = (await admin.get('/head')).json;
+    const bad = structuredClone(cur.settings);
+    bad.social = { twitterCard: 'huge', image: 'share.png' };
+    const refused = await admin.put('/head', { version: cur.version, settings: bad });
+    assert.equal(refused.status, 422, refused.text);
+    assert.deepEqual(refused.json.issues.map((i) => i.path).sort(), ['social.image', 'social.twitterCard']);
+    const next = structuredClone(cur.settings);
+    next.social = { siteName: 'Example Co', twitterSite: '@exampleco', image: '/share.png' };
+    const r = await admin.put('/head', { version: cur.version, settings: next });
+    assert.equal(r.status, 202, r.text);
+    assert.equal((await job(r.json.job)).status, 'succeeded');
+    assert.match(gitLog(fx, FILE)[0], /\|Site settings: social$/);
+    assert.equal((await contributor.get('/head')).json.head.social.twitterSite, '@exampleco');
+  });
+
+  test('PUT: the organization is checked in plain words and named in the commit message', async () => {
+    const cur = (await admin.get('/head')).json;
+    const bad = structuredClone(cur.settings);
+    bad.organization = { email: 'nobody', country: 'Canada', sameAs: ['linkedin.com/x'] };
+    const refused = await admin.put('/head', { version: cur.version, settings: bad });
+    assert.equal(refused.status, 422, refused.text);
+    assert.deepEqual(refused.json.issues.map((i) => i.path).sort(), ['organization.country', 'organization.email', 'organization.sameAs.0']);
+    const next = structuredClone(cur.settings);
+    next.organization = { name: 'Example Co', country: 'CA', sameAs: ['https://x.com/exampleco'] };
+    const r = await admin.put('/head', { version: cur.version, settings: next });
+    assert.equal(r.status, 202, r.text);
+    assert.equal((await job(r.json.job)).status, 'succeeded');
+    assert.match(gitLog(fx, FILE)[0], /\|Site settings: organization$/);
+  });
+
+  test('PUT: sitemap and robots are checked in plain words and named in the commit message', async () => {
+    const cur = (await admin.get('/head')).json;
+    const bad = structuredClone(cur.settings);
+    bad.robots = { blockAi: ['skynet'], disallow: ['private'] };
+    bad.sitemap = { enabled: 'yes' };
+    const refused = await admin.put('/head', { version: cur.version, settings: bad });
+    assert.equal(refused.status, 422, refused.text);
+    assert.deepEqual(refused.json.issues.map((i) => i.path).sort(), ['robots.blockAi.0', 'robots.disallow.0', 'sitemap.enabled']);
+    const next = structuredClone(cur.settings);
+    next.sitemap = { enabled: true, images: true };
+    next.robots = { enabled: true, blockAi: ['gptbot'], disallow: ['/private/'] };
+    const r = await admin.put('/head', { version: cur.version, settings: next });
+    assert.equal(r.status, 202, r.text);
+    assert.equal((await job(r.json.job)).status, 'succeeded');
+    assert.match(gitLog(fx, FILE)[0], /\|Site settings: sitemap and robots$/);
   });
 
   test('a save whose build fails goes back to what it was', async () => {

@@ -23,6 +23,7 @@ import { CONFIG_KEY } from './authors.mjs';
 import { V, optimizeDepsFor, virtualPlugin } from './client.mjs';
 import { editButtonScript, loadConfig, normalizeConfig } from './config.mjs';
 import { buildHead } from './head/index.mjs';
+import { buildRedirects } from './head/redirects.mjs';
 
 export { defineConfig } from './config.mjs';
 
@@ -118,8 +119,9 @@ export default function markstage(options = {}) {
       // the head kit (docs/HEAD-KIT.md): Markdown copies, the OKF bundle, llms.txt, feeds and the tracking loader,
       // written over the built pages; only with `head` in markstage.config
       'astro:build:done': async ({ dir, logger }) => {
-        if (!builtConfig?.head || options.head === false) return;
-        await buildHead({ cfg: builtConfig, outDir: fileURLToPath(dir), logger });
+        if (builtConfig?.head && options.head !== false) await buildHead({ cfg: builtConfig, outDir: fileURLToPath(dir), logger });
+        // the built-in redirects store (docs/REDIRECTS.md): `_redirects`, a page at each old path, redirects.nginx
+        if (builtConfig?.redirectStore && options.redirects !== false) buildRedirects({ cfg: builtConfig, outDir: fileURLToPath(dir), logger });
       },
     },
   };

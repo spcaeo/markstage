@@ -1,12 +1,12 @@
 // The side panel of an MDX component (and of its code): the component's literal settings (text, number, on/off) can
-// be changed there; a setting that is code ({x}, {...props}) is shown read-only, with its copy button. Which is which
+// be changed there, and so can a list or group of plain data (rows, `items={[{ q: 'Why?' }]}`); a setting that is code ({x}, {...props}) is shown read-only, with its copy button. Which is which
 // is the model's (model.ts propFields); the save rewrites only the changed value, in its own quote style (core
 // mdx.mjs applyProps).
 import type { BlockUI } from '../pack';
 import type { PanelCtx } from '../panel-form';
 import { h } from '../panel-form';
 import { copyable } from '../copy';
-import { codeWords, componentName, propFields, withProp, type Prop } from './model';
+import { blankRow, codeWords, componentName, propFields, withProp, withRows, type Prop, type PropField, type Row } from './model';
 
 const propsOf = (ctx: PanelCtx): Prop[] => (ctx.node()?.attrs.props ?? []) as Prop[];
 
@@ -14,6 +14,52 @@ const propsOf = (ctx: PanelCtx): Prop[] => (ctx.node()?.attrs.props ?? []) as Pr
 function setProp(ctx: PanelCtx, i: number, typed: string | boolean): void {
   const props = withProp(propsOf(ctx), i, typed);
   if (props) ctx.set({ props });
+}
+
+/** Writes the rows of the list or group setting `i` (nothing when a number box holds a word). */
+function setRows(ctx: PanelCtx, i: number, rows: Row[]): void {
+  const props = withRows(propsOf(ctx), i, rows);
+  if (props) ctx.set({ props });
+}
+
+/** A list of data: a row for each item with a box for each field (a list of words: one box), and Add. */
+function listPanel(ctx: PanelCtx, f: Extract<PropField, { control: 'list' }>): void {
+  const title = h('p', 'ms-mdx-prop__name');
+  title.textContent = f.label;
+  title.dataset.prop = f.label;
+  ctx.add({ el: title });
+  const now = () => {
+    const g = propFields(propsOf(ctx))[f.index];
+    return g?.control === 'list' ? g.rows : [];
+  };
+  ctx.rowList({
+    rows: now,
+    write: (rows) => setRows(ctx, f.index, rows),
+    fields: f.shape.columns.map((c) => ({ key: c.key, label: c.label, ...(c.cell === 'boolean' ? { options: ['true', 'false'] as const } : c.cell === 'number' ? { placeholder: 'A number' } : {}) })),
+    blank: blankRow(f.shape),
+    noun: f.noun,
+  });
+}
+
+/** A group of data: a box for each field. */
+function groupPanel(ctx: PanelCtx, f: Extract<PropField, { control: 'group' }>): void {
+  const title = h('p', 'ms-mdx-prop__name');
+  title.textContent = f.label;
+  title.dataset.prop = f.label;
+  ctx.add({ el: title });
+  const now = (key: string) => {
+    const g = propFields(propsOf(ctx))[f.index];
+    return g?.control === 'group' ? (g.rows[0]?.[key] ?? '') : '';
+  };
+  for (const c of f.shape.columns) {
+    const write = (v: string) => setRows(ctx, f.index, [{ ...(propFields(propsOf(ctx))[f.index] as Extract<PropField, { control: 'group' }>).rows[0], [c.key]: v }]);
+    const field =
+      c.cell === 'boolean'
+        ? ctx.segmented(c.label, [['true', 'On'], ['false', 'Off']], () => now(c.key), write)
+        : ctx.input(c.label, () => now(c.key), write, c.cell === 'number' ? { hint: 'A number.' } : {});
+    field.el.dataset.prop = `${f.label}.${c.key}`;
+    ctx.add(field);
+  }
 }
 
 /** A setting shown as written: code, or a component whose settings are kept as written. */
@@ -39,6 +85,8 @@ function componentPanel(ctx: PanelCtx): void {
   for (const f of fields) {
     const now = () => propFields(propsOf(ctx))[f.index]?.value;
     if (f.control === 'code') ctx.add(readOnly(f.label, f.value, f.hint));
+    else if (f.control === 'list') listPanel(ctx, f);
+    else if (f.control === 'group') groupPanel(ctx, f);
     else if (f.control === 'switch') ctx.add(ctx.segmented(f.label, [['true', 'On'], ['false', 'Off']], () => String(now() === true), (v) => setProp(ctx, f.index, v === 'true')));
     else {
       const field = ctx.input(f.label, () => String(now() ?? ''), (v) => setProp(ctx, f.index, v), f.control === 'number' ? { hint: 'A number.' } : {});
@@ -57,11 +105,14 @@ function codePanel(ctx: PanelCtx): void {
   ctx.add(readOnly('Code', String(node.attrs.source ?? ''), 'Kept as written. A developer changes it, or you in Source mode.'));
 }
 
+/** The panel is drawn again when a list gains or loses a row (its own rows follow every other change). */
+const listsKey = (props: unknown): string => ((props ?? []) as Prop[]).map((p) => (p.kind === 'json' && Array.isArray(p.value) ? p.value.length : '-')).join(',');
+
 const DESCRIPTION = 'Part of the site’s code. Its words and simple settings are yours to change; the code stays as written.';
 
 export const MDX_BLOCKS: BlockUI[] = [
   // the panel is drawn once per component (its fields follow the values as they change)
-  { name: 'mdxComponent', label: 'Component', description: DESCRIPTION, panel: componentPanel, panelKey: (n) => String(n.attrs.source) },
-  { name: 'mdxContainer', label: 'Component', description: DESCRIPTION, panel: componentPanel, panelKey: (n) => String(n.attrs.open) },
+  { name: 'mdxComponent', label: 'Component', description: DESCRIPTION, panel: componentPanel, panelKey: (n) => String(n.attrs.source) + listsKey(n.attrs.props) },
+  { name: 'mdxContainer', label: 'Component', description: DESCRIPTION, panel: componentPanel, panelKey: (n) => String(n.attrs.open) + listsKey(n.attrs.props) },
   { name: 'mdxCode', label: 'Code', panel: codePanel, panelKey: (n) => String(n.attrs.source) },
 ];

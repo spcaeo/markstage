@@ -35,11 +35,11 @@ export function createImport(app, entries) {
     if (!can(ctx.user, 'content.import')) throw forbidden('Importing is for editors and up.');
   };
 
-  /** Where a media file of the plan would go: the upload's own folder for this month, under its name. */
+  /** Where a media file of the plan would go: this month's upload folder (or the old site's own, `m.sub`), under its name. */
   const mediaAt = (m) => {
     const now = new Date(app.clock());
     const name = String(m.url.split(/[?#]/)[0].split('/').pop() || 'image').replace(/[^A-Za-z0-9._-]+/g, '-').toLowerCase();
-    return { path: path.posix.join(app.config.media.dir.split(path.sep).join('/'), String(now.getUTCFullYear()), String(now.getUTCMonth() + 1).padStart(2, '0'), name) };
+    return { path: path.posix.join(app.config.media.dir.split(path.sep).join('/'), ...(m.sub ? m.sub.split('/') : [String(now.getUTCFullYear()), String(now.getUTCMonth() + 1).padStart(2, '0')]), name) };
   };
 
   const remember = (source, kind, sid, { collection = null, target, inputHash, written, runId }) =>

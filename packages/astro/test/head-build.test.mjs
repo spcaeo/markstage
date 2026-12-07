@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { build } from 'astro';
+import { buildSite } from './build-site.mjs';
 import { readPages } from '../src/head/pages.mjs';
 
 const blog = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples/blog');
@@ -20,7 +20,7 @@ const links = (html) => [...html.matchAll(/<link\b[^>]*data-markstage-head[^>]*>
 let pages;
 
 before(async () => {
-  await build({ root: blog, outDir: out, logLevel: 'error', cacheDir: path.join(tmp, 'cache') });
+  await buildSite({ root: blog, outDir: out, logLevel: 'error', cacheDir: path.join(tmp, 'cache') });
   pages = await readPages(out, { siteUrl: SITE });
 }, { timeout: 180_000 });
 

@@ -5,6 +5,12 @@
     "llms": true,
     "skip": []
   },
+  "sitemap": {
+    "enabled": true
+  },
+  "robots": {
+    "enabled": true
+  },
   "feeds": [
     {
       "id": "blog",

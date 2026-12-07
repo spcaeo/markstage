@@ -2,17 +2,19 @@
   "name": "markstage-template-company",
   "private": true,
   "type": "module",
+  "version": "1.0.0",
   "license": "Elastic-2.0",
   "scripts": {
     "dev": "astro dev --port 18241 --host 127.0.0.1",
     "build": "astro build",
     "preview": "astro preview --port 18241 --host 127.0.0.1",
+    "check:tokens": "markstage check tokens",
     "test": "node --test --test-concurrency=1 \"test/**/*.test.mjs\""
   },
   "dependencies": {
     "@astrojs/mdx": "8.1.2",
     "@markstage/astro": "0.5.0",
-    "astro": "7.4.4",
+    "astro": "7.4.14",
     "sharp": "0.35.5",
     "ultrahtml": "1.7.0"
   }

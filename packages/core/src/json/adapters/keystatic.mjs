@@ -18,7 +18,7 @@
 // are written; a conditional is { "discriminant": kind, "value": {...} }; a slug field that is the file name
 // (slugField) is not stored.
 
-import { SCHEMA_VERSION } from '../schema.mjs';
+import { ROLES, roleOfKeys, SCHEMA_VERSION } from '../schema.mjs';
 
 /**
  * @typedef {object} KeystaticOptions
@@ -28,8 +28,6 @@ import { SCHEMA_VERSION } from '../schema.mjs';
  * @property {(field: any, path: string) => string | undefined} [collections]  a relationship's collection
  * @property {Record<string, string[]>} [roles]  extra object roles: { role: [keys] } (an object that has all these keys)
  */
-
-const ROLES = { image: ['src', 'alt'], link: ['href', 'text'] };
 
 const src = (fn) => (typeof fn === 'function' ? Function.prototype.toString.call(fn) : '');
 const call = (fn) => {
@@ -82,7 +80,7 @@ export function describe(f, path, options = {}, roles = ROLES) {
   if (f.kind === 'object') {
     const obj = describeObject(f.fields, path, options, roles);
     const keys = Object.keys(obj.fields);
-    const role = Object.entries(roles).find(([, want]) => want.every((k) => keys.includes(k)))?.[0];
+    const role = roleOfKeys(keys, roles);
     return clean({ ...obj, label, role });
   }
   if (f.kind === 'array') return clean({ type: 'array', label, item: describe(f.element, `${path}.*`, options, roles) });

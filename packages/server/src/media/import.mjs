@@ -67,7 +67,9 @@ export function createMediaImport(app, { storeImage, toPublic }) {
   }
 
   /**
-   * Store each source ({label, name, alt?, read: async () => Buffer}) like an upload, without committing; a source
+   * Store each source ({label, name, alt?, sub?, same?, read: async () => Buffer}) like an upload, without committing; `sub`
+   * is the folder to keep ("2024/05"); `same(buffer)` may return a library row that already holds these bytes, which is
+   * then the source's row and nothing is stored (it is in `byLabel` with `reused: true`, not in `rows`). A source
    * that fails is a problem, the rest go on. Then one commit of them all (`message(n)` says it), unless `commit: false` (the caller commits
    * the rows' paths with its own files). {rows, byLabel: Map(label -> row), problems, commit}.
    */
@@ -78,7 +80,13 @@ export function createMediaImport(app, { storeImage, toPublic }) {
     for (const s of sources) {
       try {
         const buf = await s.read();
-        const row = await storeImage(ctx, buf, s.name, { alt: s.alt ?? '', action: 'media.import', commit: false, credit: s.url ? webCredit(s.url) : null });
+        const same = s.same?.(buf);
+        if (same) {
+          byLabel.set(s.label, { ...same, reused: true });
+          log(`${s.label}: already in the library as ${same.path}\n`);
+          continue;
+        }
+        const row = await storeImage(ctx, buf, s.name, { alt: s.alt ?? '', action: 'media.import', commit: false, credit: s.url ? webCredit(s.url) : null, sub: s.sub });
         rows.push(row);
         byLabel.set(s.label, row);
         log(`${s.label}: ${row.path}\n`);

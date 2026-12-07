@@ -4,13 +4,18 @@
 // files are what the pages say they are.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { loadRedirects, redirectsFileText } from '../src/lib/seo/redirects.mjs';
-import { listable } from '../src/lib/seo/sitemap.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildRules, parseStore, spreadLocales } from '@markstage/core/redirects';
 import { absolute } from '../src/lib/seo/urls.mjs';
-import { LOCALES, localeOf } from '../src/lib/seo/i18n.mjs';
+import { LOCALES } from '../src/lib/seo/i18n.mjs';
 import { REGIONAL, REGIONAL_DIRS } from './copies.mjs';
 import { buildFixture } from './seo-support/fixture.mjs';
 import { buildSite, distHas, readDist } from './seo-support/site.mjs';
+
+// a page the sitemap lists: indexed, not a redirect, not the 404 page, its own canonical address (Markstage's rule, head kit)
+const listable = (p) => p.indexable && !p.redirect && p.path !== '/404/' && p.canonical === absolute(p.path);
 
 // every copy that has every page: the root one and each regional copy (one on a site with a single copy)
 const COPIES = 1 + REGIONAL.length;
@@ -124,7 +129,7 @@ describe('a page that is noindex', () => {
   test('is in no hreflang set, no sitemap, no Markdown copy and no llms.txt', () => {
     const hidden = real.filter((p) => !p.indexable);
     assert.ok(hidden.length >= COPIES, 'at least the 404 page, in each copy');
-    const sitemapText = LOCALES.map((l) => readDist(`sitemap-${l.code.toLowerCase()}.xml`)).join('\n');
+    const sitemapText = readDist('sitemap.xml');
     const llms = readDist('llms.txt');
     for (const p of hidden) {
       assert.deepEqual(p.hreflang, [], `${p.path}: no hreflang`);
@@ -153,41 +158,41 @@ describe('the fixture site shows the cases the demo content may not', () => {
       assert.doesNotMatch(dup, /<link rel="alternate" hreflang/);
       assert.match(dup, new RegExp(`<link rel="canonical" href="https://www.example.com/${copy}fixture/">`), 'the canonical names the same copy of the other page');
     }
-    const maps = LOCALES.map((l) => fx.read(`sitemap-${l.code.toLowerCase()}.xml`)).join('\n');
+    const maps = fx.read('sitemap.xml');
     assert.doesNotMatch(maps, /private-page|duplicate-page/);
     assert.match(maps, /<loc>https:\/\/www\.example\.com\/fixture\/spelling-demo\/<\/loc>/);
   });
 });
 
-describe('sitemaps and robots.txt', () => {
-  test('robots.txt names the sitemap index, and the index names one sitemap per copy', () => {
+describe('sitemap.xml and robots.txt (the head kit writes them, switched on in src/site/head.json)', () => {
+  test('robots.txt names the sitemap, and every page’s head links it once', () => {
     assert.match(readDist('robots.txt'), /^Sitemap: https:\/\/www\.example\.com\/sitemap\.xml$/m);
-    const index = readDist('sitemap.xml');
-    for (const l of LOCALES) assert.match(index, new RegExp(`<loc>https://www\\.example\\.com/sitemap-${l.code.toLowerCase()}\\.xml</loc>`));
+    for (const p of real.filter((x) => x.indexable)) assert.equal((readDist(p.file).match(/<link rel="sitemap"/g) ?? []).length, 1, `${p.path}: one sitemap link`);
   });
 
-  test('each copy lists exactly its indexed, self-canonical pages, each with the alternates its page names', () => {
-    for (const copy of LOCALES) {
-      const xml = readDist(`sitemap-${copy.code.toLowerCase()}.xml`);
-      const entries = [...xml.matchAll(/<url><loc>([^<]+)<\/loc>(?:<lastmod>[^<]+<\/lastmod>)?((?:<xhtml:link [^>]+\/>)*)<\/url>/g)];
-      const want = real.filter((p) => listable(p) && localeOf(p.path) === copy);
-      assert.equal(entries.length, want.length, `${copy.code}: ${want.length} addresses`);
-      for (const [, loc, links] of entries) {
-        const p = want.find((w) => w.canonical === loc);
-        assert.ok(p, `${loc} is a built, indexed page`);
-        const alts = [...links.matchAll(/hreflang="([^"]+)" href="([^"]+)"/g)].map((m) => ({ hreflang: m[1], href: m[2] }));
-        assert.deepEqual(alts, p.hreflang, `${loc}: the same alternates as its head`);
-      }
+  test('the sitemap lists exactly the indexed, self-canonical pages of every copy, each with the alternates its page names', () => {
+    const xml = readDist('sitemap.xml');
+    const entries = [...xml.matchAll(/<url><loc>([^<]+)<\/loc>(?:<lastmod>[^<]+<\/lastmod>)?((?:<xhtml:link [^>]+\/>)*)<\/url>/g)];
+    const want = real.filter(listable);
+    assert.equal(entries.length, want.length, `${want.length} addresses`);
+    for (const [, loc, links] of entries) {
+      const p = want.find((w) => w.canonical === loc);
+      assert.ok(p, `${loc} is a built, indexed page`);
+      const alts = [...links.matchAll(/hreflang="([^"]+)" href="([^"]+)"/g)].map((m) => ({ hreflang: m[1], href: m[2] }));
+      assert.deepEqual(alts, p.hreflang, `${loc}: the same alternates as its head`);
     }
   });
 });
 
-describe('redirects', () => {
+describe('redirects (src/site/redirects.json; Markstage writes the files and the pages at build)', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const store = parseStore(fs.readFileSync(path.join(root, 'src/site/redirects.json'), 'utf8')).redirects;
+  const regional = LOCALES.filter((l) => l.everyPage && !l.default).map((l) => ({ code: l.code, prefix: l.prefix }));
+  const rules = buildRules(spreadLocales(store, { list: LOCALES.map((l) => ({ code: l.code, prefix: l.prefix })) }, regional.map((l) => l.code))).rules;
+
   test('the demo rule is a redirect page and a _redirects line in every copy that has every page', () => {
-    const rules = loadRedirects();
-    assert.ok(rules.length >= COPIES, 'the demo rule is expanded for every copy');
+    assert.ok(rules.length >= COPIES, 'the demo rule is spread over every regional copy');
     const file = readDist('_redirects');
-    assert.equal(file, redirectsFileText(rules));
     for (const r of rules) {
       assert.match(file, new RegExp(`^${r.from}\\s+${r.to} ${r.status}$`, 'm'));
       const page = pages.find((p) => p.path === r.from);
@@ -197,14 +202,14 @@ describe('redirects', () => {
     }
   });
 
-  test('a mistake in the list stops the build with plain words', () => {
-    const bad = (data, re) => assert.throws(() => loadRedirects(data), re);
-    bad([{ from: '/a/', to: '/b/' }, { from: '/b/', to: '/c/' }], /chain/);
-    bad([{ from: '/a/', to: '/a/' }], /leads to itself/);
-    bad([{ from: '/a/', to: '/b/' }, { from: '/a/', to: '/c/' }], /listed twice/);
-    bad([{ from: 'a', to: '/b/' }], /must be an address on this site that ends in "\/"/);
-    bad([{ from: '/a/', to: '/b/', status: 200 }], /status must be/);
-    assert.deepEqual(loadRedirects([{ from: '/a/', to: 'https://other.example.org/x' }]).map((r) => r.to), Array(COPIES).fill('https://other.example.org/x'), 'one rule per copy');
+  test('a mistake in the list is named in plain words, a chain is followed to its end and a loop is left out', () => {
+    assert.match(parseStore(JSON.stringify({ redirects: [{ from: 'a', to: '/b/' }] })).issues[0], /Start with one \//);
+    assert.match(parseStore(JSON.stringify({ redirects: [{ from: '/a/', to: '/b/', status: 200 }] })).issues[0], /status is one of/);
+    assert.match(parseStore(JSON.stringify({ redirects: [{ from: '/a/', to: '/b/' }, { from: '/a', to: '/c/' }] })).issues[0], /redirected twice/);
+    const chain = buildRules([{ from: '/a/', to: '/b/' }, { from: '/b/', to: '/c/' }]);
+    assert.deepEqual(chain.rules.map((r) => [r.from, r.to]), [['/a/', '/c/'], ['/b/', '/c/']]);
+    assert.equal(buildRules([{ from: '/a/', to: '/a/' }]).loops.length, 1);
+    assert.deepEqual(spreadLocales([{ from: '/a/', to: 'https://other.example.org/x' }], { list: [{ code: 'en-US', prefix: '' }, ...regional] }, regional.map((l) => l.code)).slice(1).map((r) => r.to), Array(regional.length).fill('https://other.example.org/x'), 'one rule per copy');
   });
 });
 

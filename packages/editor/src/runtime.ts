@@ -29,6 +29,11 @@ export interface CollectionInfo {
   /** its entries sorted into another collection's (topic clusters): the setting that names the group, the groups'
    * collection, the key in a group that lists entry ids first in order, and what they are called (config groups) */
   groups?: { field: string; collection: string; order: string; label: string };
+  /** a page's (JSON) search and share-card keys, when the collection names them: its Search and sharing panel */
+  pageSettings?: {
+    seo: { title: string; description: string; label?: string } | null;
+    social: { title: string; description: string; image: string; label?: string } | null;
+  };
 }
 
 /** One field of the Post settings drawer. Keys are frontmatter paths ("seo.title"). */
@@ -103,6 +108,8 @@ export interface ClientConfig {
   locks?: { pages: Record<string, SiteLock>; articles: Record<string, SiteLock> };
   /** a moved entry's old address redirects to the new one (the site's redirects hook) */
   redirects?: boolean;
+  /** the site's settings as a real page (config `settings`): the entry that holds the header, footer and pop-ups, the page that shows it, its named parts */
+  settings?: { collection: string; entry: string; page: string; parts: { key: string; label: string }[] } | null;
   /** the head kit's settings file (Site settings → Search & AI, Tracking); null or absent when the site does not use it */
   head?: { file: string } | null;
   /** how the site lays a page out around its content (config `frames`): the choices, the key, each collection's default */

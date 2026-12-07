@@ -93,6 +93,10 @@ non-Keystatic file. Keys the server owns (`draft`, `publishAt`, `protected`) are
 schema may not list them; a site that edits these files in Keystatic too should add them to its schema
 (`fields.ignored()`), or a Keystatic save drops them.
 
+**Field schema from Astro's own zod schemas.** Without Keystatic, `schema: { astro: true }` reads the zod schemas of the
+site's `src/content.config.ts`: a dropdown for an enum, every section kind in "Add section", defaults, and
+`markstage-server validate`, a free check of the entries. docs/API-SCHEMA.md.
+
 `GET collections/:c/schema` → `{entry: Field}` (core's schema descriptor: `{type: 'object', fields}`, with
 `array`, `conditional`, `text`, `select`, `image`, `relationship`… fields). `404 {error: 'no-schema'}` when the
 collection has none.
@@ -523,6 +527,7 @@ go back (those nobody changed since) in a revert commit.
 | `GET /site/redirects` | `{on, canList, message, more, siteUrl, redirects: [{from, to, status, flags: [{kind, text, trail?, fix?}]}]}`. `on: false`: the site has no hook. `canList: false`: the hook only adds (moves still record); `message` says what it needs. At most 20,000 rows (`more`) |
 | `POST /site/redirects {from, to, was?}` | Add one, or change the one from `from` (its new address). `was`: the old address being renamed (removed in the same commit). `{commit, job, redirect}` with the new row's flags (a chain is allowed and flagged). `422` with `fields`: not a path, the same address, a loop (`That makes a loop: /a/ → /b/ → /a/.`), or a page at `from` (a live entry or a page in the last build), since the redirect would never run |
 | `POST /site/redirects/remove {from: [...]}` | Remove these (1 to 500): `{commit, job, removed}` |
+| `POST /site/redirects/import {text, format?, replace?, dry?}` | Import a Rank Math or Redirection CSV (`format` `rankmath`, `redirection`), or the old-id list the WordPress importer wrote (`ids`; found from the file's shape when `format` is left out). `{kind, dry, commit, job, counts: {added, changed, same, kept, skipped, chains}, shown, skipped: [{row, from, why}], kept: [{from, to, was}], loops}`; `skipped` and `kept` are the first 200. Only a plain old path to a new address is imported; patterns, rows switched off, other types than a redirect and old addresses on other sites are named in `skipped`. An old address the site already redirects elsewhere is `kept` unless `replace`. `dry` writes nothing; otherwise one commit (audited `redirects.import`), then a build and deploy job. `422` for a file that is not a list or has no usable columns, `413` over 8 MB. Editors and above |
 | `POST /site/redirects/test {from}` | `{from, build: {kind: "page"\|"redirect"\|null, to} \| null, live: {hops: [{url, status, location, via: "http"\|"page"}], verdict: "ok"\|"page"\|"error"\|"loop"\|"away"\|"long", status} \| {error}}`. What the last build has at `from`, then the live site (`siteUrl`) asked hop by hop, up to 10, following HTTP redirects and meta-refresh pages. A hop to another site is named and never asked. 30 tests a minute per person (`429`) |
 
 Flags: `loop` (following them comes back, or one points at itself), `chain` (A → B → C; `fix` is C), `shadowed` (a
@@ -531,7 +536,7 @@ page is at the old address, so it never runs), `missing` (the end is on this sit
 or fragment, one trailing slash, and a full URL on `siteUrl`'s origin is its path. `from` is a path only (one leading
 `/`, no `?`, `#`, spaces, backslashes or `.`/`..` parts); `to` is a path or a full `http(s)` URL without a user name.
 
-**The redirects hook.** The site config's `redirects: { command: ["node", "scripts/redirects.mjs"], timeoutSeconds? }`
+**The redirects hook.** With `redirects: true` Markstage ships this hook itself, over `src/site/redirects.json` (docs/REDIRECTS.md); a site may write its own instead. The site config's `redirects: { command: ["node", "scripts/redirects.mjs"], timeoutSeconds? }`
 (argv, no shell; 60 s by default) runs in the site repo with the build's environment and gets one JSON line on stdin:
 
 | Input | The hook |
@@ -686,7 +691,7 @@ may read it; changing it needs owner or administrator (`head.write`), checked on
 
 | Method + path | Answer |
 |---|---|
-| `GET head` | `{enabled: false, canEdit}` when the site has no `head`. Else `{enabled, canEdit, file, version, settings, head, issues, collections: [{id, label}], trackers: [{id, label, hint, example, pattern}], gtmLoads}`. `version` = sha1 of the file, `null` while it does not exist; `settings` the file's own JSON (`null` when missing or not JSON); `head` the settings with every default filled in; `issues: [{path, message}]` what the file gets wrong, in plain words; `trackers` the tools with their words and the shape of their ID (`pattern` is the source of a regular expression); `gtmLoads`: `first-interaction`, `at-once` |
+| `GET head` | `{enabled: false, canEdit}` when the site has no `head`. Else `{enabled, canEdit, file, version, settings, head, issues, collections: [{id, label}], trackers: [{id, label, hint, example, pattern}], gtmLoads}`. `version` = sha1 of the file, `null` while it does not exist; `settings` the file's own JSON (`null` when missing or not JSON); `head` the settings with every default filled in; `issues: [{path, message}]` what the file gets wrong, in plain words; `trackers` the tools with their words and the shape of their ID (`pattern` is the source of a regular expression); `gtmLoads`: `first-interaction`, `at-once`; `social: {fields, cards}` the words (label, hint, example) of each social setting and the card shapes (`summary_large_image`, `summary`); `head.social` is the social part with its defaults filled in; `organization: {fields}` the words of each organization setting (`head.organization` has the values) |
 | `PUT head` `{version, settings}` | `202 {ok, version, commit, job}` (`200` with `commit: null, job: null` when nothing changed): the settings written pretty-printed, committed as the person ("Site settings: search and AI" / "…: tracking"), then built and deployed as one job; a job that fails puts the file back. `403` below administrator, or when the file is a link; `404` when the site has no `head`; `409 {version}` when the file changed since it was read; `422 {issues: [{path, message}]}` from the same checks as the build (a wrong ID, a feed of a collection the site does not have, a page path that does not start with `/`), nothing written; `400` when `settings` is not an object |
 
 ## Library (templates, sections, snippets)

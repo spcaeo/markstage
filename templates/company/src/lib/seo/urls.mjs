@@ -1,4 +1,4 @@
-// Addresses for the head, the sitemaps and the checks. Plain JavaScript (the build integrations read it too).
+// Addresses for the head and the checks. Plain JavaScript (the build integrations read it too).
 import { SITE } from '../../site/site.mjs';
 
 /** The full address of a site path on this build's host. */

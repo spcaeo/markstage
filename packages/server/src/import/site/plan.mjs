@@ -25,6 +25,16 @@ import { DOC_LINK, isRichText, richTextToHtml, richTextWords } from '../convert/
 import { makePlan } from '../plan.mjs';
 import { resolveMapping } from './mapping.mjs';
 
+/** The year and month folder an upload of the old site sits in ("2024/05" of /wp-content/uploads/2024/05/x.jpg, or Ghost's /content/images/2024/05/), or null. */
+export function keptFolder(url) {
+  try {
+    const m = /\/(?:uploads|images)\/(?:sites\/\d{1,6}\/)?(\d{4})\/(0[1-9]|1[0-2])\//.exec(new URL(url).pathname);
+    return m ? `${m[1]}/${m[2]}` : null;
+  } catch {
+    return null;
+  }
+}
+
 export const SITE_LIMITS = Object.freeze({ entries: 5000, media: 5000 });
 const ID_KEYS = ['p', 'page_id', 'attachment_id'];
 const WORDS = { wordpress: 'WordPress', ghost: 'Ghost', prismic: 'Prismic' };
@@ -279,14 +289,18 @@ export async function makeSitePlan(app, ctx, entries, { bundle, mapping: given, 
   };
   const components = {};
   const rulesLeft = new Set();
-  const markdownOf = (item, html, extra = {}, c = null) => {
+  // a JSON collection with a place for sections takes the rules' section rules: the old page as sections
+  const sectionRules = Boolean(rules?.rules.some((r) => r.section));
+  const asSections = (c, F) => sectionRules && c.format === 'json' && Boolean(F.sections);
+  const markdownOf = (item, html, extra = {}, c = null, F = null) => {
     const note = noteFor(item);
     const mdx = Boolean(c?.mdx);
-    if (rules && c && !mdx) rulesLeft.add(c.label);
-    const out = htmlToMarkdown(html, { base, image: imageOf(note), link: linkOf(item, note), transform: bundle.kind === 'ghost' ? ghostTransform : undefined, mdx, rules: mdx ? rules : null, ...extra });
+    const sections = c && F && asSections(c, F) ? rules.sections ?? {} : null;
+    if (rules && c && !mdx && !sections) rulesLeft.add(c.label);
+    const out = htmlToMarkdown(html, { base, image: imageOf(note), link: linkOf(item, note), transform: bundle.kind === 'ghost' ? ghostTransform : undefined, mdx, rules: mdx || sections ? rules : null, sections, ...extra });
     for (const n of out.notes) note(n);
     for (const [k, v] of Object.entries(out.components ?? {})) components[k] = (components[k] ?? 0) + v;
-    return out.markdown;
+    return sections ? out.sections : out.markdown;
   };
   const unkept = new Map(); // collection label -> Set of the SEO fields it has no key for
 
@@ -301,7 +315,9 @@ export async function makeSitePlan(app, ctx, entries, { bundle, mapping: given, 
     // Markdown that came as it was (a Ghost Markdown card) has its links to the old site put right here, its pictures
     // brought in; the HTML's own links and pictures were handled once, while it was read
     const pieces = (item.markdown ?? []).map((piece) => String(piece).replace(/\]\((https?:\/\/[^)\s]+)\)/g, (all, u) => `](${linkOf(item, note)(u) ?? u})`));
-    const body = markdownOf(item, item.html, { markdown: pieces }, c);
+    // a page the rules read as sections gets them; its other text is in its sections, so no body is written too
+    const converted = markdownOf(item, item.html, { markdown: pieces }, c, F);
+    const [body, ownSections] = Array.isArray(converted) ? ['', converted] : [converted, null];
     const fm = c.format === 'md' ? { [c.fields.title]: item.title || row.id } : {};
     const put = (role, v) => {
       if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) return;
@@ -335,8 +351,9 @@ export async function makeSitePlan(app, ctx, entries, { bundle, mapping: given, 
         put('seoImage', m ? `media:${m.sourceId}` : item.seo.image);
       }
       put('canonical', item.seo.canonical ? toPublic(item.seo.canonical) : null);
+      put('focusKeywords', item.seo.focusKeywords);
       if (!F.seoTitle && !F.seoDescription) note({ kind: 'seo', text: `Its search title and description were not kept: ${c.label} has no SEO setting. Map them on the mapping step.` });
-      for (const [role, k] of [['seoRobots', 'robots'], ['seoImage', 'image'], ['canonical', 'canonical']]) {
+      for (const [role, k] of [['seoRobots', 'robots'], ['seoImage', 'image'], ['canonical', 'canonical'], ['focusKeywords', 'focusKeywords']]) {
         if (item.seo[k] && !F[role]) {
           if (!unkept.has(c.label)) unkept.set(c.label, new Map());
           unkept.get(c.label).set(role, (unkept.get(c.label).get(role) ?? 0) + 1);
@@ -345,6 +362,8 @@ export async function makeSitePlan(app, ctx, entries, { bundle, mapping: given, 
     }
     // ACF fields, to the keys the mapping gives (fields.<collection>["acf.<name>"])
     for (const role of Object.keys(F).filter((r) => r.startsWith('acf.'))) put(role, item.acf?.[role.slice(4)]);
+    // any other post meta, to the keys the mapping gives (fields.<collection>["meta.<key>"])
+    for (const role of Object.keys(F).filter((r) => r.startsWith('meta.'))) put(role, item.meta?.[role.slice(5)]);
     if (item.status !== 'published' && c.hasStatus) {
       // a draft stays a draft; a published one comes in as a draft too, which the report says once
     } else if (item.status === 'private') note({ kind: 'status', text: `It was private in ${productName(bundle.kind)}.` });
@@ -353,6 +372,7 @@ export async function makeSitePlan(app, ctx, entries, { bundle, mapping: given, 
       if (F.body && body) setPath(fm, F.body, body);
       if (row.keepUrl) setPath(fm, F.url, row.keepUrl);
       if (F.sections && item.sections?.length) setPath(fm, F.sections, item.sections.map((s) => ({ discriminant: s.discriminant, value: sectionValue(item, s.value) })));
+      else if (F.sections && ownSections) setPath(fm, F.sections, ownSections);
       e.data = fm;
     } else {
       if (c.fields.slug) fm[c.fields.slug] = row.id;
@@ -381,7 +401,8 @@ export async function makeSitePlan(app, ctx, entries, { bundle, mapping: given, 
   const mediaList = [...media.values()].filter((m) => m.used || mapping.media === 'all');
   const unused = [...media.values()].length - mediaList.length;
   if (mediaList.length > SITE_LIMITS.media) throw new Error(`This site has more than ${SITE_LIMITS.media} pictures to import at once. Import it in parts.`);
-  const payload = { source, entries: payloadEntries, media: mediaList.map((m) => ({ sourceId: m.sourceId, url: m.url, alt: m.alt })), overwrite: false, mediaAs: 'url' };
+  // keepPaths: a picture of the old site keeps its upload folder (2024/05), as WordPress had it
+  const payload = { source, entries: payloadEntries, media: mediaList.map((m) => ({ sourceId: m.sourceId, url: m.url, alt: m.alt, ...(mapping.keepPaths && keptFolder(m.url) ? { sub: keptFolder(m.url) } : {}) })), overwrite: false, mediaAs: 'url' };
   const fallback = new Map(mediaList.map((m) => [m.sourceId, m.url]));
 
   // ---- 5. the existing plan checks each entry as a save does (the authors this import makes count as the site's)
@@ -437,7 +458,7 @@ export async function makeSitePlan(app, ctx, entries, { bundle, mapping: given, 
 
   // ---- 7. what a person should look at
   for (const label of rulesLeft) review.push({ kind: 'rule', text: `The converter rules are for MDX collections; ${label} is Markdown, so its entries came in as plain Markdown. Choose an MDX collection to get the components.` });
-  const SEO_WORDS = { seoRobots: 'a robots setting', seoImage: 'a share picture', canonical: 'a canonical address' };
+  const SEO_WORDS = { seoRobots: 'a robots setting', seoImage: 'a share picture', canonical: 'a canonical address', focusKeywords: 'a focus keyword' };
   for (const [label, roles] of unkept) for (const [role, n] of roles) review.push({ kind: 'seo', text: `${n === 1 ? 'An entry has' : `${n} entries have`} ${SEO_WORDS[role]} in the source that ${label} keeps nowhere: give fields.${role} a key to keep it.` });
   for (const m of mediaList) if (!m.alt) review.push({ kind: 'alt', text: `${m.url.split('/').pop().split('?')[0]} has no alt text.`, media: m.sourceId });
   for (const row of planned) if (row.collision) review.push({ kind: 'collision', text: row.problem ?? (row.replace ? `It replaces the entry already at ${row.c.id}/${row.id}.` : `${row.c.id}/${row.item.slug} was taken, so it comes in as ${row.c.id}/${row.id}.`), entry: row.item.sourceId });

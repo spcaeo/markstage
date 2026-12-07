@@ -37,6 +37,40 @@ test('the server’s refusal gives its messages by the path of the setting; a st
   assert.equal(isStale(refusal), false);
 });
 
+test('⌘K finds the Social part of Search & AI by its plain words', () => {
+  const on = screenIndex('administrator', [], { head: true });
+  assert.deepEqual(searchScreens('share picture', 'administrator', on).map((s) => s.href), ['#/settings/search-ai']);
+  assert.deepEqual(searchScreens('favicon', 'administrator', on).map((s) => s.href), ['#/settings/search-ai']);
+});
+
+test('the Social draft writes only what is set, and nothing at all when it is empty', async () => {
+  const { socialRaw } = await import('../src/site-settings/head/social-draft.ts');
+  const empty = { siteName: '', locale: '', twitterCard: 'summary_large_image', twitterSite: '', image: '', favicon: '', appleTouchIcon: '' };
+  assert.equal(socialRaw(empty), null);
+  assert.deepEqual(socialRaw({ ...empty, siteName: ' Example Co ', twitterCard: 'summary', favicon: '/favicon.svg' }), { siteName: 'Example Co', twitterCard: 'summary', icons: { favicon: '/favicon.svg' } });
+  assert.deepEqual(socialRaw({ ...empty, twitterSite: 'exampleco' }), { twitterSite: '@exampleco' }, 'the handle gets its @');
+  assert.deepEqual(socialRaw({ ...empty, twitterSite: '@exampleco' }), { twitterSite: '@exampleco' });
+});
+
+test('the Organization draft writes only what is set; the year is a number, the links are one per line', async () => {
+  const { orgRaw } = await import('../src/site-settings/head/org-draft.ts');
+  const empty = { name: '', legalName: '', logo: '', description: '', email: '', phone: '', address: '', country: '', foundingYear: '', sameAs: '' };
+  assert.equal(orgRaw(empty), null);
+  assert.deepEqual(orgRaw({ ...empty, name: ' Example Co ', foundingYear: '2019', sameAs: 'https://x.com/exampleco\n\n  https://www.linkedin.com/company/example ' }), { name: 'Example Co', foundingYear: 2019, sameAs: ['https://x.com/exampleco', 'https://www.linkedin.com/company/example'] });
+  assert.deepEqual(orgRaw({ ...empty, foundingYear: '19' }), { foundingYear: '19' }, 'a wrong year is sent as typed, so the server names it');
+});
+
+test('the Sitemap and robots draft: pictures only while the sitemap is on; the lists are kept while robots is off', async () => {
+  const { sitemapRaw, robotsRaw } = await import('../src/site-settings/head/crawl-draft.ts');
+  const off = { sitemap: false, images: true, robots: false, blockAi: [], disallow: '' };
+  assert.equal(sitemapRaw(off), null);
+  assert.equal(robotsRaw(off), null);
+  assert.deepEqual(sitemapRaw({ ...off, sitemap: true }), { enabled: true, images: true });
+  assert.deepEqual(sitemapRaw({ ...off, sitemap: true, images: false }), { enabled: true });
+  assert.deepEqual(robotsRaw({ ...off, robots: true }), { enabled: true });
+  assert.deepEqual(robotsRaw({ ...off, blockAi: ['gptbot'], disallow: ' /private/\n\n/search ' }), { enabled: false, blockAi: ['gptbot'], disallow: ['/private/', '/search'] });
+});
+
 test('⌘K finds Search & AI and Tracking by their plain words, for a manager on a site that uses them', () => {
   const on = screenIndex('administrator', [], { head: true });
   assert.deepEqual(searchScreens('llms', 'administrator', on).map((s) => s.href), ['#/settings/search-ai']);

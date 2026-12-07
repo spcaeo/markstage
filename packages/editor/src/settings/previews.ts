@@ -12,6 +12,8 @@ export interface Fallbacks {
   title?: string;
   excerpt?: string;
   image?: string;
+  /** the words under the card image field when it is empty (the cover image, for an article) */
+  imageHint?: string;
 }
 
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
@@ -65,7 +67,7 @@ export function socialField(f: { label: string; title: string; description: stri
   const get = (k?: string) => (k ? str(ctx.edits.get(k)) : '');
   const title = textInput({ key: f.title, label: 'Card title' }, ctx, false, () => get(fb.seoTitle) || get(fb.title));
   const desc = textInput({ key: f.description, label: 'Card description' }, ctx, true, () => get(fb.seoDescription) || get(fb.excerpt));
-  const image = textInput({ key: f.image, label: 'Card image', hint: 'Empty: the cover image is used.' }, ctx, false, () => get(fb.image));
+  const image = textInput({ key: f.image, label: 'Card image', hint: fb.imageHint ?? 'Empty: the cover image is used.' }, ctx, false, () => get(fb.image));
   image.el.querySelector('input')!.spellcheck = false;
   const card = h('div', 'ms-card');
   card.setAttribute('aria-label', 'Social card preview');

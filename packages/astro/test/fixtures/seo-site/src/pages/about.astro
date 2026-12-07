@@ -1,0 +1,8 @@
+---
+import Head from '@markstage/astro/seo';
+import data from '../content/pages/about.json';
+---
+<html lang="en-US">
+  <head><meta charset="utf-8" /><Head collection="pages" entry={{ id: 'about', data }} trail={[{ name: 'Home', path: '/' }, { name: 'About us', path: '/about/' }]} /></head>
+  <body><h1>{data.title}</h1></body>
+</html>

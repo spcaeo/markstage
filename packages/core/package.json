@@ -1,6 +1,6 @@
 {
   "name": "@markstage/core",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Markstage core: Markdown <-> editor document with block packs, surgical saves, frontmatter.",
   "keywords": [
     "markstage",
@@ -50,8 +50,11 @@
     },
     "./html-tree": "./src/html-tree.mjs",
     "./head": "./src/head.mjs",
+    "./seo-schema": "./src/seo-schema.mjs",
+    "./redirects": "./src/redirects.mjs",
     "./json": "./src/json/index.mjs",
     "./json/keystatic": "./src/json/adapters/keystatic.mjs",
+    "./json/zod": "./src/json/adapters/zod.mjs",
     "./release": {
       "types": "./src/release.d.ts",
       "default": "./src/release.mjs"
@@ -78,5 +81,8 @@
     "remark-parse": "^11.0.0",
     "unified": "^11.0.5",
     "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "zod": "^4.6.7"
   }
 }

@@ -46,6 +46,9 @@ export interface OutlineOpts {
   /** the Library item whose list of places is open (the URL's ins=), and opening or closing it */
   placing: () => string | null;
   setPlacing: (id: string | null) => void;
+  /** the page's own settings (search result, share card) are in the panel (the URL's ps=1), and opening or closing them;
+   *  left out when the collection names none */
+  sharing?: { open: () => boolean; toggle: () => void };
 }
 
 const EDITORS = ['owner', 'administrator', 'editor'];
@@ -90,6 +93,15 @@ export class Outline {
   constructor(private o: OutlineOpts) {
     this.el = h('nav', 'msp-outline');
     this.el.setAttribute('aria-label', 'Page sections');
+    if (o.sharing) {
+      const b = h('button', 'ms-btn ms-btn--sm msp-outline__page');
+      b.type = 'button';
+      b.innerHTML = `${ic('globe', 14)}<span>Search and sharing</span>`;
+      b.title = 'How this page looks in a search result and on a shared link';
+      b.addEventListener('click', () => o.sharing!.toggle());
+      this.sharingBtn = b;
+      this.el.append(b);
+    }
     this.el.append(h('h2', 'msp-outline__title', 'Sections'));
     this.top = h('div', 'msp-outline__slot');
     const box = h('div', 'msp-outline__list');
@@ -131,7 +143,10 @@ export class Outline {
     return this.lib.find((x) => x.id === id);
   }
 
+  private sharingBtn: HTMLButtonElement | null = null;
+
   draw(): void {
+    this.sharingBtn?.setAttribute('aria-pressed', String(this.o.sharing!.open()));
     freshLockRules();
     const n = sections(this.o.model).length;
     const adding = this.o.adding();

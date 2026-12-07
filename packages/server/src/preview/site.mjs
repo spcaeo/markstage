@@ -182,10 +182,17 @@ export function createPreviewSite(app) {
     }
   }
 
-  async function waitReady(p, child) {
+  async function waitReady(p, child, pipesClosed) {
     const until = Date.now() + pv.startSeconds * 1000;
     while (Date.now() < until) {
-      if (child.exitCode !== null || child.signalCode !== null) throw new Error(`The preview dev server stopped while starting:\n${output.slice(-2000)}`);
+      if (child.exitCode !== null || child.signalCode !== null) {
+        // the exit can come before the last of its output: wait for its pipes to close, so the message says why
+        await Promise.race([pipesClosed, sleep(1000)]);
+        const e = new Error(`The preview dev server stopped while starting:\n${output.slice(-2000)}`);
+        // another program took the port between the check and the dev server's own listen (seen under load)
+        e.portTaken = /EADDRINUSE|address already in use/i.test(output);
+        throw e;
+      }
       const up = await fetch(`http://127.0.0.1:${p}/`, { redirect: 'manual', signal: AbortSignal.timeout(2000) }).then(
         () => true,
         () => false,
@@ -203,26 +210,22 @@ export function createPreviewSite(app) {
     if (proc) return port;
     starting ??= (async () => {
       await syncHead();
-      const p = await freeOddPort(pv.ports);
-      const argv = pv.command.map((a) => a.replaceAll('{port}', String(p)));
-      const env = { ...Object.fromEntries(ENV_ALLOW.filter((k) => process.env[k] !== undefined).map((k) => [k, process.env[k]])), ...pv.env, MARKSTAGE_PREVIEW: '1' };
-      output = '';
-      log(`$ ${argv.join(' ')}\n`);
-      const child = spawn(argv[0], argv.slice(1), { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
-      child.stdout.on('data', (d) => log(d.toString('utf8')));
-      child.stderr.on('data', (d) => log(d.toString('utf8')));
-      child.on('error', (e) => log(`could not start ${argv[0]}: ${e.message}\n`));
-      child.on('exit', () => {
-        if (proc === child) {
-          proc = null;
-          port = null;
+      // a port found free can be taken before the dev server listens on it: then the next free one, up to 3 tries
+      let [lo] = pv.ports;
+      let child;
+      let p;
+      for (let attempt = 1; ; attempt++) {
+        p = await freeOddPort([lo, pv.ports[1]]);
+        child = spawnDev(p);
+        const pipesClosed = new Promise((resolve) => child.once('close', resolve));
+        try {
+          await waitReady(p, child, pipesClosed);
+          break;
+        } catch (e) {
+          killGroup(child, 'SIGKILL');
+          if (!e.portTaken || attempt === 3) throw e;
+          lo = p + 2;
         }
-      });
-      try {
-        await waitReady(p, child);
-      } catch (e) {
-        killGroup(child, 'SIGKILL');
-        throw e;
       }
       // a dev server that backgrounds itself would outlive every stop(); refuse it rather than leak it
       if (child.exitCode !== null) throw new Error('The preview dev server detached itself (for Astro, keep --ignore-lock and no --background).');
@@ -237,6 +240,24 @@ export function createPreviewSite(app) {
     });
     await starting;
     return port;
+  }
+
+  function spawnDev(p) {
+    const argv = pv.command.map((a) => a.replaceAll('{port}', String(p)));
+    const env = { ...Object.fromEntries(ENV_ALLOW.filter((k) => process.env[k] !== undefined).map((k) => [k, process.env[k]])), ...pv.env, MARKSTAGE_PREVIEW: '1' };
+    output = '';
+    log(`$ ${argv.join(' ')}\n`);
+    const child = spawn(argv[0], argv.slice(1), { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    child.stdout.on('data', (d) => log(d.toString('utf8')));
+    child.stderr.on('data', (d) => log(d.toString('utf8')));
+    child.on('error', (e) => log(`could not start ${argv[0]}: ${e.message}\n`));
+    child.on('exit', () => {
+      if (proc === child) {
+        proc = null;
+        port = null;
+      }
+    });
+    return child;
   }
 
   function killGroup(child, signal) {

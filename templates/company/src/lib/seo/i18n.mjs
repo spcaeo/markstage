@@ -1,5 +1,5 @@
 // Which copies of a page exist and where. One source for <html lang>, canonical and hreflang in the head, the
-// sitemaps' xhtml:link alternates and the build checks. Plain JavaScript so the build integrations can read it.
+// build checks. Plain JavaScript so the build integrations can read it.
 //
 // A copy with `everyPage` (a regional copy such as /en-gb/) is the root's pages again under its prefix. A copy without
 // it (a translated language) has only the pages someone translated; src/site/translations.json joins them:

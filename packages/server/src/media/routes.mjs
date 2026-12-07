@@ -153,10 +153,11 @@ export function mediaRoutes(router, app) {
    * Store an image: made ready (prepareImage), written under the media folder by year and month, committed, indexed.
    * `from` is the media row it was edited from (the original stays); `credit` is where a stock photo came from.
    */
-  async function storeImage(ctx, raw, name, { from = null, credit = null, alt = '', action = 'media.upload', commit: commitIt = true } = {}) {
+  async function storeImage(ctx, raw, name, { from = null, credit = null, alt = '', action = 'media.upload', commit: commitIt = true, sub: given = null } = {}) {
     const { out, base } = await prepareImage(raw, name);
     const now = new Date(app.clock());
-    const sub = path.join(String(now.getUTCFullYear()), String(now.getUTCMonth() + 1).padStart(2, '0'));
+    // `sub`: a folder an import keeps from the old site ("2024/05"); an upload goes in this month's
+    const sub = typeof given === 'string' && /^\d{4}\/(?:0[1-9]|1[0-2])$/.test(given) ? path.join(...given.split('/')) : path.join(String(now.getUTCFullYear()), String(now.getUTCMonth() + 1).padStart(2, '0'));
     return repoLock.run(async () => {
       const dir = path.join(media.absDir, sub);
       fs.mkdirSync(dir, { recursive: true });

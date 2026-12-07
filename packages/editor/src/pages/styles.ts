@@ -18,6 +18,7 @@ export const PAGE_CSS = `
 @keyframes msp-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.msp-wait__spin{animation:none}}
 .msp-outline__title{margin:0;padding:16px 16px 6px;color:var(--ms-muted);font:600 12px var(--ms-sans)}
+.msp-outline__page{display:flex;width:calc(100% - 16px);margin:12px 8px 0;justify-content:center;gap:6px}.msp-outline__page[aria-pressed=true]{background:var(--ms-accent-tint);border-color:var(--ms-accent)}
 .msp-outline__list,.msp-outline__slot{padding:0 8px}
 .msp-outline__end{padding:6px 8px 56px}
 .msp-outline__add{display:flex;width:100%;justify-content:center}

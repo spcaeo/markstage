@@ -291,7 +291,7 @@ You need **Node.js 22.13 or newer** and **git**; to add it to your own site, the
 **Not on npm yet: install from a clone.** The `@markstage/*` packages are not published to npm, so each way below
 starts from a clone of this repository.
 
-**Install from npm (on npm from 0.6.0).** Once 0.6.0 is out, a site needs no clone:
+**Install from npm (on npm from 0.7.0).** Once 0.7.0 is out, a site needs no clone:
 
 ```sh
 npm install @markstage/astro                  # the editor, in astro dev
@@ -666,7 +666,20 @@ Shipped in 0.5.0:
   Analytics 4, Ahrefs, Skald or Plausible in every page, set by ID in Site settings → Search & AI and Tracking. A page
   that is not live is never copied, and previews never track ([docs/HEAD-KIT.md](docs/HEAD-KIT.md)).
 
-Being built now, for 0.6.0:
+Shipped in 0.6.0:
+
+- **Field types from Astro's own schemas.** With `schema: { astro: true }`, the editor reads the site's
+  `src/content.config.ts`: an enum is a dropdown, a discriminated union is the list of section kinds in Add section,
+  and `markstage-server validate` checks the entries on disk against it ([docs/API-SCHEMA.md](docs/API-SCHEMA.md)).
+- **Search, sharing and sitemaps.** One `<Head>` component writes the title, description, canonical, hreflang, social
+  card and one JSON-LD graph built from the page's fields; Site settings → Search & AI gains Social, Organization and
+  Sitemap and robots.txt parts, and JSON pages get their own share card ([docs/HEAD-KIT.md](docs/HEAD-KIT.md)).
+- **Lists in MDX components.** `items={[{ q, a }]}` and other plain data in an MDX component are edited as rows in
+  the side panel, and a changed word is a one-line diff ([docs/MDX.md](docs/MDX.md) "Lists and groups").
+- **Site settings on a real page.** The header, footer and pop-ups are edited in place on a page of the site, and
+  only the parts the site names can change ([docs/SETTINGS-PAGE.md](docs/SETTINGS-PAGE.md)).
+
+Being built now, for 0.7.0:
 
 - **Packages on npm**, so a site installs `@markstage/astro` and `@markstage/server` without a clone. The packages
   are ready: each ships only what runs (checked on every push), and CI installs them from their tarballs in a new

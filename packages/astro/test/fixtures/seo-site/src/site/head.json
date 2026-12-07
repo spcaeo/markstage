@@ -1,0 +1,6 @@
+{
+  "social": { "siteName": "Example Co", "locale": "en-US", "twitterSite": "@exampleco", "image": "/share.png", "icons": { "favicon": "/favicon.svg" } },
+  "organization": { "name": "Example Co", "logo": "/logo.png", "sameAs": ["https://x.com/exampleco"] },
+  "sitemap": { "enabled": true, "images": true },
+  "robots": { "enabled": true, "blockAi": ["gptbot"], "disallow": ["/private/"] }
+}

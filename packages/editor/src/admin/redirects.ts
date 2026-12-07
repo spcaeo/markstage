@@ -1,5 +1,5 @@
 // Redirects (editors and above), docs/OPERATIONS.md "Redirects":
-//   #/redirects?q=&show=problems&item=<old address>&action=add|edit|test&path=<address to test>
+//   #/redirects?q=&show=problems&item=<old address>&action=add|edit|test|import&path=<address to test>
 // The site's old -> new addresses with what is wrong flagged (loops, chains, a page at the old address, a target that
 // is not a page). A row opens in the drawer (item=), where it is changed, removed, tested, or a chain pointed at its
 // end. Moves add redirects on their own; this is for the rest. Every change is built and deployed in a job.
@@ -7,6 +7,7 @@ import type { ScreenCtx } from '../host';
 import { copyable } from '../copy';
 import * as api from './api';
 import { plain } from './plain';
+import { importDrawer } from './redirects-import';
 import { button, chips, drawer, el, facts, failure, field, form, isEditorPlus, page, searchBox, state, whoami } from './ui';
 
 const FLAG_LABEL: Record<api.RedirectFlagKind, string> = { loop: 'Loop', chain: 'Chain', shadowed: 'Never runs', missing: 'Not a page', duplicate: 'Twice', bad: 'Not an address' };
@@ -39,10 +40,11 @@ export function mountRedirects(host: HTMLElement, ctx: ScreenCtx) {
     }
     if (!alive) return;
     if (!data.on) {
-      p.body.replaceChildren(state('empty', 'This site keeps no redirects yet', 'Ask whoever runs the site to turn redirects on; moving a page then leaves one behind, and this page lists them.', plain('Details', 'For the developer: add a redirects hook to markstage.config (docs/API.md, “The redirects hook”).', true)));
+      p.body.replaceChildren(state('empty', 'This site keeps no redirects yet', 'Ask whoever runs the site to turn redirects on; moving a page then leaves one behind, and this page lists them.', plain('Details', 'For the developer: add `redirects: true` to markstage.config for the built-in store (docs/REDIRECTS.md), or a redirects hook of your own (docs/API.md, “The redirects hook”).', true)));
       return;
     }
     p.actions.replaceChildren(
+      button('Import', () => ctx.go({ params: { action: 'import', item: null, path: null } }, true), { icon: 'plus' }),
       button('Test an address', () => ctx.go({ params: { action: 'test', item: null, path: null } }, true), { icon: 'search' }),
       button('Add a redirect', () => ctx.go({ params: { action: 'add', item: null } }, true), { kind: 'primary', icon: 'plus' }),
     );
@@ -92,6 +94,7 @@ export function mountRedirects(host: HTMLElement, ctx: ScreenCtx) {
     const item = open ? all.find((r) => r.from === open) : null;
     if (action === 'add') editDrawer(null);
     else if (action === 'test') testDrawer();
+    else if (action === 'import') importDrawer(layout, close, (text, job) => changed(text, job, { item: null, action: null }));
     else if (open && item) action === 'edit' ? editDrawer(item) : itemDrawer(item);
     else if (open) drawer(layout, 'Not available', close).body.append(state('denied', 'Not available to you', 'There is no redirect from this address, or it was removed.'));
   }

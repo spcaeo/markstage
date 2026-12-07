@@ -14,6 +14,7 @@ import { siteSettings, siteMenus } from '../../lib/settings';
 import { aroundName, NAME_HERE } from '../ui/text';
 import { useT } from '../../i18n';
 import RegionSelect from '../region/RegionSelect.astro';
+import { release } from '@markstage/astro/release';
 
 const site = await siteSettings();
 const menus = await siteMenus();
@@ -87,6 +88,8 @@ const [madeWithBefore, madeWithAfter] = aroundName(t('chrome.madeWith', { name: 
       {madeWithBefore !== '' || madeWithAfter !== '' ? (
         <p class="built-with">{madeWithBefore}<a class="built-with__link" href={MADE_WITH_URL} target="_blank" rel="noopener" translate="no">{t('chrome.markstage')}</a>{madeWithAfter}</p>
       ) : null}
+      {/* the release this build is, in the same line on every machine: version from package.json, build number from the commits */}
+      <p class="footer__release" translate="no">{release.line}</p>
       {/* the site's copies, one link each: another country or language of this page */}
       <RegionSelect class="footer__region" />
       {legal.length > 0 && (

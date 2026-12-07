@@ -8,10 +8,11 @@ import { job as getJob, type Job } from '../api';
 import { button, chips, el, failure, message, searchBox, select, state } from '../ui';
 import * as api from './api';
 import { ACTION_WORD, COLLISION_WORD, PRODUCT, count, planLines, planSentence, resultLines, reviewKind } from './words';
+import { KEEP_CHOICES } from './start';
 
-const ROLE_LABEL: Record<string, string> = { title: 'Title', date: 'Date', updated: 'Updated', author: 'Author', tags: 'Tags', categories: 'Categories', excerpt: 'Excerpt', cover: 'Cover image', coverAlt: 'Cover alt text', seoTitle: 'Search title', seoDescription: 'Search description', body: 'Text', url: 'Address', sections: 'Sections', seoRobots: 'Search robots', seoImage: 'Share image', canonical: 'Canonical address' };
+const ROLE_LABEL: Record<string, string> = { title: 'Title', date: 'Date', updated: 'Updated', author: 'Author', tags: 'Tags', categories: 'Categories', excerpt: 'Excerpt', cover: 'Cover image', coverAlt: 'Cover alt text', seoTitle: 'Search title', seoDescription: 'Search description', body: 'Text', url: 'Address', sections: 'Sections', seoRobots: 'Search robots', seoImage: 'Share image', canonical: 'Canonical address', focusKeywords: 'Focus keywords' };
 /** A field's name on screen: its label, or a WordPress ACF field by its own name. */
-const roleLabel = (role: string) => ROLE_LABEL[role] ?? (role.startsWith('acf.') ? `ACF field ${role.slice(4)}` : role);
+const roleLabel = (role: string) => ROLE_LABEL[role] ?? (role.startsWith('acf.') ? `ACF field ${role.slice(4)}` : role.startsWith('meta.') ? `WordPress field ${role.slice(5)}` : role);
 const STEP_WORD: Record<string, string> = { media: 'Images and files', authors: 'Authors', entries: 'Pages and posts', redirects: 'Old addresses' };
 
 /** A site path with copy and open (on the site); a full address with both too. */
@@ -107,7 +108,7 @@ export function planView(body: HTMLElement, actions: HTMLElement, bar: HTMLEleme
       }
       box.append(el('details.ms-imp-fields', el('summary', `Fields of ${c?.label ?? cid}`), el('p.ms-adm-sub', 'The frontmatter (or JSON) key each field is written to. Empty leaves it out.'), grid));
     }
-    box.append(select('drafts', 'Drafts, in a collection without drafts', [['skip', 'Leave them out'], ['include', 'Bring them in too']], plan.mapping.drafts), select('media', 'Images and files', [['used', 'The ones the pages use'], ['all', 'Every one in the export']], plan.mapping.media));
+    box.append(select('drafts', 'Drafts, in a collection without drafts', [['skip', 'Leave them out'], ['include', 'Bring them in too']], plan.mapping.drafts), select('media', 'Images and files', [['used', 'The ones the pages use'], ['all', 'Every one in the export']], plan.mapping.media), select('keepPaths', 'Where pictures are kept', KEEP_CHOICES, plan.mapping.keepPaths ? 'keep' : ''));
     const err = el('p.ms-adm-form__err', { role: 'alert' });
     box.append(err, el('div.ms-adm-form__tools', button('Plan again with these', () => box.requestSubmit(), { icon: 'refresh' })));
     box.addEventListener('submit', (e) => {
@@ -119,6 +120,7 @@ export function planView(body: HTMLElement, actions: HTMLElement, bar: HTMLEleme
         else if (kind === 'field') (m.fields[a] ??= {})[b] = s.value.trim() || null;
         else if (s.name === 'drafts') m.drafts = s.value as 'skip' | 'include';
         else if (s.name === 'media') m.media = s.value as 'used' | 'all';
+        else if (s.name === 'keepPaths') m.keepPaths = s.value === 'keep';
       }
       void again({ ...m, onCollision: plan.mapping.onCollision }, err);
     });

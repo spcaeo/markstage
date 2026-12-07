@@ -1,0 +1,6 @@
+{
+  "title": "About us",
+  "uri": "/about/",
+  "seo": { "title": "About us", "description": "Who we are.", "ogTitle": "Meet Example Co", "robots": ["noindex", "follow"] },
+  "sections": [{ "discriminant": "faq", "value": { "items": [{ "question": "Who?", "answer": "<p>A small team.</p>" }] } }]
+}

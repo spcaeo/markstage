@@ -11,11 +11,12 @@ import { pageUrl as abs } from './urls.mjs';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
-/** The <link>s for one page: its Markdown copy (when it has one), the OKF bundle, and every feed. */
-export function headLinks({ siteUrl, markdown = null, okf = null, feeds = [] }) {
+/** The <link>s for one page: its Markdown copy (when it has one), the OKF bundle, every feed and the sitemap. */
+export function headLinks({ siteUrl, markdown = null, okf = null, feeds = [], sitemap = null }) {
   const out = [];
   if (markdown) out.push(`<link rel="alternate" type="text/markdown" title="Markdown version of this page" href="${esc(abs(siteUrl, markdown))}" data-markstage-head>`);
   if (okf) out.push(`<link rel="alternate" type="text/markdown" title="OKF bundle" href="${esc(abs(siteUrl, okf))}" data-markstage-head>`);
+  if (sitemap) out.push(`<link rel="sitemap" type="application/xml" href="${esc(abs(siteUrl, sitemap))}" data-markstage-head>`);
   for (const f of feeds) out.push(`<link rel="alternate" type="application/rss+xml" title="${esc(f.title)}" href="${esc(abs(siteUrl, f.path))}" data-markstage-head>`);
   return out.join('');
 }

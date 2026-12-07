@@ -112,12 +112,12 @@
     </header>
 
     <main id="main" class="wrap doc-layout">
-      <aside class="docs-nav" aria-label="Docs topics"><div class="docs-group"><p class="docs-group-title">Guides</p><ul><li><a href="../../docs/writing/">Writing with Markstage</a></li><li><a href="../../docs/config/">markstage.config: every key</a></li><li><a href="../../docs/head-kit/" aria-current="page">Markdown for AI tools, feeds and tracking</a></li><li><a href="../../docs/deploy/">Deploying Markstage</a></li><li><a href="../../docs/scaling/">Several server processes on one data dir</a></li><li><a href="../../docs/docker/">Markstage with Docker</a></li><li><a href="../../docs/starter/">The starter site</a></li><li><a href="../../docs/import/">Importing a site from WordPress, Ghost or Prismic</a></li><li><a href="../../docs/operations/">Running a site, task by task</a></li><li><a href="../../docs/canvas-fidelity/">The canvas and the real page</a></li><li><a href="../../docs/environments/">Environments: local, staging, production</a></li><li><a href="../../docs/security/">Markstage server: security</a></li></ul></div><div class="docs-group"><p class="docs-group-title">API and integrations</p><ul><li><a href="../../docs/api/">Markstage API (contract)</a></li><li><a href="../../docs/mdx/">Editing MDX</a></li><li><a href="../../docs/api-mcp/">The MCP server: AI agents</a></li><li><a href="../../docs/api-ai/">AI suggestions</a></li><li><a href="../../docs/api-library/">The Library</a></li><li><a href="../../docs/api-releases/">Releases and share links</a></li><li><a href="../../docs/api-env/">Environments API</a></li><li><a href="../../docs/api-links/">Topics and internal links</a></li><li><a href="../../docs/api-page-types/">Page frames and page types</a></li><li><a href="../../docs/api-authors/">Authors</a></li><li><a href="../../docs/api-roles/">Custom roles</a></li><li><a href="../../docs/api-permissions/">Permissions</a></li><li><a href="../../docs/api-sso/">Single sign-on (OpenID Connect)</a></li><li><a href="../../docs/api-webhooks/">Webhooks</a></li><li><a href="../../docs/api-import/">Importing entries and media</a></li><li><a href="../../docs/api-inbox/">Forms, messages and alerts</a></li><li><a href="../../docs/api-translations/">Translation status</a></li><li><a href="../../docs/api-integrations/">Integration fields</a></li><li><a href="../../docs/api-preview/">Preview render</a></li><li><a href="../../docs/api-edit/">Section gallery and “Edit this page”</a></li></ul></div></aside>
+      <aside class="docs-nav" aria-label="Docs topics"><div class="docs-group"><p class="docs-group-title">Guides</p><ul><li><a href="../../docs/writing/">Writing with Markstage</a></li><li><a href="../../docs/config/">markstage.config: every key</a></li><li><a href="../../docs/head-kit/" aria-current="page">Markdown for AI tools, feeds and tracking</a></li><li><a href="../../docs/redirects/">Redirects: a built-in store and import</a></li><li><a href="../../docs/design-tokens/">Design tokens: the check that keeps the pickers honest</a></li><li><a href="../../docs/deploy/">Deploying Markstage</a></li><li><a href="../../docs/scaling/">Several server processes on one data dir</a></li><li><a href="../../docs/docker/">Markstage with Docker</a></li><li><a href="../../docs/starter/">The starter site</a></li><li><a href="../../docs/import/">Importing a site from WordPress, Ghost or Prismic</a></li><li><a href="../../docs/operations/">Running a site, task by task</a></li><li><a href="../../docs/canvas-fidelity/">The canvas and the real page</a></li><li><a href="../../docs/environments/">Environments: local, staging, production</a></li><li><a href="../../docs/security/">Markstage server: security</a></li></ul></div><div class="docs-group"><p class="docs-group-title">API and integrations</p><ul><li><a href="../../docs/api/">Markstage API (contract)</a></li><li><a href="../../docs/mdx/">Editing MDX</a></li><li><a href="../../docs/api-mcp/">The MCP server: AI agents</a></li><li><a href="../../docs/api-ai/">AI suggestions</a></li><li><a href="../../docs/api-library/">The Library</a></li><li><a href="../../docs/api-releases/">Releases and share links</a></li><li><a href="../../docs/api-env/">Environments API</a></li><li><a href="../../docs/api-links/">Topics and internal links</a></li><li><a href="../../docs/api-page-types/">Page frames and page types</a></li><li><a href="../../docs/api-authors/">Authors</a></li><li><a href="../../docs/api-roles/">Custom roles</a></li><li><a href="../../docs/api-permissions/">Permissions</a></li><li><a href="../../docs/api-sso/">Single sign-on (OpenID Connect)</a></li><li><a href="../../docs/api-webhooks/">Webhooks</a></li><li><a href="../../docs/api-import/">Importing entries and media</a></li><li><a href="../../docs/api-inbox/">Forms, messages and alerts</a></li><li><a href="../../docs/api-translations/">Translation status</a></li><li><a href="../../docs/api-integrations/">Integration fields</a></li><li><a href="../../docs/api-preview/">Preview render</a></li><li><a href="../../docs/api-edit/">Section gallery and “Edit this page”</a></li><li><a href="../../docs/api-schema/">Field types from zod schemas</a></li><li><a href="../../docs/settings-page/">Site settings as a page</a></li></ul></div></aside>
       <article class="doc">
         <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Home</a></li><li><a href="../../docs/">Docs</a></li><li aria-current="page">Markdown for AI tools, feeds and tracking</li></ol></nav>
         <h1>Markdown for AI tools, feeds and tracking</h1>
         <p class="lead left">What the head kit builds: a Markdown copy of every page, the OKF bundle, llms.txt, RSS feeds and analytics tags by ID, all set in Site settings.</p>
-        <nav class="toc" aria-label="On this page"><p class="docs-group-title">On this page</p><ul><li><a href="#turning-it-on">Turning it on</a></li><li><a href="#markdown-copies-of-every-page">Markdown copies of every page</a></li><li><a href="#the-okf-bundle">The OKF bundle</a></li><li><a href="#llms-txt-and-llms-full-txt">llms.txt and llms-full.txt</a></li><li><a href="#feeds">Feeds</a></li><li><a href="#tracking">Tracking</a></li><li><a href="#the-settings-screens-and-api">The settings screens and API</a></li><li><a href="#the-pages-content-security-policy">The page's Content-Security-Policy</a></li></ul></nav>
+        <nav class="toc" aria-label="On this page"><p class="docs-group-title">On this page</p><ul><li><a href="#turning-it-on">Turning it on</a></li><li><a href="#markdown-copies-of-every-page">Markdown copies of every page</a></li><li><a href="#the-okf-bundle">The OKF bundle</a></li><li><a href="#llms-txt-and-llms-full-txt">llms.txt and llms-full.txt</a></li><li><a href="#feeds">Feeds</a></li><li><a href="#tracking">Tracking</a></li><li><a href="#sitemap-and-robots-txt">Sitemap and robots.txt</a></li><li><a href="#social-the-site-wide-defaults-of-every-pages-head">Social: the site-wide defaults of every page's head</a></li><li><a href="#organization-who-the-site-belongs-to">Organization: who the site belongs to</a></li><li><a href="#the-head-component">The head component</a></li><li><a href="#the-settings-screens-and-api">The settings screens and API</a></li><li><a href="#the-pages-content-security-policy">The page's Content-Security-Policy</a></li></ul></nav>
         <div class="prose">
 <p>What Markstage puts into every page's head and next to the pages, set by the site's owner in the editor (Site
 settings → Search &amp; AI, Tracking). Design and reasons: <a href="https://github.com/spcaeo/markstage/blob/main/docs/plans/2026-11-26-head-kit-design.md" rel="noopener">plans/2026-11-26-head-kit-design.md</a>.</p>
@@ -292,6 +292,119 @@ twice.</li><li><strong>Nothing runs in <code>astro dev</code>.</strong> The load
 <p>The <code>&lt;noscript&gt;</code> frame (for visitors without JavaScript) has no <code>style</code> attribute: it uses <code>hidden</code> and a width and
 height of 0, so a strict policy has nothing to object to. The loader and the frame pass the CSP check
 (<code>cspHashes</code>) with no problems.</p>
+<h2 id="sitemap-and-robots-txt">Sitemap and robots.txt</h2>
+<p>Two files search engines read first, written by the build and switched on in <strong>Site settings → Search &amp; AI → Sitemap and
+robots.txt</strong>. Both are off until the owner turns them on, so a site that builds its own keeps working; a file the site
+already builds itself (<code>sitemap.xml</code>, <code>robots.txt</code>) is always kept, and the build log says so.</p>
+<pre data-lang="json"><code class="language-json">{
+  &quot;sitemap&quot;: { &quot;enabled&quot;: true, &quot;images&quot;: false },
+  &quot;robots&quot;: { &quot;enabled&quot;: true, &quot;blockAi&quot;: [&quot;gptbot&quot;, &quot;ccbot&quot;], &quot;disallow&quot;: [&quot;/private/&quot;] }
+}</code></pre>
+<p><strong><code>/sitemap.xml</code></strong> lists exactly the pages the kit already treats as indexable: live (a page of an entry that is
+protected, a draft or scheduled for later is never listed), not <code>noindex</code>, not the 404 page, not a redirect page, and its
+own canonical address (a page whose canonical is another page is left out). Page paths stay decoded in the kit and the
+addresses are written encoded (<code>/caf%C3%A9/</code>). Each address gets:</p>
+<ul><li><strong><code>lastmod</code></strong> from the page's own <code>modified</code> date (its <code>article:modified_time</code>, or the <code>dateModified</code> in its structured
+data). A page with no date has no <code>lastmod</code>: it is never invented.</li><li><strong><code>hreflang</code> alternates</strong> (with <code>x-default</code>), from the <code>&lt;link rel=&quot;alternate&quot; hreflang&gt;</code> links in the page's head (what
+<code>&lt;Head&gt;</code> writes from <code>locales</code>) or, for a page whose head has none, from <code>locales</code> in <code>markstage.config</code>. A set is written
+only when every address in it is a listed page and lists the page back, with the same set on each, as search engines
+require.</li><li><strong>Pictures</strong> (with <code>images</code>): the page's share picture and the pictures with alt text in its content, at most 1,000
+a page.</li></ul>
+<p>More than 50,000 addresses go in <code>/sitemap-1.xml</code>, <code>/sitemap-2.xml</code>, … with <code>/sitemap.xml</code> as their index.</p>
+<p><strong><code>/robots.txt</code></strong> says every crawler may read everything (<code>User-agent: *</code>, <code>Allow: /</code>), or keeps them out of the paths in
+<code>disallow</code>, then one block per AI crawler in <code>blockAi</code>, then the <code>Sitemap:</code> line when the sitemap is on. The editor lists the
+crawlers by who runs them and what they do (<code>gptbot</code>, <code>oai-searchbot</code>, <code>chatgpt-user</code>, <code>claudebot</code>, <code>claude-searchbot</code>,
+<code>claude-user</code>, <code>google-extended</code>, <code>perplexitybot</code>, <code>perplexity-user</code>, <code>applebot-extended</code>, <code>ccbot</code>, <code>bytespider</code>,
+<code>meta-externalagent</code>). Asking a crawler to stay out is a request, not a lock, and a search engine's own crawler is not
+affected by an AI crawler's line. Do not list a page you want out of search results in <code>disallow</code>: a crawler that cannot
+read the page never sees its <code>noindex</code>.</p>
+<p>With the sitemap on, every page's head also gets <code>&lt;link rel=&quot;sitemap&quot; type=&quot;application/xml&quot; href=&quot;/sitemap.xml&quot;&gt;</code>.</p>
+<h2 id="social-the-site-wide-defaults-of-every-pages-head">Social: the site-wide defaults of every page's head</h2>
+<p>The <code>social</code> part of the settings file holds what a page's head takes from the site when the page says nothing itself.
+The owner sets it in <strong>Site settings → Search &amp; AI → Social</strong>. Every key is optional.</p>
+<pre data-lang="json"><code class="language-json">{
+  &quot;social&quot;: {
+    &quot;siteName&quot;: &quot;Example Co&quot;,
+    &quot;locale&quot;: &quot;en-US&quot;,
+    &quot;twitterCard&quot;: &quot;summary_large_image&quot;,
+    &quot;twitterSite&quot;: &quot;@exampleco&quot;,
+    &quot;image&quot;: &quot;/share.png&quot;,
+    &quot;icons&quot;: { &quot;favicon&quot;: &quot;/favicon.svg&quot;, &quot;appleTouchIcon&quot;: &quot;/apple-touch-icon.png&quot; }
+  }
+}</code></pre>
+<div class="table-wrap"><table><thead><tr><th scope="col">Key</th><th scope="col">What it is for</th><th scope="col">Default</th></tr></thead><tbody><tr><td><code>siteName</code></td><td><code>og:site_name</code>, the site's name on a shared link</td><td><code>siteName</code> in <code>markstage.config</code></td></tr><tr><td><code>locale</code></td><td>the page language: <code>&lt;html lang&gt;</code> and <code>og:locale</code> (<code>en-US</code> is written <code>en_US</code> in the card)</td><td>none</td></tr><tr><td><code>twitterCard</code></td><td><code>summary_large_image</code> (a big picture above the title) or <code>summary</code> (a small square one)</td><td><code>summary_large_image</code></td></tr><tr><td><code>twitterSite</code></td><td>the site's account on X, written with its <code>@</code></td><td>none</td></tr><tr><td><code>image</code></td><td>the share picture a page without its own gets (<code>og:image</code>, <code>twitter:image</code>)</td><td>none</td></tr><tr><td><code>icons.favicon</code>, <code>icons.appleTouchIcon</code></td><td>the tab icon and the phone home-screen icon</td><td>none</td></tr></tbody></table></div>
+<p><code>image</code> and the icons are a path on the site (starts with one <code>/</code>) or a full <code>https://</code> address. The checks are
+<code>readHead</code> in <code>@markstage/core/head</code>, the same for the build, the server and the editor, so a wrong value is refused
+in plain words under its field and by a build that reads a hand-edited file. A page's own social card (its share
+title, description and picture, from the <code>social</code> setting of its collection) always comes before these.</p>
+<p>A page of a JSON collection (a landing page made of sections) can have its own card too: name the <code>seo</code> and <code>social</code>
+settings of the collection in <code>markstage.config</code> (docs/CONFIG.md &quot;Page settings of a JSON collection&quot;) and the page
+gets a <strong>Search and sharing</strong> button above its sections, with the Google result and the card preview.</p>
+<h2 id="organization-who-the-site-belongs-to">Organization: who the site belongs to</h2>
+<p>The <code>organization</code> part of the settings file is the company behind the site, written into every page's structured data
+(JSON-LD) as one Organization with the same <code>@id</code> on every page, so search engines see one company. The owner sets it in
+<strong>Site settings → Search &amp; AI → Organization</strong>. Every key is optional; with none, the site's name from
+<code>markstage.config</code> is the organization's name.</p>
+<pre data-lang="json"><code class="language-json">{
+  &quot;organization&quot;: {
+    &quot;name&quot;: &quot;Example Co&quot;,
+    &quot;legalName&quot;: &quot;Example Co Ltd.&quot;,
+    &quot;logo&quot;: &quot;/logo.png&quot;,
+    &quot;description&quot;: &quot;Plan, track and ship work together.&quot;,
+    &quot;email&quot;: &quot;hello@example.com&quot;,
+    &quot;phone&quot;: &quot;+1 555 010 0100&quot;,
+    &quot;address&quot;: &quot;1 Main Street, Toronto&quot;,
+    &quot;country&quot;: &quot;CA&quot;,
+    &quot;foundingYear&quot;: 2019,
+    &quot;sameAs&quot;: [&quot;https://www.linkedin.com/company/example&quot;, &quot;https://x.com/exampleco&quot;]
+  }
+}</code></pre>
+<p><code>logo</code> is a path on the site or a full address; <code>country</code> is two letters; <code>sameAs</code> is the company's pages on other
+sites, one <code>https://</code> address each. Each wrong value is refused in plain words, by the editor, the server and the
+build alike.</p>
+<h2 id="the-head-component">The head component</h2>
+<p><code>&lt;Head&gt;</code> from <code>@markstage/astro/seo</code> writes everything a page's <code>&lt;head&gt;</code> needs for search engines and share cards, from
+the entry's own fields, so a site no longer keeps its own <code>Seo.astro</code>:</p>
+<pre data-lang="astro"><code class="language-astro">---
+import Head from '@markstage/astro/seo';
+const post = await getEntry('posts', Astro.params.id);
+---
+&lt;head&gt;
+  &lt;meta charset=&quot;utf-8&quot; /&gt;
+  &lt;Head collection=&quot;posts&quot; entry={post} trail={[{ name: 'Home', path: '/' }, { name: post.data.title, path: Astro.url.pathname }]} /&gt;
+&lt;/head&gt;</code></pre>
+<p>It writes, in this order: the <code>&lt;title&gt;</code>, <code>description</code>, <code>robots</code>, <code>canonical</code>, the <code>hreflang</code> links, the icons, the
+Open Graph tags (<code>og:site_name</code>, <code>og:locale</code> and one <code>og:locale:alternate</code> per other language, <code>og:type</code>, <code>og:title</code>,
+<code>og:description</code>, <code>og:url</code>, <code>og:image</code> with its alt text, and for an article <code>article:published_time</code>,
+<code>article:modified_time</code>, <code>article:author</code>, <code>article:section</code> and one <code>article:tag</code> per tag), the Twitter tags, and one
+<code>&lt;script type=&quot;application/ld+json&quot;&gt;</code> graph.</p>
+<p><strong>Where each value comes from.</strong> A prop of <code>&lt;Head&gt;</code> wins; then the entry's field named by the collection's settings in
+<code>markstage.config</code>; then the site's defaults (the <code>social</code> part above).</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Tag</th><th scope="col">Prop</th><th scope="col">The collection's field</th></tr></thead><tbody><tr><td>title, description</td><td><code>title</code>, <code>description</code></td><td>its <code>seo</code> setting (<code>title</code>, <code>description</code>), then the collection's <code>title</code> and <code>excerpt</code> fields</td></tr><tr><td>social card title, description, picture</td><td><code>card: {title, description, image}</code></td><td>its <code>social</code> setting (<code>title</code>, <code>description</code>, <code>image</code>); an empty one is the search title or description, then the page's, then the site's default share picture (<code>social.image</code>)</td></tr><tr><td>robots</td><td><code>robots</code></td><td>the key named by <code>hreflang.robots</code> (default <code>seo.robots</code>); with none: <code>index, follow, max-image-preview:large</code></td></tr><tr><td>canonical</td><td><code>canonical</code></td><td>the key named by <code>hreflang.canonical</code> (default <code>seo.canonical</code>); with none: the page's own address</td></tr><tr><td>picture and its alt</td><td><code>image</code>, <code>imageAlt</code></td><td>the collection's first <code>image</code> setting, with its <code>alt</code> and <code>altFallback</code> keys</td></tr><tr><td>dates, tags</td><td><code>published</code>, <code>modified</code>, <code>tags</code></td><td>the collection's <code>date</code>, <code>modified</code> and <code>tags</code> fields</td></tr><tr><td>author</td><td><code>author</code></td><td>the collection's <code>author</code> field: an author file (config <code>authors</code>) makes the Person, linked from the article and from <code>article:author</code>; any other text is the person's name</td></tr></tbody></table></div>
+<ul><li><strong>The title</strong> gets the site's name after it (<code>Hello | Example Co</code>), unless the title already says it or the page is the
+home page. <code>titleTemplate=&quot;%s&quot;</code> writes the title alone.</li><li><strong>A picture</strong> is a full address, a path on the site (<code>/share.png</code>) or a media path (<code>2026/cover.jpg</code>, served from the
+media folder only when <code>media.dir</code> is under <code>public/</code>). A site that builds its pictures (<code>src/assets</code>) gives the built
+address in <code>image</code>; a media path  cannot place is left out and the site's default share picture is used.</li><li><strong>Languages.</strong> With <code>locales</code>, the page's language is the one its path belongs to, <code>hreflang</code> lists every copy and
+<code>x-default</code>, and <code>og:locale</code> is the copy's code (<code>en-CA</code> is written <code>en_CA</code>). A page marked noindex, or whose
+canonical is another address, writes no <code>hreflang</code>. Without <code>locales</code>, the page language of the <code>social</code> settings is
+used; <code>langOf(path)</code> from <code>@markstage/astro/seo/data</code> gives it for <code>&lt;html lang&gt;</code>.</li><li><strong>Tracking is never here.</strong> The head kit adds it after the build, and never in a preview (see &quot;Tracking&quot;).</li><li>The head kit runs after the build and adds its own <code>&lt;link&gt;</code>s beside these.</li></ul>
+<h3 id="structured-data-from-the-fields">Structured data from the fields</h3>
+<p>The graph holds the Organization (from the head settings), the site, the page, its breadcrumbs, and:</p>
+<ul><li><strong>The collection's <code>schema</code></strong>: which schema.org type its pages are and which field fills each property. It is built
+at build time from the entry, so the headline can never differ from the title a reader sees.
+<pre data-lang="js"><code class="language-js">{ id: 'posts', /* … */
+  schema: { type: 'BlogPosting', datePublished: 'date', dateModified: 'modified', image: 'cover.src',
+            author: 'author', articleSection: 'categories[0]', keywords: 'tags', inLanguage: { value: 'en-US' } } }</code></pre>
+A property is a field's key (dotted, with <code>[n]</code> for a list item) or <code>{value: …}</code> for a fixed one. Dates become ISO
+dates, a picture becomes an <code>ImageObject</code>, <code>keywords</code> a text list. For an article type (<code>Article</code>, <code>BlogPosting</code>,
+<code>NewsArticle</code>, <code>TechArticle</code>) the headline, description, picture and language follow the page's own when the mapping
+does not name them, and the organization is the publisher. The config is checked when the site starts, in plain words.</li><li><strong>Sections that say something</strong>: a JSON page's <code>faq</code> section (<code>items</code> with <code>question</code> and <code>answer</code>) makes an
+<code>FAQPage</code>, a <code>video</code> section (<code>title</code>, <code>poster</code>, <code>uploadDate</code>, <code>embedUrl</code>) a <code>VideoObject</code>. A section with a
+part missing that Google requires makes nothing. <code>sections</code> and <code>sectionRules</code> props change which sections and keys.
+Honest scope: Google shows FAQ rich results for few sites; the markup is for meaning and AI answers, not a promise.</li><li><strong>Breadcrumbs</strong>: the <code>trail</code> prop, the page itself last; one crumb makes none.</li><li><strong>Your own</strong>: <code>jsonLd={[node, …]}</code> adds nodes to the graph; <code>faqNode</code>, <code>videoNode</code> and <code>breadcrumbNode</code> from
+<code>@markstage/astro/seo/data</code> build the usual ones.</li></ul>
+<p><code>headFor(config, props)</code> and <code>headHtml(model)</code> in <code>@markstage/astro/seo/data</code> give the same head without Astro, for a
+site that writes its own layout or a script.</p>
 <h2 id="the-settings-screens-and-api">The settings screens and API</h2>
 <p>The owner sets everything above in <strong>Site settings</strong>, two parts that show only on a site with <code>head</code> in
 <code>markstage.config</code> and only to an owner or an administrator (an editor opening their address is told &quot;Not available
@@ -302,7 +415,10 @@ each with one sentence of why and, while it is on, the addresses it makes in ful
 out; the feeds. A feed is a row (title, its address with copy and open); the open one is in the URL
 (<code>#/settings/search-ai?feed=&lt;id&gt;</code>) and shows its form: title, address (ends in <code>.xml</code>), short description, the kinds
 of page it lists (the site's collections, by their labels) and how many items. A feed's <code>id</code> is made from its
-address and never shown.</li><li><strong>Tracking</strong> (<code>#/settings/tracking</code>): one field per tool (Tag Manager, Analytics 4, Ahrefs, Skald, Plausible) with
+address and never shown. Then <strong>Social</strong>: the site name, page language, the card shape on X, the handle, the
+default share picture and the two icons, each with one sentence under it, and <strong>Organization</strong>: the company's name,
+logo, contacts and profile links, and <strong>Sitemap and robots.txt</strong>: the two switches with their addresses, a switch for
+pictures, the AI crawlers to keep out (each by who runs it and what it does) and paths to keep every crawler out of.</li><li><strong>Tracking</strong> (<code>#/settings/tracking</code>): one field per tool (Tag Manager, Analytics 4, Ahrefs, Skald, Plausible) with
 its hint under it and the tool's own example as the placeholder. An ID is checked as it is typed with the
 pattern the build uses (the server sends it as the source of a regular expression), the message sits under the
 field and Save waits while any ID is wrong. Then the Tag Manager load choice (&quot;On the first click, key or scroll
@@ -347,7 +463,7 @@ with a strict policy, add what the container's tags need to the policy by hand.<
         <p class="small muted">Source: <a href="https://github.com/spcaeo/markstage/blob/main/docs/HEAD-KIT.md" target="_blank" rel="noopener">docs/HEAD-KIT.md</a> on GitHub. Something unclear? <a href="https://github.com/spcaeo/markstage/issues" target="_blank" rel="noopener">Open an issue</a>.</p>
         <nav class="pager" aria-label="More docs">
           <a class="prev" href="../config/"><span class="small muted">Previous</span>markstage.config: every key</a>
-          <a class="next" href="../deploy/"><span class="small muted">Next</span>Deploying Markstage</a>
+          <a class="next" href="../redirects/"><span class="small muted">Next</span>Redirects: a built-in store and import</a>
         </nav>
       </article>
     </main>

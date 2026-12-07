@@ -1,8 +1,6 @@
-// The search set-up as one line in astro.config.mjs: redirect files, sitemaps and the build checks, in that order
-// (the checks look at what the others wrote). Add it after markstage(), whose head kit writes the Markdown copies and
-// llms.txt first, so a link to them is found.
-import { redirectFiles } from './redirects.mjs';
-import { sitemaps } from './sitemap.mjs';
+// The search set-up as one line in astro.config.mjs: the build checks (they look at what Markstage's head kit and redirects
+// step wrote). Add it after markstage(), whose head kit writes the Markdown copies, the sitemap and robots.txt, and whose
+// redirects step writes _redirects and the redirect pages, so the checks find them.
 import { checks } from './check.mjs';
 
-export const seo = () => [redirectFiles(), sitemaps(), checks()];
+export const seo = () => [checks()];

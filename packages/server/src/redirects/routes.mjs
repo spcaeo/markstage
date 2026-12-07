@@ -6,6 +6,8 @@
 //   POST /site/redirects {from, to, was?}        add one, or change one (`was`: its old address when that changes):
 //                                                {commit, job, redirect}; a loop or an address with a page is refused
 //   POST /site/redirects/remove {from: [...]}    {commit, job, removed}
+//   POST /site/redirects/import {text, format?, replace?, dry?}   import a Rank Math / Redirection CSV or the old-id list: counts and
+//                                                the rows left out; `dry` writes nothing (import.mjs)
 //   POST /site/redirects/test {from}             what the build has there, and hop by hop through that build
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,6 +15,7 @@ import { atLeast } from '../roles.mjs';
 import { HttpError, badRequest, forbidden, invalid } from '../util.mjs';
 import { builtFile, isRedirectStub, readHead } from '../verify.mjs';
 import { badFrom, badTo, checkRedirects, keyOf } from './check.mjs';
+import { importRedirects } from './import.mjs';
 
 const MAX_REMOVE = 500;
 const MAX_HOPS = 10;
@@ -165,6 +168,29 @@ export function redirectsRoutes(router, app, entries) {
     const job = deployJob(ctx, { commit: out.commit, files: out.files, added: [], changed: from, what: from.length === 1 ? `removing the redirect from ${from[0]}` : `removing ${from.length} redirects` });
     ctx.status = job ? 202 : 200;
     return { commit: out.commit, job, removed: out.commit ? from.length : 0 };
+  });
+
+  // Import: a Rank Math or Redirection CSV, or the old-id list the WordPress importer wrote (import.mjs). `dry` writes nothing.
+  const SHOWN = 200;
+  router.add('POST', '/site/redirects/import', async (ctx) => {
+    mayManage(ctx);
+    needHook();
+    const b = ctx.body ?? {};
+    const r = await importRedirects(app, ctx, { text: b.text, format: typeof b.format === 'string' && b.format ? b.format : null, replace: b.replace === true, dry: b.dry === true, label: 'a file' });
+    const wrote = [...r.added, ...r.changed];
+    const job = r.commit ? deployJob(ctx, { commit: r.commit, files: r.files, added: [], changed: wrote.slice(0, 200).map((x) => x.from), what: `the import of ${wrote.length} redirects` }) : null;
+    ctx.status = job ? 202 : 200;
+    return {
+      kind: r.kind,
+      dry: r.dry,
+      commit: r.commit,
+      job,
+      counts: { added: r.added.length, changed: r.changed.length, same: r.same.length, kept: r.kept.length, skipped: r.skipped.length, chains: r.chains },
+      shown: SHOWN,
+      skipped: r.skipped.slice(0, SHOWN),
+      kept: r.kept.slice(0, SHOWN),
+      loops: r.loops.slice(0, 20),
+    };
   });
 
   /** At most TESTS_PER_MINUTE live tests per person: each one is requests to the live site. */

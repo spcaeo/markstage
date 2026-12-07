@@ -14,8 +14,11 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { authorsConfigOf, PROFILE_KEYS } from './authors.mjs';
 import { framesConfigOf, pageTypesClientConfig, pageTypesConfigOf } from './page-types.mjs';
+import { settingsClientConfig, settingsConfigOf } from './settings-page.mjs';
 import { topicsClientConfig, topicsConfigOf } from './topics.mjs';
 import { editButtonOf } from './edit-button.mjs';
+import { redirectStoreOf } from './redirects-config.mjs';
+import { schemaConfigOf } from './seo-schema.mjs';
 
 const COLLECTION_ID = /^[a-z][a-z0-9-]{0,39}$/;
 const KEY = /^[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*)*$/;
@@ -73,24 +76,30 @@ function settingsOf(c, fields, authors) {
 }
 
 /**
- * The search title and description keys of a collection ({title, description}, either may be null), or null: its
- * `seo` setting. A JSON collection (pages edited as sections) has no Post settings drawer, but may name its `seo`
- * setting for the publish checks, Health and the suggestions to read: that is the only setting it takes.
+ * The search and social keys of a collection: `seo` ({title, description}, either may be null) and `social` ({title,
+ * description, image}), each null when the collection has no such setting. A JSON collection (pages edited as
+ * sections) has no Post settings drawer, but may name its `seo` and `social` settings: the publish checks, Health
+ * and the suggestions read the first, and the editor's Page settings draw both with their previews (the social card
+ * falls back to the search title and description, then to the page's own). Those are the only two settings it takes.
  */
-function seoOf(c, collection) {
+function pageSettingsOf(c, collection) {
+  const out = { seo: null, social: null };
   if (collection.format === 'md') {
-    const f = collection.settings.find((x) => x.type === 'seo');
-    return f ? { title: f.title ?? null, description: f.description ?? null } : null;
+    const s = collection.settings.find((x) => x.type === 'seo');
+    const so = collection.settings.find((x) => x.type === 'social');
+    if (s) out.seo = { title: s.title ?? null, description: s.description ?? null };
+    if (so) out.social = { title: so.title ?? null, description: so.description ?? null, image: so.image ?? null };
+    return out;
   }
-  if (c.settings === undefined) return null;
+  if (c.settings === undefined) return out;
   if (!Array.isArray(c.settings)) fail(`collection "${c.id}": settings must be a list.`);
-  let out = null;
   c.settings.forEach((f, i) => {
     const where = `collection "${c.id}" settings[${i}]`;
-    if (f?.type !== 'seo') fail(`${where}: a JSON collection takes only an seo setting (its search title and description keys); the Post settings drawer is for Markdown.`);
-    if (out) fail(`${where}: one seo setting only.`);
-    for (const k of SETTING_TYPES.seo) if (typeof f[k] !== 'string' || !KEY.test(f[k])) fail(`${where}: ${k} must be a key such as "seo.title".`);
-    out = { title: f.title, description: f.description };
+    if (f?.type !== 'seo' && f?.type !== 'social') fail(`${where}: a JSON collection takes only an seo setting (its search title and description keys) and a social setting (its share card's); the Post settings drawer is for Markdown.`);
+    if (out[f.type]) fail(`${where}: one ${f.type} setting only.`);
+    for (const k of SETTING_TYPES[f.type]) if (typeof f[k] !== 'string' || !KEY.test(f[k])) fail(`${where}: ${k} must be a key such as "seo.${f.type === 'seo' ? 'title' : 'ogTitle'}".`);
+    out[f.type] = Object.fromEntries(SETTING_TYPES[f.type].map((k) => [k, f[k]]));
+    if (f.label !== undefined) out[f.type].label = String(f.label);
   });
   return out;
 }
@@ -378,6 +387,9 @@ export function normalizeConfig(raw, root, { site = null } = {}) {
       group: typeof c.group === 'function' ? c.group : null,
       settings: [],
       seo: null,
+      social: null,
+      // the structured data its pages carry, built from the fields (seo-schema.mjs); null when it has none
+      schema: null,
       defaultAuthor: defaultAuthorOf(c),
       newEntry: null,
       // frontmatter keys the site's schema needs: emptied in the editor they stay ("" or []); any other emptied
@@ -392,7 +404,8 @@ export function normalizeConfig(raw, root, { site = null } = {}) {
   const authors = authorsConfigOf(raw.authors, { collections: collections.map((c) => ({ id: c.id, hasStatus: c.hasStatus })), fail });
   if (authors && !path.resolve(root, authors.dir).startsWith(root + path.sep)) fail('authors.dir must be inside the project.');
   raw.collections?.forEach((c, i) => (collections[i].settings = collections[i].format === 'md' ? settingsOf(c, collections[i].fields, authors) : []));
-  raw.collections?.forEach((c, i) => (collections[i].seo = seoOf(c, collections[i])));
+  raw.collections?.forEach((c, i) => Object.assign(collections[i], pageSettingsOf(c, collections[i])));
+  raw.collections?.forEach((c, i) => (collections[i].schema = schemaConfigOf(c, fail)));
   raw.collections?.forEach((c, i) => (collections[i].newEntry = newEntryOf(c, collections[i])));
   const ids = new Set();
   for (const c of collections) {
@@ -407,6 +420,8 @@ export function normalizeConfig(raw, root, { site = null } = {}) {
   const topics = topicsConfigOf(raw.topics, { collections: collections.map((c) => ({ id: c.id, hasUrl: c.url !== null })), pageTypes, fail });
   if (topics && !path.resolve(root, topics.dir).startsWith(root + path.sep)) fail('topics.dir must be inside the project.');
   for (const c of collections) for (const [k, col] of Object.entries(c.linkKeys)) if (!ids.has(col)) fail(`collection "${c.id}": linkKeys.${k} names "${col}", which is not a collection.`);
+  // the site's settings as a real page (settings-page.mjs): the header, footer and pop-ups, edited on a page that shows them
+  const settings = settingsConfigOf(raw.settings, { collections, fail });
   const editor = raw.editor ?? {};
   const abs = (p, what) => {
     if (typeof p !== 'string' || !p) fail(`${what} must be a path.`);
@@ -432,6 +447,7 @@ export function normalizeConfig(raw, root, { site = null } = {}) {
     locks: locksOf(raw.locks),
     frames,
     pageTypes,
+    settings,
     topics: topics && { ...topics, absDir: path.resolve(root, topics.dir) },
     editButton: editButtonOf(raw.editButton, fail),
     head: headOf(raw.head, root, fail),
@@ -440,6 +456,8 @@ export function normalizeConfig(raw, root, { site = null } = {}) {
     // read by the server, which checks them itself (docs/API.md: schema for JSON entries, redirects on a move)
     schema: raw.schema ?? null,
     redirects: raw.redirects ?? null,
+    // the built-in redirects store (`redirects: true`, docs/REDIRECTS.md); null when the site has its own hook or none
+    redirectStore: redirectStoreOf(raw.redirects, root, fail),
     editor: {
       lang: editor.lang ?? 'en',
       css: (editor.css ?? []).map((f) => abs(f, 'editor.css')),
@@ -488,6 +506,8 @@ export function clientConfig(cfg) {
         ...(addressKey ? { addressKey } : {}),
         titleKey: c.fields.title,
         settings: c.settings,
+        // a page's (JSON) search and share-card keys: the editor's Page settings draw their previews
+        ...(c.format === 'json' && (c.seo || c.social) ? { pageSettings: { seo: c.seo, social: c.social } } : {}),
         // the "New" sheet: the settings it asks for besides the title (the defaults run where the entry is made)
         newEntry: { ask: c.newEntry?.ask ?? [] },
         required: c.required,
@@ -512,6 +532,8 @@ export function clientConfig(cfg) {
     ...pageTypesClientConfig(cfg),
     // topics and links (topics.mjs): the Topics and Links screens, the topic in a page's settings
     ...topicsClientConfig(cfg),
+    // the settings page (settings-page.mjs): the entry, the page that shows it and its parts; absent when the site has none
+    ...settingsClientConfig(cfg),
     // a moved entry's old address redirects (the site's redirects hook; the server runs it)
     redirects: !!cfg.redirects,
     // the head kit's settings file (Site settings → Search & AI, Tracking); null when the site does not use it

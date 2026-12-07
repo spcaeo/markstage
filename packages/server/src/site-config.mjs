@@ -8,7 +8,7 @@
 // restart the server after changing it.
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ConfigError, healthOf, isInside, normalizeCollection } from './config.mjs';
 import { formsOf } from './forms/config.mjs';
 import { designOf } from './design/config.mjs';
@@ -51,11 +51,55 @@ async function keystaticSchemas(contentRoot, schema, collections) {
   return out;
 }
 
-/** `redirects: { command: [argv] }`: how the site records old -> new addresses when an entry moves (move.mjs). */
-function redirectsOf(r) {
-  if (r === undefined || r === null) return null;
+/**
+ * The site config's `schema: { astro: true | './src/content.config.ts', options, collections }`: the zod schemas of the
+ * site's own Astro content config become each JSON collection's fields (matched by name, else by folder name), and
+ * `check(data)`, the same schema run on one entry (`markstage-server validate`).
+ */
+async function astroSchemas(contentRoot, schema, collections) {
+  const zod = await loadModule('@markstage/core/json/zod');
+  if (!zod) throw new ConfigError('schema.astro needs @markstage/core/json/zod, which is not installed.');
+  const asked = schema.astro;
+  if (asked !== true && (typeof asked !== 'string' || !asked)) throw new ConfigError('schema.astro must be true (src/content.config.ts) or the path of the content config, e.g. "./src/content.config.ts".');
+  const file = asked === true ? zod.findAstroConfig(contentRoot) : path.resolve(contentRoot, asked);
+  if (!file || !isInside(contentRoot, file) || !fs.existsSync(file)) throw new ConfigError(`schema.astro: ${asked === true ? 'src/content.config.ts' : asked} is not a file in the site repo.`);
+  let content;
+  try {
+    content = await zod.loadAstroContent(file, schema.options ?? {});
+  } catch (e) {
+    throw new ConfigError(`schema.astro: ${path.basename(file)} could not be loaded: ${e.message}`);
+  }
+  const out = new Map();
+  for (const c of collections) {
+    if (c.format !== 'json') continue;
+    const name = zod.astroCollectionFor(content, c, schema.collections ?? {});
+    if (name) out.set(c.id, { schema: content.described.collections[name].entry, policy: content.policy, check: (data) => content.validate(name, data) });
+  }
+  return out;
+}
+
+/** The schema of each JSON collection, from whichever source the site config names (Keystatic or Astro's zod). */
+function schemasOf(contentRoot, schema, collections) {
+  if (schema?.astro !== undefined && schema?.keystatic !== undefined) throw new ConfigError('schema: name keystatic or astro, not both.');
+  return schema?.astro !== undefined ? astroSchemas(contentRoot, schema, collections) : keystaticSchemas(contentRoot, schema, collections);
+}
+
+/** The shipped redirects hook (redirects/builtin.mjs), which the server runs for `redirects: true`. */
+const BUILTIN_HOOK = fileURLToPath(new URL('./redirects/builtin.mjs', import.meta.url));
+
+/**
+ * `redirects: { command: [argv] }`: how the site records old -> new addresses when an entry moves (move.mjs). `redirects:
+ * true` (or `{file, …}` with no command) is the built-in store: the shipped hook over `src/site/redirects.json`
+ * (docs/REDIRECTS.md), run the same way.
+ */
+function redirectsOf(r, siteUrl) {
+  if (r === undefined || r === null || r === false) return null;
+  if (r === true || (typeof r === 'object' && !Array.isArray(r) && r.command === undefined)) {
+    const file = typeof r === 'object' && typeof r.file === 'string' ? r.file : 'src/site/redirects.json';
+    return { command: [process.execPath, BUILTIN_HOOK, file, ...(siteUrl ? [new URL(siteUrl).origin] : [])], timeoutSeconds: Number.isFinite(r?.timeoutSeconds) ? r.timeoutSeconds : 60, builtin: true, file };
+  }
   const ok = Array.isArray(r?.command) && r.command.length && r.command.every((s) => typeof s === 'string' && s);
-  if (!ok) throw new ConfigError('redirects must be { command: ["node", "scripts/add-redirects.mjs"] } (argv, no shell).');
+  if (!ok) throw new ConfigError('redirects must be true, or { command: ["node", "scripts/add-redirects.mjs"] } (argv, no shell).');
   return { command: r.command, timeoutSeconds: Number.isFinite(r.timeoutSeconds) ? r.timeoutSeconds : 60 };
 }
 
@@ -106,8 +150,8 @@ export async function applySiteConfig(config, mod) {
       // the settings that pick from an integration's live options (integrations/): a save is checked against them
       integrations: (c.settings ?? []).filter((f) => f.type === 'select' && f.integration !== undefined).map((f) => ({ key: f.key, source: f.integration, label: f.label ?? f.key })),
     }));
-    const schemaOf = (raw?.default ?? raw)?.schema ? await keystaticSchemas(config.contentRoot, (raw.default ?? raw).schema, collections) : new Map();
-    for (const c of collections) Object.assign(c, schemaOf.get(c.id) ?? { schema: null, policy: null });
+    const schemaOf = (raw?.default ?? raw)?.schema ? await schemasOf(config.contentRoot, (raw.default ?? raw).schema, collections) : new Map();
+    for (const c of collections) Object.assign(c, schemaOf.get(c.id) ?? { schema: null, policy: null, check: null });
     const compat = { ...config.compat, collection: config.compat.collection ?? site.config.compat ?? null };
     if (compat.collection && !collections.some((c) => c.id === compat.collection)) throw new ConfigError(`compat.collection "${compat.collection}" is not a collection of ${path.basename(file)}.`);
     const own = raw?.default ?? raw ?? {};
@@ -127,7 +171,7 @@ export async function applySiteConfig(config, mod) {
       siteUrl: site.config.siteUrl || null,
       // the site's name as its people know it (alert mail is named for it); none set: null, and mail says Markstage
       siteName: typeof own.siteName === 'string' && own.siteName.trim() ? own.siteName.trim() : config.siteName ?? null,
-      redirects: redirectsOf(own.redirects),
+      redirects: redirectsOf(own.redirects, site.config.siteUrl),
       // lists of options fetched from a JSON address on a schedule (integrations/config.mjs)
       integrations,
       // config.json may name one too (a site without markstage.config); the site's own wins
@@ -141,6 +185,8 @@ export async function applySiteConfig(config, mod) {
       // the page's frame and what it is for (core's page-types.mjs): the choices, the type's locks and checks
       frames: site.config.frames ?? null,
       pageTypes: site.config.pageTypes ?? null,
+      // the settings page (core's settings-page.mjs): the entry that holds the header, footer and pop-ups, and its parts
+      settings: site.config.settings ?? null,
       // the site's topics and the link map (core's topics.mjs; links/ checks the folder): the site's own win
       topics: site.config.topics ?? config.topics ?? null,
       // the site's lock rules (core's locksOf): page sections by type, article boxes by name

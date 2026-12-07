@@ -97,7 +97,7 @@ Editors and up.
 | Route | What |
 |---|---|
 | `POST import/site` (multipart) | An export: `file`, `source` (`wordpress` or `ghost`), `siteUrl` (Ghost: the old site's address), `mapping` (JSON, optional), `publicUrl`, `rules` (JSON) -> `201 {run, plan}` |
-| `POST import/site` (JSON) | An API: `{source: 'wordpress', url, user?, password?}`, `{source: 'ghost', url, key}` or `{source: 'prismic', repo, token?, siteUrl?, routes?, fields?, endpoint?}`, each with `mapping?`, `publicUrl?` (the address readers use, as `mapping.publicUrl`) and `rules?` (converter rules, docs/IMPORT.md "Converter rules") -> `201 {run, plan}` |
+| `POST import/site` (JSON) | An API: `{source: 'wordpress', url, user?, password?}` (REST), or `{source: 'wordpress', via: 'graphql', url, endpoint?, user?, password?, seo?: 'rankmath' | 'yoast', fields?}` (WPGraphQL, docs/IMPORT.md "Through GraphQL"), `{source: 'ghost', url, key}` or `{source: 'prismic', repo, token?, siteUrl?, routes?, fields?, endpoint?}`, each with `mapping?`, `publicUrl?` (the address readers use, as `mapping.publicUrl`) and `rules?` (converter rules, docs/IMPORT.md "Converter rules") -> `201 {run, plan}` |
 | `POST import/:rid/replan` | `{mapping, rules?}`: the same source planned again (by its maker, while it is planned), with the same converter rules unless new ones are given -> `201 {run, plan}`; the old run becomes `replaced` |
 
 `run.kind` is `site` and `run.product` the source. The plan (`plan`, also in `GET import/:rid`):

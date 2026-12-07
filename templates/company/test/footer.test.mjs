@@ -27,3 +27,15 @@ test('making "madeWith" empty in the dictionary switches the line off, and nothi
     copy.cleanup();
   }
 });
+
+test('the footer shows the site’s release line on every page: its version, a build number from the commits, the build time', () => {
+  build();
+  const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+  const lines = new Set();
+  for (const p of builtPages().filter((x) => /<footer\b/.test(x.html))) {
+    const line = new RegExp(`<p class="footer__release" translate="no"[^>]*>(v${version.replace(/\./g, '\\.')}(?: · build \\d+ · [A-Z][a-z]{2} \\d{1,2}, \\d{4} \\d{1,2}:\\d{2} [AP]M (?:[A-Z]{2,5}|GMT[+-][\\d:]+|UTC))?)</p>`).exec(p.html);
+    assert.ok(line, `${p.url}: the release line is in the footer`);
+    lines.add(line[1]);
+  }
+  assert.equal(lines.size, 1, 'one line for the whole build');
+});

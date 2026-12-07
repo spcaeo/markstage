@@ -445,6 +445,39 @@ describe('preview render', () => {
     for (let i = 0; i < 40 && alive(); i++) await new Promise((r) => setTimeout(r, 50));
     assert.equal(alive(), false, 'the dev server that came up after close was stopped');
   });
+
+  test('a port taken between the check and the dev server’s listen: the next free port is tried (seen under load)', async () => {
+    const marker = path.join(fx.run, 'busy-once');
+    const fake = path.join(fx.run, 'fake-dev-busy.mjs');
+    // the first start says what Node says when another program holds the port, then exits; the next one runs
+    fs.writeFileSync(fake, `${FAKE_DEV}\n`.replace("server.listen(port, '127.0.0.1');", `if (!fs.existsSync(process.env.MARKER)) { fs.writeFileSync(process.env.MARKER, String(port)); console.error('Error: listen EADDRINUSE: address already in use 127.0.0.1:' + port); process.exit(1); }\nserver.listen(port, '127.0.0.1');`));
+    const lo2 = (await freePort()) | 1;
+    const pv = { ...srv.app.config.preview, dir: path.join(fx.run, 'busy'), ports: [lo2, lo2 + 20], command: [process.execPath, fake, '{port}'], env: { MARKER: marker } };
+    const site = createPreviewSite({ ...srv.app, config: { ...srv.app.config, preview: pv } });
+    try {
+      const port = await site.start();
+      const first = Number(fs.readFileSync(marker, 'utf8'));
+      assert.ok(port > first, `started on a later port (${port}) than the taken one (${first})`);
+      assert.equal(site.running, true);
+    } finally {
+      await site.close();
+    }
+  });
+
+  test('a dev server that stops while starting: the message carries what it printed, and no other port is tried', async () => {
+    const fake = path.join(fx.run, 'fake-dev-broken.mjs');
+    const count = path.join(fx.run, 'broken-count');
+    fs.writeFileSync(fake, `import fs from 'node:fs';\nfs.appendFileSync(process.env.COUNT, 'x');\nconsole.error('the site config is broken: missing export');\nprocess.exit(1);\n`);
+    const lo2 = (await freePort()) | 1;
+    const pv = { ...srv.app.config.preview, dir: path.join(fx.run, 'broken'), ports: [lo2, lo2 + 20], command: [process.execPath, fake, '{port}'], env: { COUNT: count } };
+    const site = createPreviewSite({ ...srv.app, config: { ...srv.app.config, preview: pv } });
+    try {
+      await assert.rejects(site.start(), /stopped while starting:\n[\s\S]*the site config is broken: missing export/);
+      assert.equal(fs.readFileSync(count, 'utf8'), 'x', 'started once: a broken site is not a taken port');
+    } finally {
+      await site.close();
+    }
+  });
 });
 
 describe('preview: off and dev mode', () => {

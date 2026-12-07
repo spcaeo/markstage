@@ -23,3 +23,6 @@ site/demo/editor/
 site/demo/blog/
 site/demo/data/
 site/demo/.markstage-demo
+
+# per-test build folders (test/build-site.mjs), removed after each build
+.test-build-*/

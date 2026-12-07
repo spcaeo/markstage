@@ -26,12 +26,22 @@ export interface HeadDoc {
   head?: {
     markdown: { pages: boolean; okf: boolean; llms: boolean; skip: string[] };
     feeds: FeedRow[];
+    organization: { name: string; legalName: string; logo: string; description: string; email: string; phone: string; address: string; country: string; foundingYear: number | null; sameAs: string[] };
+    social: { siteName: string; locale: string; twitterCard: string; twitterSite: string; image: string; icons: { favicon: string; appleTouchIcon: string } };
+    sitemap: { enabled: boolean; images: boolean };
+    robots: { enabled: boolean; blockAi: string[]; disallow: string[] };
     tracking: Record<string, string>;
   };
   issues?: { path: string; message: string }[];
   collections?: { id: string; label: string }[];
   trackers?: Tracker[];
   gtmLoads?: string[];
+  /** the Social part's words per field, and the card shapes */
+  social?: { fields: Record<string, { label: string; hint: string; example: string }>; cards: string[] };
+  /** the AI crawlers robots.txt can keep out */
+  crawlers?: { id: string; agent: string; by: string; what: string }[];
+  /** the Organization part's words per field */
+  organization?: { fields: Record<string, { label: string; hint: string; example: string }> };
 }
 
 export const loadHead = () => request<HeadDoc>('head');

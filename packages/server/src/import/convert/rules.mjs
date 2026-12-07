@@ -5,12 +5,19 @@
 //
 // rules = {
 //   components: {CtaBand: {import: '../../components/blocks/CtaBand.astro'}},   optional: an import line per component
+//   sections: {rest: {section: 'prose', field: 'html', format: 'html'}},   optional: for a JSON collection, what the text
+//             between the sections is (a section of its own; `format` 'markdown' or 'html')
 //   report: ['soa-', 't3-'],                    optional: a wrapper with a class of this prefix and no rule is noted
 //   rules: [{match: 'callout_box' | ['a', 'b'] | {class: 'a' | ['a', 'b'], tag?: 'div'}, component: 'CtaBand',
 //            props: {heading: 'heading', text: {from: 'text', select: 'p'}, action: {from: 'link', required: true}},
 //            children?: {from: 'markdown', exclude: 'h2'}, wordsFrom?: 'data/ratings.json'},
-//           {match: 'soa-progress', drop: true}],
+//           {match: 'soa-progress', drop: true},
+//           {match: 'hero_wrap', section: 'hero', props: {heading: 'heading', image: 'image'}}],   a JSON page's section
 // }
+// A rule with `section` instead of `component` is for a JSON collection (a page made of `sections: [{discriminant,
+// value}]`): each wrapper it matches becomes the section `{discriminant: <section>, value: <its props>}`, in the order
+// the wrappers stand in the old page, and the text between them one section of the `sections.rest` kind. Component
+// rules are for MDX collections, section rules for JSON ones; drop and keep rules serve both.
 // The first rule that matches a wrapper (all its classes; a * in a class stands for any letters: "t3-*-awards") and
 // finds what it requires is used. `drop: true` leaves the wrapper out (noted when it had words); `keep: true` says
 // plain Markdown is right for it (no component, no note). The children's
@@ -21,6 +28,7 @@
 //   value     a fixed value (`value`)                 heading   the text of the first heading (or `select`)
 //   text      the text of the first match (`select`, default p)
 //   markdown  the Markdown of the first match (or of the wrapper), without `exclude`
+//   html      the same as clean HTML (links, pictures and text only; nothing that runs)
 //   list      the Markdown of every match (`select`, default li), as a list of texts
 //   link / links    {href, text} of the first / every link      image / images   {src, alt} of the first / every picture
 //             (with `select`: the links or pictures in what it matches, or the matches themselves)
@@ -33,9 +41,10 @@
 // matching rule (or the usual conversion) takes it.
 
 export const RULE_LIMITS = Object.freeze({ rules: 200, props: 40, depth: 3, bytes: 256 * 1024 });
-const FROM = new Set(['value', 'heading', 'text', 'markdown', 'list', 'link', 'links', 'image', 'images', 'attr', 'hasClass', 'qa', 'items']);
+const FROM = new Set(['value', 'heading', 'text', 'markdown', 'html', 'list', 'link', 'links', 'image', 'images', 'attr', 'hasClass', 'qa', 'items']);
 const COMPONENT = /^[A-Z][A-Za-z0-9]{0,62}(?:\.[A-Z][A-Za-z0-9]{0,62})?$/;
 const PROP = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/;
+const SECTION = /^[A-Za-z][A-Za-z0-9_-]{0,62}$/;
 const CLASS = /^-?[A-Za-z_*][\w*-]{0,99}$/;
 const TAG = /^[a-z][a-z0-9]{0,15}$/;
 const IMPORT = /^[^\s'"`;\\]{1,300}$/;
@@ -138,6 +147,17 @@ export function checkRules(raw) {
       components[name] = { import: c.import ?? null };
     }
   }
+  let rest = null;
+  if (v.sections !== undefined) {
+    const r = v.sections?.rest;
+    if (!isObj(v.sections) || (r !== undefined && !isObj(r))) fail('rules.sections', '{rest: {section: "prose", field: "html", format: "html"}}.');
+    if (r) {
+      if (typeof r.section !== 'string' || !SECTION.test(r.section)) fail('rules.sections.rest.section', 'the name of the section the text between sections goes in ("prose").');
+      if (typeof r.field !== 'string' || !PROP.test(r.field)) fail('rules.sections.rest.field', 'the key that holds the text in that section ("html").');
+      if (r.format !== undefined && !['markdown', 'html'].includes(r.format)) fail('rules.sections.rest.format', '"markdown" or "html".');
+      rest = { section: r.section, field: r.field, format: r.format ?? 'markdown' };
+    }
+  }
   const report = v.report === undefined ? [] : v.report;
   if (!Array.isArray(report) || report.length > 50 || report.some((p) => typeof p !== 'string' || !/^[A-Za-z_][\w-]{0,40}$/.test(p))) fail('rules.report', 'a list of class prefixes such as "soa-".');
   const rules = list.map((r, i) => {
@@ -145,7 +165,14 @@ export function checkRules(raw) {
     if (!isObj(r)) fail(where, '{match, component, props}.');
     if (r.drop === true) return { match: matchOf(r.match, `${where}.match`), drop: true };
     if (r.keep === true) return { match: matchOf(r.match, `${where}.match`), keep: true };
-    if (typeof r.component !== 'string' || !COMPONENT.test(r.component)) fail(`${where}.component`, 'a component name such as "CtaBand" (or drop: true).');
+    if (r.section !== undefined) {
+      if (r.component !== undefined) fail(where, 'a rule is a component (an MDX collection) or a section (a JSON one), not both.');
+      if (typeof r.section !== 'string' || !SECTION.test(r.section)) fail(`${where}.section`, 'a section name such as "hero".');
+      if (r.props !== undefined && !isObj(r.props)) fail(`${where}.props`, '{name: source}.');
+      if (r.children !== undefined) fail(`${where}.children`, 'a section has no children: put its words in a prop ({from: "markdown"} or {from: "html"}).');
+      return { match: matchOf(r.match, `${where}.match`), section: r.section, props: fieldsOf(r.props ?? {}, `${where}.props`, 0), children: null, wordsFrom: r.wordsFrom ?? null };
+    }
+    if (typeof r.component !== 'string' || !COMPONENT.test(r.component)) fail(`${where}.component`, 'a component name such as "CtaBand" (or section: "hero", or drop: true).');
     if (r.props !== undefined && !isObj(r.props)) fail(`${where}.props`, '{name: source}.');
     if (r.wordsFrom !== undefined && (typeof r.wordsFrom !== 'string' || r.wordsFrom.length > 200)) fail(`${where}.wordsFrom`, 'the data file the component takes its words from.');
     return {
@@ -156,7 +183,7 @@ export function checkRules(raw) {
       wordsFrom: r.wordsFrom ?? null,
     };
   });
-  return { rules, components, report };
+  return { rules, components, report, sections: rest ? { rest } : null };
 }
 
 export const isRuleError = (e) => e instanceof RuleError;
@@ -205,7 +232,7 @@ function without(n, sel) {
  * What a rule's sources read from a wrapper. `md(node)`: the node as Markdown (links and pictures put to their new
  * places); `image(url, node)` and `link(url)` as for the Markdown; `src(node)`: an image's real address.
  */
-function reader({ md, mdNested, image, link, href, src }) {
+function reader({ md, mdNested, html, image, link, href, src }) {
   const linkOf = (a) => {
     if (!a) return null;
     const to = href(a.attrs.href);
@@ -271,6 +298,10 @@ function reader({ md, mdNested, image, link, href, src }) {
         // the wrapper's own inside (never the wrapper again: its rule would match it once more)
         const n = s.select ? find(el, s.select) : { tag: 'div', attrs: {}, children: el.children ?? [] };
         return n ? (nested ? mdNested : md)(without(n, s.exclude)).trim() : '';
+      }
+      case 'html': {
+        const n = s.select ? find(el, s.select) : { tag: 'div', attrs: {}, children: el.children ?? [] };
+        return n && html ? html(without(n, s.exclude)).trim() : '';
       }
       case 'list':
         return findAll(el, s.select ?? [{ tag: 'li', classes: [] }]).map((n) => md(without(n, s.exclude)).trim()).filter(Boolean);
@@ -350,9 +381,11 @@ export function componentMdx(name, props, children) {
  * The transform convert/html.mjs runs over the tree: each wrapper a rule matches becomes a marker paragraph whose MDX
  * is in `pieces`. `opts`: {md, image, link, href, src, note, used (Map name -> count), marker(n)}.
  */
-export function rulesTransform(compiled, opts) {
-  const { note, pieces, used, marker } = opts;
+export function rulesTransform(rawCompiled, opts) {
+  const { note, pieces, used, marker, mode = 'mdx' } = opts;
   const r = reader(opts);
+  // component rules are for MDX collections, section rules for JSON ones; drop and keep rules serve both
+  const compiled = { ...rawCompiled, rules: rawCompiled.rules.filter((x) => x.drop || x.keep || (mode === 'sections' ? x.section : x.component)) };
   // a wrapper with a reported prefix and no rule is noted once, not each wrapper inside it
   const quiet = new WeakSet();
   const hush = (n) => {
@@ -370,6 +403,7 @@ export function rulesTransform(compiled, opts) {
     for (const rule of compiled.rules) {
       if (!fits(rule, node, cls)) continue;
       const name = rule.match.classes.join('.');
+      const made = rule.section ?? rule.component;
       if (rule.keep) {
         hush(node);
         return undefined;
@@ -390,7 +424,7 @@ export function rulesTransform(compiled, opts) {
         }
       }
       if (missing || (rule.children?.required && !children.trim())) {
-        note('rule', `The rule for “${name}” (${rule.component}) was not used: it found no ${missing ?? 'children'}. That part came in as Markdown.`);
+        note('rule', `The rule for “${name}” (${made}) was not used: it found no ${missing ?? 'children'}. That part came in as Markdown.`);
         continue;
       }
       // words of the old block that no prop holds are listed, so nothing is lost without a note
@@ -410,10 +444,10 @@ export function rulesTransform(compiled, opts) {
       if (!rule.wordsFrom) walk(node, true);
       if (lost.length) {
         const said = lost.join(' ').replace(/\s+/g, ' ');
-        note('rule', `${rule.component} (from “${name}”) did not keep some of the old words: “${said.length > 160 ? `${said.slice(0, 157)}…` : said}”. Check it.`);
+        note('rule', `${made} (from “${name}”) did not keep some of the old words: “${said.length > 160 ? `${said.slice(0, 157)}…` : said}”. Check it.`);
       }
-      used.set(rule.component, (used.get(rule.component) ?? 0) + 1);
-      pieces.push(componentMdx(rule.component, props, children));
+      used.set(made, (used.get(made) ?? 0) + 1);
+      pieces.push(rule.section ? { section: rule.section, value: props } : componentMdx(rule.component, props, children));
       return { tag: 'p', attrs: {}, children: [{ text: marker(pieces.length - 1) }] };
     }
     const prefixed = compiled.report.length && !quiet.has(node) && !inChildren ? cls.find((c) => compiled.report.some((p) => c.startsWith(p))) : null;

@@ -19,7 +19,8 @@ const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 export const BUDGET = {
   core: { files: 70, unpacked: 450_000, packed: 150_000 },
   editor: { files: 450, unpacked: 3_300_000, packed: 1_000_000 },
-  astro: { files: 45, unpacked: 220_000, packed: 70_000 },
+  // astro raised for the head component (src/seo/), the sitemap and redirects steps, the token check and the release line
+  astro: { files: 70, unpacked: 330_000, packed: 105_000 },
   server: { files: 250, unpacked: 2_300_000, packed: 750_000 },
 };
 

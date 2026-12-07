@@ -1,10 +1,13 @@
 ---
 // Everything search engines and share cards read from a page's head: the title, the description, the canonical and
 // hreflang links, the robots rule, the social card and one JSON-LD graph. Layouts render it once, inside <head>.
+// The tags and the graph are built by Markstage's head model (@markstage/astro/seo/data); this file gathers what only
+// this site knows (the copy's spelling, its authors, its share pictures) and hands it over.
 // No tracking ids: a site adds tracking through the head kit (src/site/head.json).
 import { getEntry } from 'astro:content';
 import { siteSettings } from '../../lib/settings';
 import { useT } from '../../i18n';
+import { SITE } from '../../site/site.mjs';
 import { absolute } from '../../lib/seo/urls.mjs';
 import { alternates, i18n, LOCALES } from '../../lib/seo/i18n.mjs';
 import { resolveCanonical, isIndexable } from '../../lib/seo/canonical.mjs';
@@ -12,8 +15,8 @@ import { currentPage } from '../../lib/locale/current';
 import { spellerFor } from '../../lib/locale/spelling';
 import { trailFor } from '../../lib/seo/breadcrumbs';
 import { shareImage } from '../../lib/seo/share-image';
-import { organizationNode } from '../../lib/seo/organization.mjs';
-import { articleNode, breadcrumbNode, extraNodes, graphOf, jsonLdText, pageNode, personNode, respellNodes, websiteNode } from '../../lib/seo/jsonld.mjs';
+import { headModel, headSettings, jsonLdText, siteConfig } from '@markstage/astro/seo/data';
+import { articleNode, personNode, respellNodes } from '../../lib/seo/jsonld.mjs';
 
 export interface Props {
   title: string;
@@ -75,34 +78,17 @@ const picture = await shareImage(image);
 const pictureAlt = pageTitle;
 
 // the trail, as the visible Breadcrumbs.astro draws it
-const trail = (await trailFor(rootPath, spell(breadcrumbTitle ?? title), t('seo.home'), homePath)).map((c) => ({ name: c.name, url: absolute(inCopy(c.path)) }));
+const trail = (await trailFor(rootPath, spell(breadcrumbTitle ?? title), t('seo.home'), homePath)).map((c) => ({ name: c.name, path: inCopy(c.path) }));
 const isArticle = type === 'article';
 
 const authorEntry = isArticle && author ? await getEntry('authors', author) : undefined;
 if (isArticle && author && !authorEntry) throw new Error(`The page "${title}" names the author "${author}", who is not in src/content/authors/`);
 
-const homeUrl = absolute(inCopy(homePath === '/' ? '/' : homePath));
-const nodes: object[] = [
-  organizationNode(site, { logo: absolute('/favicon.svg') }),
-  websiteNode({ homeUrl, name: site.name, lang: copy.code }),
-  pageNode({
-    url: canon.href,
-    homeUrl,
-    name: pageTitle,
-    description: desc,
-    lang: copy.code,
-    image: picture,
-    published,
-    modified,
-    hasBreadcrumb: trail.length > 1,
-    article: isArticle,
-  }),
-];
-if (trail.length > 1) nodes.push(breadcrumbNode(canon.href, trail));
+const authorPath = authorEntry ? inCopy(`/author/${authorEntry.id}/`) : undefined;
+const nodes: object[] = [];
 if (authorEntry) {
-  const authorUrl = absolute(inCopy(`/author/${authorEntry.id}/`));
   const avatar = authorEntry.data.avatar ? (await shareImage(authorEntry.data.avatar)).url : undefined;
-  nodes.push(personNode({ url: authorUrl, name: authorEntry.data.name, role: authorEntry.data.role, sameAs: authorEntry.data.sameAs, image: avatar }));
+  nodes.push(personNode({ url: absolute(authorPath!), name: authorEntry.data.name, role: authorEntry.data.role, sameAs: authorEntry.data.sameAs, image: avatar }));
 }
 if (isArticle)
   nodes.push(
@@ -114,48 +100,52 @@ if (isArticle)
       image: picture,
       published,
       modified,
-      authorId: authorEntry ? `${absolute(inCopy(`/author/${authorEntry.id}/`))}#person` : undefined,
+      authorId: authorEntry ? `${absolute(authorPath!)}#person` : undefined,
       section: trail.length > 2 ? trail[trail.length - 2].name : undefined,
     }),
   );
-nodes.push(...extraNodes(jsonLd));
+
+// the company behind the site: its settings, in the shape the head model takes
+const o = site.organization ?? {};
+const profiles = (site.social ?? []).map((s) => s.href).filter((h) => /^https?:\/\//.test(h));
+const org = { name: site.name, legalName: site.legalName, description: site.tagline, email: o.email, phone: o.phone, address: o.address, country: o.country, foundingYear: o.foundingYear, sameAs: [...new Set([...(o.sameAs ?? []), ...profiles])], logo: '/favicon.svg' };
+const settings = headSettings(await siteConfig());
+
+const model = headModel({
+  siteUrl: SITE,
+  siteName: site.name,
+  social: settings.social,
+  org,
+  absolute,
+  path,
+  homePath: inCopy(homePath === '/' ? '/' : homePath),
+  lang: copy.code,
+  alternateLangs: hreflang.filter((a) => a.hreflang !== 'x-default' && a.hreflang !== copy.code).map((a) => a.hreflang),
+  titleTemplate: '%s',
+  page: {
+    title: fullTitle,
+    description: desc,
+    // a page that is indexed is also free to show a large picture in search results
+    robots: indexable ? [...robots, 'max-image-preview:large'] : robots,
+    canonical: canon.href,
+    type,
+    image: picture.url,
+    imageAlt: pictureAlt,
+    imageInfo: { width: picture.width, height: picture.height, type: picture.type },
+    card: { title: cardTitle, description: cardDesc },
+    published,
+    modified,
+    section: trail.length > 2 ? trail[trail.length - 2].name : undefined,
+    author: authorPath ? { url: authorPath } : null,
+  },
+  trail,
+  alternates: hreflang,
+  nodes,
+  jsonLd,
+});
 // the text a reader could see in the structured data takes the copy's spelling, like the visible text
-const graph = jsonLdText(graphOf(respellNodes(nodes, spell)));
-
-const alternateCopies = hreflang
-  .filter((a) => a.hreflang !== 'x-default' && a.hreflang !== copy.code)
-  .map((a) => LOCALES.find((l) => l.code === a.hreflang)?.ogLocale)
-  .filter(Boolean);
-const iso = (d?: Date) => (d && !Number.isNaN(+d) ? d.toISOString() : undefined);
+const graph = jsonLdText({ ...model.graph, '@graph': respellNodes(model.graph['@graph'], spell) });
 ---
-<title>{fullTitle}</title>
-{desc && <meta name="description" content={desc} />}
-<meta name="robots" content={indexable ? [...robots, 'max-image-preview:large'].join(', ') : robots.join(', ')} />
-<link rel="canonical" href={canon.href} />
-{hreflang.map((a) => <link rel="alternate" hreflang={a.hreflang} href={absolute(a.path)} />)}
-<link rel="sitemap" type="application/xml" href={absolute('/sitemap.xml')} />
-
-<meta property="og:site_name" content={site.name} />
-<meta property="og:locale" content={copy.ogLocale} />
-{alternateCopies.map((l) => <meta property="og:locale:alternate" content={l} />)}
-<meta property="og:type" content={type} />
-<meta property="og:title" content={cardTitle} />
-{cardDesc && <meta property="og:description" content={cardDesc} />}
-<meta property="og:url" content={canon.href} />
-<meta property="og:image" content={picture.url} />
-<meta property="og:image:secure_url" content={picture.url} />
-<meta property="og:image:type" content={picture.type} />
-<meta property="og:image:width" content={String(picture.width)} />
-<meta property="og:image:height" content={String(picture.height)} />
-<meta property="og:image:alt" content={pictureAlt} />
-{isArticle && iso(published) && <meta property="article:published_time" content={iso(published)} />}
-{isArticle && iso(modified ?? published) && <meta property="article:modified_time" content={iso(modified ?? published)} />}
-{isArticle && authorEntry && <meta property="article:author" content={absolute(inCopy(`/author/${authorEntry.id}/`))} />}
-{isArticle && trail.length > 2 && <meta property="article:section" content={trail[trail.length - 2].name} />}
-
-<meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content={cardTitle} />
-{cardDesc && <meta name="twitter:description" content={cardDesc} />}
-<meta name="twitter:image" content={picture.url} />
-<meta name="twitter:image:alt" content={pictureAlt} />
+<title>{model.title}</title>
+{model.tags.map((t) => (t.tag === 'meta' ? <meta {...t.attrs} /> : <link {...t.attrs} />))}
 <script type="application/ld+json" set:html={graph} />

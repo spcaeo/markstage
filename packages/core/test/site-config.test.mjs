@@ -229,6 +229,34 @@ test('seo: the search keys of a collection; a JSON collection takes its seo sett
   assert.throws(bad({ type: 'seo' }), /settings must be a list/);
 });
 
+test('social: a JSON collection takes a social setting beside its seo one; the client gets both; the checks name what is wrong', () => {
+  const site = (settings) => ({ siteName: 'T', collections: [{ id: 'posts', format: 'md', dir: 'p', settings: [{ type: 'social', title: 'og.t', description: 'og.d', image: 'og.i' }] }, { id: 'pages', format: 'json', dir: 'g', url: '{uri}', settings }] });
+  const c = normalizeConfig(site([{ type: 'seo', title: 'seo.title', description: 'seo.description' }, { type: 'social', label: 'Share card', title: 'seo.ogTitle', description: 'seo.ogDescription', image: 'seo.ogImage' }]), '/tmp/site');
+  assert.deepEqual(c.collections[1].social, { title: 'seo.ogTitle', description: 'seo.ogDescription', image: 'seo.ogImage', label: 'Share card' });
+  assert.deepEqual(c.collections[0].social, { title: 'og.t', description: 'og.d', image: 'og.i' }, 'a Markdown collection reads it from its settings');
+  assert.deepEqual(c.collections[1].settings, [], 'still no Post settings drawer');
+  const client = clientConfig(c).collections;
+  assert.deepEqual(client[1].pageSettings, { seo: { title: 'seo.title', description: 'seo.description' }, social: { title: 'seo.ogTitle', description: 'seo.ogDescription', image: 'seo.ogImage', label: 'Share card' } });
+  assert.equal(client[0].pageSettings, undefined, 'a Markdown collection has its settings list');
+  assert.equal(normalizeConfig(site([]), '/tmp/site').collections[1].social, null);
+  assert.throws(() => normalizeConfig(site([{ type: 'social', title: 'a', description: 'b' }]), '/tmp/site'), /image must be a key/);
+  assert.throws(() => normalizeConfig(site([{ type: 'social', title: 'a', description: 'b', image: 'c' }, { type: 'social', title: 'a', description: 'b', image: 'c' }]), '/tmp/site'), /one social setting only/);
+});
+
+test('redirects: true is the built-in store; an object names its file and options; a site’s own hook is not a store; mistakes are named', () => {
+  const store = (redirects) => normalizeConfig({ siteName: 'T', collections: [], redirects }, '/tmp/site').redirectStore;
+  assert.deepEqual(store(true), { file: 'src/site/redirects.json', absFile: '/tmp/site/src/site/redirects.json', pages: true, nginx: false, locales: [] });
+  assert.deepEqual(store({ file: 'data/r.json', pages: false, nginx: true, locales: ['en-GB'] }), { file: 'data/r.json', absFile: '/tmp/site/data/r.json', pages: false, nginx: true, locales: ['en-GB'] });
+  assert.equal(store(undefined), null);
+  assert.equal(store({ command: ['node', 'x.mjs'] }), null, 'a site’s own hook keeps working');
+  assert.equal(clientConfig(normalizeConfig({ siteName: 'T', collections: [], redirects: true }, '/tmp/site')).redirects, true);
+  assert.throws(() => store({ file: '../r.json' }), /inside the site/);
+  assert.throws(() => store({ file: 'r.txt' }), /\.json path/);
+  assert.throws(() => store({ pages: 'yes' }), /pages must be true or false/);
+  assert.throws(() => store({ locales: 'en-GB' }), /list of locale codes/);
+  assert.throws(() => store({ nope: 1 }), /redirects\.nope is not a setting/);
+});
+
 test('a switch setting (on or off) keeps its default; the client sees it; a default that is not true or false is refused', () => {
   const sw = (f) => ({ siteName: 'T', collections: [{ id: 'posts', format: 'md', dir: 'p', settings: [{ type: 'switch', key: 'toc', label: 'Show contents', ...f }] }] });
   const c = normalizeConfig(sw({ default: true }), '/tmp/site');

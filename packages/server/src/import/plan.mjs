@@ -97,7 +97,7 @@ export async function makePlan(app, ctx, entries, payload, { mediaAt, stored = f
       continue;
     }
     const at = mediaAt(m);
-    media.push({ sourceId: m.sourceId, url: m.url, action: 'fetch', path: at.path, name: nameOfUrl(m.url), alt: m.alt ?? '' });
+    media.push({ sourceId: m.sourceId, url: m.url, action: 'fetch', path: at.path, name: nameOfUrl(m.url), alt: m.alt ?? '', ...(m.sub ? { sub: m.sub } : {}) });
     placeOf.set(m.sourceId, { path: at.path, url: m.url });
   }
 

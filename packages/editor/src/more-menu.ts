@@ -141,6 +141,9 @@ export class MoreMenu {
       if (snippetsHere()) m.item('Reusable sections', () => (location.hash = '#/library'), { icon: 'blocks' });
       if (screen('media')) m.item('Images & files', () => (location.hash = '#/media'), { icon: 'image' });
       if (screen('menus')) m.item('Site menus', () => (location.hash = '#/menus'), { icon: 'list' });
+      // the site's header, footer and pop-ups, on the page that shows them (config `settings`, docs/SETTINGS-PAGE.md)
+      const shared = config().settings;
+      if (shared) m.item(`Edit ${shared.parts.map((p) => p.label.toLowerCase()).join(', ')}`, () => (location.hash = `#/p/${encodeURIComponent(shared.collection)}/${encodeURIComponent(shared.entry)}`), { icon: 'layers' });
       // the screens the drawer keeps under More tools, for the roles they are for
       const may = (name: string) => !!screen(name) && (!screen(name)!.roles || screen(name)!.roles!.includes(viewerRole()));
       if (may('taxonomy')) m.item('Categories and tags', () => (location.hash = '#/taxonomy'), { icon: 'list' });

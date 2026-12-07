@@ -81,6 +81,9 @@ export function createHead(app) {
     const part = (k) => JSON.stringify(before?.[k] ?? null) !== JSON.stringify(after[k] ?? null);
     const names = [];
     if (part('markdown') || part('feeds')) names.push('search and AI');
+    if (part('social')) names.push('social');
+    if (part('organization')) names.push('organization');
+    if (part('sitemap') || part('robots')) names.push('sitemap and robots');
     if (part('tracking')) names.push('tracking');
     return `Site settings: ${names.join(' and ') || 'head'}`;
   }
@@ -113,7 +116,7 @@ export function createHead(app) {
 
   async function save(ctx, { version, settings }) {
     if (!can(ctx.user, 'head.write')) throw forbidden('Only an owner or administrator can change these settings.');
-    if (!isObj(settings)) throw badRequest('Send the settings as an object: { markdown, feeds, tracking }.');
+    if (!isObj(settings)) throw badRequest('Send the settings as an object: { markdown, feeds, social, organization, sitemap, robots, tracking }.');
     const { readHead } = await core();
     const { issues } = readHead(settings, { collections: config.collections.map((c) => c.id) });
     if (issues.length) throw new HttpError(422, 'invalid', issues[0].message, { issues });
@@ -138,7 +141,7 @@ export function createHead(app) {
       mayRead(ctx);
       const canEdit = can(ctx.user, 'head.write');
       if (!cfg) return { enabled: false, canEdit };
-      const { readHead, TRACKERS, GTM_LOADS } = await core();
+      const { readHead, TRACKERS, GTM_LOADS, SOCIAL_FIELDS, TWITTER_CARDS, ORG_FIELDS, AI_CRAWLERS } = await core();
       const cur = read();
       const { raw, parseIssue } = parse(cur);
       const checked = readHead(raw, { collections: config.collections.map((c) => c.id) });
@@ -154,6 +157,11 @@ export function createHead(app) {
         // the pattern as the source of a regular expression, so the editor checks an ID as it is typed the way the build will
         trackers: Object.entries(TRACKERS).map(([id, t]) => ({ id, label: t.label, hint: t.hint, example: t.example, pattern: t.pattern.source })),
         gtmLoads: GTM_LOADS,
+        // the site-wide social defaults, with their words and the card shapes, for the Social part of Search & AI
+        social: { fields: SOCIAL_FIELDS, cards: TWITTER_CARDS },
+        organization: { fields: ORG_FIELDS },
+        // the AI crawlers robots.txt can keep out: id, the name it sends, who runs it, what it is for
+        crawlers: AI_CRAWLERS,
       };
     });
 

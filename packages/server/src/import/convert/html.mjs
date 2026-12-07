@@ -4,9 +4,10 @@
 // Before writing, the tree is tidied: a lazy-loaded image gets its real address, an iframe or a video player becomes a
 // link to what it showed (noted), and a source's own cards can be swapped by `transform`. For an MDX collection
 // (`mdx`), text is escaped as MDX needs and a site's converter rules (convert/rules.mjs) turn old patterns into
-// components. Pure.
+// components, or (for a JSON collection, `sections`) into the sections of a page. Pure.
 import { parseHtml, safeUrl, textOf, toMarkdown } from '../../library/html.mjs';
 import { mdMarker } from './bundle.mjs';
+import { htmlOut } from './html-out.mjs';
 import { importsOf, rulesTransform } from './rules.mjs';
 
 const PLAYERS = new Set(['iframe', 'video', 'audio', 'embed', 'object']);
@@ -82,6 +83,8 @@ function tidy(node, { base, note, transform }) {
   }
 }
 
+const RULE_SPLIT = /(?:<p>)?MSMDXRULE(\d+)X(?:<\/p>)?/;
+
 /**
  * HTML as Markdown: {markdown, notes, components}. `image(url, node)` gives the address an image is written with (a
  * media:<id> token, its URL, or null to leave it out) and may set node.attrs.alt; `link(url)` the address a link is
@@ -89,8 +92,12 @@ function tidy(node, { base, note, transform }) {
  * `markdown` are the Markdown pieces the html's MSMDCARD<n>X markers stand for (a Ghost Markdown card), put in place as
  * they are. `mdx`: the text goes into an .mdx file; `rules` (checked by convert/rules.mjs) then turn the wrappers they
  * match into components, with the import lines they need at the top; `components` counts them by name.
+ * `sections` ({rest?: {section, field, format}}; a JSON collection): the page's rules (their `section` ones) make
+ * `sections: [{discriminant, value}]` in the order the old blocks stood, and what stands between them one section of
+ * the `rest` kind (its text as Markdown or HTML under `field`); `markdown` is then empty. Text between sections with
+ * no `rest` to take it is noted, not kept.
  */
-export function htmlToMarkdown(html, { base, image = (u) => u, link = (u) => u, transform, markdown = [], mdx = false, rules = null } = {}) {
+export function htmlToMarkdown(html, { base, image = (u) => u, link = (u) => u, transform, markdown = [], mdx = false, rules = null, sections = null } = {}) {
   const notes = [];
   const note = (kind, text) => notes.push({ kind, text });
   const seen = {};
@@ -110,11 +117,12 @@ export function htmlToMarkdown(html, { base, image = (u) => u, link = (u) => u, 
   }
   for (const [tag, n] of Object.entries(seen)) note('html', `${n === 1 ? LEFT_WORDS[tag][0].toUpperCase() + LEFT_WORDS[tag].slice(1) : `${n} × ${LEFT_WORDS[tag]}`} in the old text ${n === 1 ? 'was' : 'were'} left out (nothing that runs comes in).`);
   const root = parseHtml(source);
+  const rest = sections?.rest?.format;
   const write = (n) => toMarkdown(n, { base, src: image, link, mdx });
   const pieces = [];
   const used = new Map();
   let steps = transform;
-  if (mdx && rules?.rules?.length) {
+  if ((mdx || sections) && rules?.rules?.length) {
     const href = (h) => {
       const own = String(h ?? '').trim();
       if (/^#[^\s<>"'`]+$/.test(own)) return own;
@@ -128,13 +136,19 @@ export function htmlToMarkdown(html, { base, image = (u) => u, link = (u) => u, 
       return write(box);
     };
     // a component's children may hold other rules' components (their markers are put in place last to first)
-    const byRule = rulesTransform(rules, { md: mdWith(transform), mdNested: (n) => mdWith(steps)(n), image, link, href, src: (img) => safeUrl(realSrc(img.attrs), base), note, pieces, used, marker: ruleMarker });
+    const htmlWith = (t) => (n) => {
+      const box = structuredClone({ tag: 'div', attrs: {}, children: [n] });
+      tidy(box, { base, note, transform: t });
+      return htmlOut(box, { base, src: image, link });
+    };
+    const byRule = rulesTransform(rules, { mode: sections ? 'sections' : 'mdx', html: htmlWith(transform), md: mdWith(transform), mdNested: (n) => mdWith(steps)(n), image, link, href, src: (img) => safeUrl(realSrc(img.attrs), base), note, pieces, used, marker: ruleMarker });
     steps = (n, ctx) => {
       const r = byRule(n);
       return r !== undefined ? r : transform?.(n, ctx);
     };
   }
   tidy(root, { base, note, transform: steps });
+  if (sections) return { markdown: '', notes, components: Object.fromEntries(used), sections: sectionsOf(sections.rest ?? null, rest === 'html' ? htmlOut(root, { base, src: image, link }) : write(root), pieces, note) };
   let md = write(root);
   markdown.forEach((piece, i) => {
     md = md.split(mdMarker(i)).join(String(piece).trim());
@@ -145,6 +159,26 @@ export function htmlToMarkdown(html, { base, image = (u) => u, link = (u) => u, 
   if (imports.length && md) md = `${imports.join('\n')}\n\n${md}`;
   return { markdown: md, notes, components: Object.fromEntries(used) };
 }
+
+/** The sections of a page: the rules' pieces where their markers stand, the text between as the `rest` section. */
+function sectionsOf(rest, text, pieces, note) {
+  const out = [];
+  const parts = text.split(RULE_SPLIT);
+  for (let i = 0; i < parts.length; i++) {
+    if (i % 2) {
+      const piece = pieces[Number(parts[i])];
+      if (piece) out.push({ discriminant: piece.section, value: piece.value });
+      continue;
+    }
+    const chunk = parts[i].replace(/\n{3,}/g, '\n\n').trim();
+    if (!words(chunk)) continue;
+    if (rest) out.push({ discriminant: rest.section, value: { [rest.field]: chunk } });
+    else note('rule', `Some text between the sections had no section to go in (give the rules sections.rest), so it was left out: “${chunk.length > 120 ? `${chunk.slice(0, 117)}…` : chunk}”.`);
+  }
+  return out;
+}
+
+const words = (s) => String(s).replace(/<[^>]*>/g, ' ').replace(/[^\p{L}\p{N}]+/gu, '');
 
 /** The plain text of a little HTML (a title), through the same reader. */
 export const htmlText = (html) => textOf(parseHtml(String(html ?? ''))).trim();

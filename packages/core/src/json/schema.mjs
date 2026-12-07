@@ -14,12 +14,23 @@
 //     storage: { discriminant: 'discriminant', value: 'value' } }        stored as { discriminant, value }
 //   { type: 'slug' | 'content' | 'ignored', label? }  { type: 'custom', label?, default? }  (shown read-only/raw)
 //
+// Any field may also say `default` (what a new item starts with), `optional` (the key may be missing: a tool that
+// refuses an empty value there leaves it out, see the adapter's policy), `nullable` and `description`.
+//
 // Schema = { version: 1, source, collections: { [name]: { label?, path, format, slugField?, entry: Field } },
 //            singletons: { [name]: { label?, path, format, entry: Field } } }
 
 import { toPath } from './path.mjs';
 
 export const SCHEMA_VERSION = 1;
+
+/** The shapes an object field can have, by its keys: an image is { src, alt }, a link is { href, text }. */
+export const ROLES = { image: ['src', 'alt'], link: ['href', 'text'] };
+
+/** The role of an object with these keys (the first of `roles` whose keys it all has), or undefined. */
+export function roleOfKeys(keys, roles = ROLES) {
+  return Object.entries(roles).find(([, want]) => want.every((k) => keys.includes(k)))?.[0];
+}
 
 /**
  * The field that describes `path` inside an entry whose root field is `root`. `value` (the entry's data) is needed
@@ -81,6 +92,8 @@ export function keyOrder(field) {
  */
 export function defaultValue(field, branch) {
   if (!field) return undefined;
+  // a default the schema knows (zod's .default(x)) is what a new item starts with; an object's still has every key
+  if (field.default !== undefined && field.type !== 'conditional' && field.type !== 'object') return structuredClone(field.default);
   switch (field.type) {
     case 'text':
     case 'url':
@@ -99,7 +112,7 @@ export function defaultValue(field, branch) {
     case 'array':
       return [];
     case 'object':
-      return Object.fromEntries(Object.entries(field.fields ?? {}).map(([k, f]) => [k, defaultValue(f)]));
+      return { ...Object.fromEntries(Object.entries(field.fields ?? {}).map(([k, f]) => [k, defaultValue(f)])), ...(field.default && typeof field.default === 'object' ? structuredClone(field.default) : {}) };
     case 'conditional': {
       const keys = field.storage ?? { discriminant: 'discriminant', value: 'value' };
       const pick = branch ?? defaultValue(field.discriminant);

@@ -3,6 +3,8 @@
 //   1. a Markdown copy of every indexable page next to it (/<path>.md, the home page /index.md)    markdown.mjs
 //   2. the OKF bundle (/okf/index.md and one file per page) and llms.txt / llms-full.txt            okf.mjs, llms.mjs
 //   3. the RSS feeds of the collections the settings name                                           feeds.mjs
+//   3b. /sitemap.xml (the pages that are indexable and their own canonical) and /robots.txt, when the settings
+//      switch them on                                                                                sitemap.mjs
 //   4. in every page's head: the <link>s to its Markdown copy, the OKF bundle and the feeds, and the one tracking
 //      loader with the IDs the settings give, allowed in the page's own CSP <meta> when it has one   tracking.mjs
 // Pages come from the built HTML (pages.mjs), so .md, .mdx and .json entries and the site's own pages are all
@@ -12,16 +14,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { readHead, markdownPath, tracks } from '@markstage/core/head';
-import { readFrontmatter } from '@markstage/core';
+import { readHead, markdownPath, robotsText, tracks } from '@markstage/core/head';
+import { alternates as localeAlternates, localeOfPath, localePath, readFrontmatter } from '@markstage/core';
 import { readPages } from './pages.mjs';
 import { pageMarkdown } from './markdown.mjs';
 import { okfFiles } from './okf.mjs';
 import { llmsFiles } from './llms.mjs';
 import { feedFiles } from './feeds.mjs';
+import { sitemapFiles } from './sitemap.mjs';
 import { OWN_TAG, trackingTags } from './tracking.mjs';
 import { notLivePages } from './hidden.mjs';
 import { pathKey } from './paths.mjs';
+import { pageUrl } from './urls.mjs';
 import { headLinks, rewritePage } from './rewrite.mjs';
 
 /** The settings file read and checked; a broken file stops the build with every problem listed. */
@@ -52,6 +56,15 @@ function writeOwn(outDir, p, text, kept) {
   return true;
 }
 
+/** The hreflang set `locales` gives a page whose head names none: its path in every locale, then x-default. */
+function localeFallback(cfg, siteUrl, page) {
+  const locales = cfg.locales;
+  if (!locales?.list?.length) return [];
+  const here = localeOfPath(locales, page.path);
+  const base = here?.prefix && page.path.startsWith(here.prefix) ? page.path.slice(here.prefix.length) || '/' : page.path;
+  return localeAlternates(locales, base).map((a) => ({ hreflang: a.hreflang, href: pageUrl(siteUrl, a.path) }));
+}
+
 /** Runs the head kit over the built site in outDir. Returns what it did, for the log and the tests. */
 export async function buildHead({ cfg, outDir, logger = console }) {
   const head = loadHead(cfg);
@@ -65,7 +78,7 @@ export async function buildHead({ cfg, outDir, logger = console }) {
   const pages = (await readPages(outDir, { siteUrl, skip: head.markdown.skip })).filter((p) => !hidden.has(pathKey(p.path)));
   const indexed = pages.filter((p) => p.indexed);
   const kept = [];
-  const done = { pages: indexed.length, markdown: 0, okf: 0, llms: 0, feeds: [], tracking: [], kept };
+  const done = { pages: indexed.length, markdown: 0, okf: 0, llms: 0, feeds: [], sitemap: 0, robots: false, tracking: [], kept };
 
   const docs = [];
   if (head.markdown.pages || head.markdown.okf || head.markdown.llms) {
@@ -75,6 +88,25 @@ export async function buildHead({ cfg, outDir, logger = console }) {
       docs.push({ page, markdown });
     }
   }
+  // the sitemap: the pages the kit calls listed, their pictures when asked (the share picture, and the pictures with alt
+  // text in the content: what the Markdown copy would list)
+  let sitemapPath = null;
+  if (head.sitemap.enabled) {
+    const listed = pages.filter((p) => p.listed);
+    const copy = new Map(docs.map((d) => [d.page, d.markdown]));
+    for (const p of listed) {
+      p.images = [];
+      if (!head.sitemap.images) continue;
+      if (p.ogImage) p.images.push(new URL(p.ogImage, pageUrl(siteUrl, p.path)).href);
+      const md = copy.get(p) ?? pageMarkdown(p, { main: cfg.head.main, siteUrl });
+      for (const m of md.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)) p.images.push(m[1]);
+    }
+    const files = sitemapFiles(listed, { siteUrl, images: head.sitemap.images, alt: (p) => (p.alternates.length ? p.alternates : localeFallback(cfg, siteUrl, p)) });
+    for (const f of files) if (writeOwn(outDir, f.path, f.text, kept)) done.sitemap += f.count || 0;
+    sitemapPath = '/sitemap.xml';
+  }
+  if (head.robots.enabled && writeOwn(outDir, '/robots.txt', robotsText(head.robots, { sitemapUrl: sitemapPath ? pageUrl(siteUrl, sitemapPath) : null }), kept)) done.robots = true;
+
   // the page text is not needed again until the rewrite, which reads each file afresh: a big site stays small in memory
   for (const page of pages) page.html = null;
   const mdOf = new Map();
@@ -104,13 +136,13 @@ export async function buildHead({ cfg, outDir, logger = console }) {
   for (const page of pages) {
     const before = fs.readFileSync(page.file, 'utf8');
     for (const t of tags.tools) if (OWN_TAG[t].test(before)) own.set(t, (own.get(t) ?? 0) + 1);
-    const links = headLinks({ siteUrl, markdown: mdOf.get(page.path) ?? null, okf: okfIndex, feeds });
+    const links = headLinks({ siteUrl, markdown: mdOf.get(page.path) ?? null, okf: okfIndex, feeds, sitemap: sitemapPath });
     const html = rewritePage(before, { links, tags });
     if (html !== before) fs.writeFileSync(page.file, html);
   }
   if (offline && tracks(head)) logger.info('Markstage head kit: tracking left out of this build (a preview: MARKSTAGE_NO_TRACKING or MARKSTAGE_PREVIEW is set).');
   for (const [t, n] of own) logger.warn(`Markstage head kit: ${n === 1 ? 'a page already loads' : `${n} pages already load`} ${t} itself, so each visit there counts twice. Take the site's own tag out, or the ID out of Site settings → Tracking.`);
   if (kept.length) logger.warn(`Markstage head kit: the site builds ${kept.length === 1 ? 'this file' : 'these files'} itself, so ${kept.length === 1 ? 'it was' : 'they were'} kept: ${kept.join(', ')}`);
-  logger.info(`Markstage head kit: ${done.markdown} Markdown copies, ${done.okf} OKF files, ${done.llms} llms files, ${done.feeds.length} feeds, tracking: ${done.tracking.join(', ') || 'none'}`);
+  logger.info(`Markstage head kit: ${done.markdown} Markdown copies, ${done.okf} OKF files, ${done.llms} llms files, ${done.feeds.length} feeds, ${head.sitemap.enabled ? `${done.sitemap} sitemap addresses` : 'no sitemap'}${head.robots.enabled ? ', robots.txt' : ''}, tracking: ${done.tracking.join(', ') || 'none'}`);
   return done;
 }

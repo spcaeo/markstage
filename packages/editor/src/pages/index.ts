@@ -23,18 +23,20 @@ import { CanvasDrop } from './canvas-drop';
 import { copiesOf, detach, markerOf, syncedNote } from './library';
 import { diffChanges, PageModel } from './model';
 import { Outline, sectionKind, sectionLabel, sectionLock } from './outline';
+import { partIndexOf, PartsOutline, settingsPageOf } from './parts';
 import { place, type PlaceCtx } from './place';
 import { sectionPicture } from './pictures';
 import { WAIT_MS, WAIT_START, waitStep, waitWords, type WaitEvent, type WaitState } from './wait';
 import { fieldOf, humanize, rootField } from './schema';
 import { drawPageFields, pageSettings } from './settings';
+import { drawSharing, hasSharing, sharingCtx } from './sharing';
 import { PAGE_CSS } from './styles';
 import type { BoundField, PageEditorHandle, PageHost } from './types';
 
 export type { PageHost, PageEditorHandle } from './types';
 export { pagePictures } from './pictures';
 
-const sectionOfPath = (path: string) => {
+const sectionIndexOf = (path: string) => {
   const m = /^sections\.(\d+)(?:\.|$)/.exec(path);
   return m ? Number(m[1]) : null;
 };
@@ -70,8 +72,14 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
   const info = collection(entry.collection) as (ReturnType<typeof collection> & { hiddenFields?: string[] }) | undefined;
   const hidden = hiddenMatcher(info?.hiddenFields ?? []);
 
+  // the site's settings as a page: its named parts take the place of the sections (parts.ts)
+  const parts = settingsPageOf(entry.collection, entry.id)?.parts ?? null;
+  const sectionOfPath = (path: string) => (parts ? partIndexOf(parts, path) : sectionIndexOf(path));
   const params = () => ctx.params();
   const selected = () => index(params().sec);
+  // the page's search result and share card (the collection's seo and social settings): the panel's other state (?ps=1)
+  const sharingKeys = hasSharing(info?.pageSettings) ? info!.pageSettings! : null;
+  const sharingOpen = () => !!sharingKeys && params().ps === '1' && selected() === null;
   const adding = () => index(params().add);
 
   // --- layout: outline | page
@@ -79,7 +87,7 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
   const side = h('aside', 'msp-side');
   const stage = h('div', 'msp-stage');
   stage.tabIndex = -1; // takes the keyboard back from the page (the frame's ⌘S)
-  stage.append(h('p', 'msp-note', model.may('sections') ? 'Click any text on the page to edit it. Click a section, a picture or a link for its other fields.' : `${model.refuse('sections')} Click a section, a picture or a link to see its fields.`));
+  stage.append(h('p', 'msp-note', parts ? 'Click any text on the page to edit it. Click a picture or a link for its other fields, or pick a part on the left.' : model.may('sections') ? 'Click any text on the page to edit it. Click a section, a picture or a link for its other fields.' : `${model.refuse('sections')} Click a section, a picture or a link to see its fields.`));
   wrap.append(side, stage);
   host.append(wrap);
 
@@ -128,7 +136,7 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
     }
   }
 
-  const outline = new Outline({
+  const outline: Pick<Outline, 'el' | 'draw' | 'destroy' | 'libItem'> = parts ? new PartsOutline({ parts, selected, select: (i) => select(i, null) }) : new Outline({
     model,
     collection: entry.collection,
     root: () => root,
@@ -148,6 +156,16 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
       ctx.go({ ins: id });
       outline.draw();
     },
+    sharing: sharingKeys
+      ? {
+          open: sharingOpen,
+          toggle: () => {
+            ctx.go({ ps: sharingOpen() ? null : '1', sec: null, f: null, add: null }, true);
+            outline.draw();
+            drawPanel(true);
+          },
+        }
+      : undefined,
   });
   const sectionAt = (i: number) => (model.get('sections') as Parameters<typeof sectionLabel>[0][] | undefined)?.[i];
   const placeCtx: PlaceCtx = {
@@ -196,14 +214,14 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
   const frame = new PageFrame(stage, {
     ready: (fields) => {
       // the page's word on what it binds is a hint: only fields the editor's own schema has in a section (S2)
-      bound = frameFields(fields, root, model.data, hidden);
+      bound = frameFields(fields, root, model.data, hidden, parts?.map((p) => p.key) ?? null);
       drawnOld = false;
       toldOutOfStep = false;
       // the fields the person may not change are not edited in place (a click shows them, greyed, in the panel)
       frame.post({ markstage: 'page:on', values: outOfStep() ? {} : inlineValues(), locked: bound.filter((f) => !model.may(f.path)).map((f) => f.path) });
       const sel = selected();
       if (params().f) frame.post({ markstage: 'page:reveal', path: params().f });
-      else if (sel !== null) frame.post({ markstage: 'page:reveal', section: sel });
+      else if (sel !== null) revealSection(sel);
     },
     edit: (path, value) => {
       if (!bound.some((f) => f.path === path && (f.kind === 'text' || f.kind === 'rich'))) return;
@@ -358,13 +376,16 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
     body.replaceChildren();
     const sel = selected();
     const data = model.data;
+    if (sharingKeys && sharingOpen()) return drawSharingPanel(focus);
     const list = Array.isArray(data.sections) ? (data.sections as { discriminant?: unknown }[]) : [];
     shape = shapeKey(model.data);
+    if (parts) return drawPartPanel(sel === null ? undefined : parts[sel], focus);
     if (sel === null || !list[sel]) {
       showPanel(false);
       return;
     }
     const kind = sectionKind(list[sel]);
+    panel.setAttribute('aria-label', 'Section fields');
     // the person may not change the sections: the panel shows the fields greyed out, with why once
     body.classList.remove('is-locked');
     const frozen = model.refuse('sections');
@@ -383,6 +404,40 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
     else if (f) drawField(body, `sections.${sel}.value`, f, sel, fctx, syncs);
     showPanel(true);
     revealField(params().f, focus);
+  }
+
+  /** The page's Google result and share card (the panel's state when no section is selected and ps=1). */
+  function drawSharingPanel(focus: boolean): void {
+    title.textContent = 'Search and sharing';
+    body.classList.remove('is-locked');
+    panel.setAttribute('aria-label', 'Search and sharing');
+    const sctx = sharingCtx({ model, saved: () => model.savedData, url: entry.url ?? null, mediaUrl: fctx.mediaUrl });
+    const drawn = drawSharing(body, sharingKeys!, sctx, info?.titleKey ?? 'title');
+    syncs.push(...drawn.syncs);
+    showPanel(true);
+    if (focus) drawn.focus();
+  }
+
+  /** A part of the settings page: its fields straight in the panel (its name is the title). */
+  function drawPartPanel(part: { key: string; label: string } | undefined, focus: boolean): void {
+    if (!part) return showPanel(false);
+    body.classList.remove('is-locked');
+    const frozen = model.refuse(part.key);
+    if (frozen) lockField(body, frozen);
+    title.textContent = part.label;
+    panel.setAttribute('aria-label', 'Part fields');
+    const f = fieldOf(root, part.key, model.data);
+    if (f?.type === 'object') for (const [k, sub] of Object.entries(f.fields)) drawField(body, `${part.key}.${k}`, sub, k, fctx, syncs);
+    else if (f) drawField(body, part.key, f, part.label, fctx, syncs);
+    showPanel(true);
+    revealField(params().f, focus);
+  }
+
+  /** Shows section `i` on the page; a part has no outer element of its own, so its first field is shown. */
+  function revealSection(i: number): void {
+    if (!parts) return frame.post({ markstage: 'page:reveal', section: i });
+    const at = bound.find((b) => partIndexOf(parts, b.path) === i);
+    if (at) frame.post({ markstage: 'page:reveal', path: at.path });
   }
 
   /** Opens the lists holding `path` and scrolls the panel to its field (`focus`: and puts the caret in it). */
@@ -410,15 +465,15 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
    * field (not while the writer types on the page).
    */
   function select(i: number | null, field: string | null, reveal = true, focus = reveal): void {
-    const same = i === selected() && (field ?? undefined) === params().f;
-    // an AI suggestion goes with the section it is in
-    ctx.go({ sec: i === null ? null : String(i), f: field, ...(i === selected() ? {} : { suggest: null, field: null }) });
+    const same = i === selected() && (field ?? undefined) === params().f && !sharingOpen();
+    // an AI suggestion goes with the section it is in; the page's own settings give way to the section
+    ctx.go({ sec: i === null ? null : String(i), f: field, ps: null, ...(i === selected() ? {} : { suggest: null, field: null }) });
     if (!same) {
       outline.draw();
       drawPanel(focus && !!field);
     } else revealField(field ?? undefined, focus);
     if (reveal && field) frame.post({ markstage: 'page:reveal', path: field });
-    else if (reveal && i !== null) frame.post({ markstage: 'page:reveal', section: i });
+    else if (reveal && i !== null) revealSection(i);
   }
 
   // --- changes
@@ -557,7 +612,7 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
       drawPanel();
       const sel = selected();
       if (params().f) frame.post({ markstage: 'page:reveal', path: params().f });
-      else if (sel !== null) frame.post({ markstage: 'page:reveal', section: sel });
+      else if (sel !== null) revealSection(sel);
     },
     destroy: () => {
       destroyed = true;

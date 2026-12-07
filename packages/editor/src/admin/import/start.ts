@@ -10,7 +10,7 @@ import { PRODUCT } from './words';
 const ABOUT: Record<api.Product, { file: string | null; api: string; text: string }> = {
   wordpress: {
     file: 'The export file (.xml) from Tools › Export › All content. It holds the posts, pages, authors, categories, tags and the list of uploads.',
-    api: 'The site’s REST API. Drafts and private posts need a user name and an application password (Users › Profile › Application Passwords).',
+    api: 'The site’s REST API, or its GraphQL (the WPGraphQL plugin) when the REST API is blocked. Drafts and private posts need a user name and an application password (Users › Profile › Application Passwords).',
     text: 'Posts and pages (Gutenberg or classic), their images and files, authors, categories and tags, Yoast or Rank Math titles and descriptions, and every old address.',
   },
   ghost: {
@@ -61,13 +61,23 @@ export function chooseSource(body: HTMLElement, ctx: ScreenCtx): void {
 
 export const STATUS_WORD: Record<string, string> = { planned: 'Planned, not run', running: 'Running', done: 'Done', failed: 'Did not finish', expired: 'Plan expired', replaced: 'Planned again' };
 
+/** A text area for a GraphQL selection (the form reads it like any field). */
+function selection(name: string, label: string, hint: string): HTMLElement {
+  const id = `ms-adm-${name}-${Math.random().toString(36).slice(2, 7)}`;
+  return el('div.ms-field.ms-adm-field', el('label.ms-field__label', { for: id }, label), el('textarea.ms-input', { id, name, rows: '4', spellcheck: 'false', 'aria-describedby': `${id}-err` }), el('p.ms-field__hint', hint), el('p.ms-adm-field__err', { id: `${id}-err`, 'data-err': name, role: 'alert' }));
+}
+
 /** The browser files a key or token under the source it is for: a hidden user name field (the password-field rule). */
 const accountFor = (name: string) => el('input', { type: 'text', name: `${name}Account`, autocomplete: 'username', hidden: true, 'aria-hidden': 'true', tabindex: '-1', value: name });
 
-/** The options every source shares: what to do with a taken address, and with drafts. */
+/** Where the pictures go: this month's folder, or the old site's own (`media.keepPaths`). */
+export const KEEP_CHOICES: [string, string][] = [['', 'In this month’s folder'], ['keep', 'In their old upload folder (2024/05), a file already here is used']];
+
+/** The options every source shares: what to do with a taken address, and with drafts, and where pictures go. */
 const options = () => [
   select('onCollision', 'If an address is already taken', [['both', 'Keep both (the new one gets -2)'], ['skip', 'Skip the new one'], ['replace', 'Replace what is there']], 'both'),
   select('drafts', 'Drafts, in a collection without drafts', [['skip', 'Leave them out'], ['include', 'Bring them in too']], 'skip'),
+  select('keepPaths', 'Where pictures are kept', KEEP_CHOICES, ''),
 ];
 
 /** #/import?source=…&from=file|api: the upload or the API's details, then the plan (#/import/<rid>). */
@@ -75,9 +85,11 @@ export function sourceForm(body: HTMLElement, ctx: ScreenCtx, product: api.Produ
   const about = ABOUT[product];
   const from = about.file && ctx.params().get('from') !== 'api' ? 'file' : 'api';
   const done = (r: { run: api.RunInfo }) => ctx.open(`#/import/${encodeURIComponent(r.run.id)}`, true);
-  const mappingOf = (v: Record<string, string>) => ({ onCollision: v.onCollision as api.Collision, drafts: v.drafts as 'skip' | 'include' });
+  const mappingOf = (v: Record<string, string>) => ({ onCollision: v.onCollision as api.Collision, drafts: v.drafts as 'skip' | 'include', ...(v.keepPaths === 'keep' ? { keepPaths: true } : {}) });
+  const graphql = product === 'wordpress' && from === 'api' && ctx.params().get('via') === 'graphql';
   const parts: HTMLElement[] = [el('p.ms-adm-lead', about.text)];
   if (about.file) parts.push(chips(ctx, 'from', 'Read it from', [['', 'An export file'], ['api', 'The site’s API']]));
+  if (product === 'wordpress' && from === 'api') parts.push(chips(ctx, 'via', 'Through', [['', 'The REST API'], ['graphql', 'GraphQL (WPGraphQL)']]));
 
   let f: HTMLFormElement;
   if (from === 'file') {
@@ -98,8 +110,15 @@ export function sourceForm(body: HTMLElement, ctx: ScreenCtx, product: api.Produ
       product === 'wordpress'
         ? [
             field('url', 'The site’s address', { type: 'url', placeholder: 'https://www.example.com', required: true }),
+            ...(graphql ? [field('endpoint', 'GraphQL address (optional)', { type: 'url', placeholder: 'https://www.example.com/graphql', hint: 'Left empty, it is the site’s address followed by /graphql.' })] : []),
             field('user', 'User name (for drafts and private posts)', { autocomplete: 'username' }),
             field('password', 'Application password', { type: 'password', autocomplete: 'current-password', hint: 'Used for this one read and kept nowhere. Delete it in WordPress when the import is done.' }),
+            ...(graphql
+              ? [
+                  select('seo', 'Search plugin', [['', 'None'], ['rankmath', 'Rank Math'], ['yoast', 'Yoast SEO']], ''),
+                  selection('fields', 'More fields to read (optional)', 'A GraphQL selection added to every entry, for example: ... on Page { pageFields { contentLayout } }. What it returns can be mapped to a field as acf.<name>.'),
+                ]
+              : []),
           ]
         : product === 'ghost'
           ? [accountFor('ghost-content-api'), field('url', 'The site’s address', { type: 'url', placeholder: 'https://blog.example.com', required: true }), field('key', 'Content API key', { type: 'password', autocomplete: 'current-password', required: true, hint: 'Used for this one read and kept nowhere.' })]
@@ -114,6 +133,10 @@ export function sourceForm(body: HTMLElement, ctx: ScreenCtx, product: api.Produ
       const routes = Object.fromEntries((v.routes ?? '').split(',').map((x) => x.split('=').map((s) => s.trim())).filter((x) => x.length === 2 && x[0] && x[1].startsWith('/')));
       const req: Record<string, unknown> = { source: product, mapping: mappingOf(v) };
       for (const k of ['url', 'user', 'password', 'key', 'repo', 'token', 'siteUrl']) if (v[k]) req[k] = v[k];
+      if (graphql) {
+        req.via = 'graphql';
+        for (const k of ['endpoint', 'seo', 'fields']) if (v[k]) req[k] = v[k];
+      }
       if (Object.keys(routes).length) req.routes = routes;
       try {
         done(await api.planApi(req));

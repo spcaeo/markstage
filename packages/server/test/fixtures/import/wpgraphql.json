@@ -1,0 +1,59 @@
+{
+  "_": "Answers of a WPGraphQL endpoint, written by hand from the plugin's documentation (wpgraphql.com/docs) for the site import's tests: general settings, the content types, two pages of contentNodes (a post, a page, a custom type, a media item that is not content), the media the entries use, and the users. No live site was read.",
+  "generalSettings": { "data": { "generalSettings": { "title": "Example Moving Co", "url": "https://old.example.com" } } },
+  "contentTypes": { "data": { "contentTypes": { "nodes": [
+    { "name": "post", "label": "Posts", "hierarchical": false },
+    { "name": "page", "label": "Pages", "hierarchical": true },
+    { "name": "case_study", "label": "Case studies", "hierarchical": false },
+    { "name": "attachment", "label": "Media", "hierarchical": false }
+  ] } } },
+  "contentNodes": [
+    { "data": { "contentNodes": { "pageInfo": { "hasNextPage": true, "endCursor": "cursor-1" }, "nodes": [
+      {
+        "__typename": "Page", "databaseId": 90, "contentTypeName": "page", "status": "publish", "slug": "home", "uri": "/", "link": "https://old.example.com/",
+        "date": "2026-03-02T10:00:00", "dateGmt": "2026-03-02T10:00:00", "modified": "2026-03-04T10:00:00", "modifiedGmt": "2026-03-04T10:00:00",
+        "title": "Home",
+        "content": "<p>The theme's HTML.</p>",
+        "rawContent": "<div class=\"ex-hero\"><h1>Move your data</h1><p>Fast and safe.</p><a class=\"btn\" href=\"https://old.example.com/contact-us/\">Talk to us</a><img src=\"https://old.example.com/wp-content/uploads/2024/05/truck.jpg\" alt=\"A truck\" class=\"wp-image-41\"></div><p>We move <a href=\"https://old.example.com/about-us/\">teams</a>.</p><div class=\"ex-faq\"><h3>Is it safe?</h3><p>Yes.</p></div>",
+        "excerpt": "",
+        "author": { "node": { "databaseId": 1, "slug": "alice", "name": "Alice Example" } },
+        "featuredImage": { "node": { "databaseId": 41 } },
+        "parentDatabaseId": null,
+        "pageFields": { "contentLayout": "landing" },
+        "seo": { "title": "Move your data | Example Co", "description": "Fast and safe moves.", "robots": ["index", "follow"], "focusKeywords": ["data move", "migration"], "canonicalUrl": "https://old.example.com/", "openGraph": { "image": { "url": "https://old.example.com/wp-content/uploads/2024/05/box.png" } } }
+      },
+      {
+        "__typename": "Post", "databaseId": 12, "contentTypeName": "post", "status": "publish", "slug": "moving-day", "uri": "/blog/moving-day/", "link": "https://old.example.com/blog/moving-day/",
+        "date": "2026-02-01T08:00:00", "dateGmt": "2026-02-01T08:00:00", "modified": "2026-02-02T08:00:00", "modifiedGmt": "2026-02-02T08:00:00",
+        "title": "Moving day",
+        "content": "<p>Pack early.</p>",
+        "rawContent": "<!-- wp:paragraph --><p>Pack early.</p><!-- /wp:paragraph -->",
+        "excerpt": "Pack early.",
+        "author": { "node": { "databaseId": 1, "slug": "alice", "name": "Alice Example" } },
+        "featuredImage": { "node": { "databaseId": 41 } },
+        "categories": { "nodes": [{ "name": "News" }] },
+        "tags": { "nodes": [{ "name": "Trucks" }] },
+        "parentDatabaseId": null
+      },
+      { "__typename": "MediaItem", "databaseId": 41, "contentTypeName": "attachment", "status": "inherit", "slug": "truck", "uri": "/truck/", "link": "https://old.example.com/truck/", "date": "2026-01-01T00:00:00", "dateGmt": "2026-01-01T00:00:00", "modified": "2026-01-01T00:00:00", "modifiedGmt": "2026-01-01T00:00:00" }
+    ] } } },
+    { "data": { "contentNodes": { "pageInfo": { "hasNextPage": false, "endCursor": null }, "nodes": [
+      {
+        "__typename": "CaseStudy", "databaseId": 80, "contentTypeName": "case_study", "status": "draft", "slug": "clinic-portal", "uri": "/work/clinic-portal/", "link": "https://old.example.com/?post_type=case_study&p=80",
+        "date": "2026-03-02T10:00:00", "dateGmt": "2026-03-02T10:00:00", "modified": "2026-03-03T10:00:00", "modifiedGmt": "2026-03-03T10:00:00",
+        "title": "Clinic portal",
+        "content": "<p>A portal for a clinic.</p>",
+        "rawContent": "<p>A portal for a clinic.</p>",
+        "excerpt": "",
+        "author": { "node": { "databaseId": 2, "slug": "bob-writer", "name": "Bob Writer" } },
+        "featuredImage": null
+      }
+    ] } } }
+  ],
+  "mediaItems": { "data": { "mediaItems": { "pageInfo": { "hasNextPage": false, "endCursor": null }, "nodes": [
+    { "databaseId": 41, "sourceUrl": "https://old.example.com/wp-content/uploads/2024/05/truck.jpg", "altText": "Our blue truck", "title": "truck", "caption": "", "link": "https://old.example.com/truck/", "parentDatabaseId": 90 }
+  ] } } },
+  "users": { "data": { "users": { "pageInfo": { "hasNextPage": false, "endCursor": null }, "nodes": [
+    { "databaseId": 1, "slug": "alice", "name": "Alice Example", "description": "Moves things.", "url": "" }
+  ] } } }
+}

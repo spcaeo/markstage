@@ -16,7 +16,7 @@ const next = md.docToMd(doc, text);               // back, changing only the lin
 ```
 
 Other entry points: `/verify` (the site checks), `/locks`, `/csp`, `/release`, `/json` (JSON entries, with a
-Keystatic adapter at `/json/keystatic`), `/site-config`, `/authors`, `/page-types`, `/topics`, `/links`,
+Keystatic adapter at `/json/keystatic` and an Astro zod adapter at `/json/zod`), `/site-config`, `/authors`, `/page-types`, `/topics`, `/links`,
 `/link-map` and `/link-suggest`. The architecture:
 [docs/ARCHITECTURE.md](https://github.com/spcaeo/markstage/blob/main/docs/ARCHITECTURE.md).
 
