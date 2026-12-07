@@ -1,0 +1,96 @@
+---
+// A dark band that closes a page: a heading, a line, and buttons. The first button is on-dark and opens the booking
+// dialog; the others are outlines. The site's trust words sit under the buttons.
+import Button from '../ui/Button.astro';
+import TrustList from '../cta/TrustList.astro';
+import { siteSettings } from '../../lib/settings';
+import { buttonProps, type SectionProps } from './plan';
+import type { SectionOf } from '../../lib/schema/sections';
+
+export interface Props extends SectionProps<SectionOf<'cta'>> {}
+const { section, id, b } = Astro.props;
+const site = await siteSettings();
+---
+<div class="cta" data-reveal>
+  <div class="cta__text">
+    {section.eyebrow && <p class="mono-label cta__eyebrow" set:html={section.eyebrow} {...b('eyebrow')} />}
+    <h2 class="cta__title" id={id} set:html={section.heading} {...b('heading')} />
+    {section.lead && <div class="cta__lead" set:html={section.lead} {...b('lead', 'rich')} />}
+    {section.buttons.length > 0 && (
+      <div class="btn-row cta__btns" {...b('buttons', 'list')}>
+        {section.buttons.map((btn, i) => <Button {...buttonProps(btn, site)} variant={i === 0 ? 'on-dark' : 'ghost'} field={b.path('buttons', i)}>{btn.text}</Button>)}
+      </div>
+    )}
+    {section.buttons.length > 0 && <TrustList class="cta__trust" />}
+  </div>
+</div>
+
+<style>
+  .cta {
+    position: relative;
+    padding: var(--s-7) var(--s-8);
+    color: var(--on-dark);
+    border-radius: var(--radius-cta);
+    --link-blue: var(--band-cta-link); /* a dark panel in both themes */
+    --link-blue-hover: var(--band-cta-link-hover);
+    background:
+      radial-gradient(120% 140% at 100% 100%, var(--band-cta-glow), transparent 55%),
+      linear-gradient(100deg, var(--dark) 0%, var(--dark-2) 100%);
+    overflow: hidden;
+  }
+  .cta::after {
+    /* a faint grid texture */
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(var(--on-dark-04) 1px, transparent 1px), linear-gradient(90deg, var(--on-dark-04) 1px, transparent 1px);
+    background-size: 24px 24px;
+    mask-image: linear-gradient(90deg, transparent 30%, #000);
+    pointer-events: none;
+  }
+  .cta__text {
+    position: relative;
+    z-index: 1;
+  }
+  .cta__text > * + * {
+    margin-top: var(--s-4);
+  }
+  .cta__eyebrow {
+    color: var(--on-dark-70);
+  }
+  .cta__title {
+    color: var(--on-dark);
+    max-width: 22em;
+    font-size: clamp(1.75rem, 1.3rem + 1.4vw, 2.5rem);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    font-weight: 400;
+  }
+  .cta__lead {
+    color: var(--on-dark-80);
+    max-width: 34em;
+  }
+  .cta__lead :global(a) {
+    color: var(--link-blue);
+    text-decoration: underline;
+  }
+  .cta__btns {
+    margin-top: var(--s-5);
+  }
+  .cta__btns :global(.btn--ghost) {
+    background: transparent;
+    color: var(--on-dark);
+    border-color: var(--on-dark-40);
+  }
+  .cta__btns :global(.btn--ghost:hover) {
+    border-color: var(--on-dark);
+  }
+  .cta__text :global(.cta__trust) {
+    color: var(--on-dark-80);
+  }
+  @media (max-width: 860px) {
+    .cta {
+      padding: var(--s-6) var(--s-5);
+    }
+  }
+</style>

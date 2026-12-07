@@ -1,0 +1,41 @@
+---
+// Crawlable pagination: plain links to /blog/page/n/, previous and next, and every page by number, so each page of a
+// list is one click from the first. The pages before and after this one are marked rel="prev" and rel="next".
+import Icon from '../ui/Icon.astro';
+import { blogPath } from '../../lib/paths';
+import { useT } from '../../i18n';
+
+interface Props {
+  current: number;
+  total: number;
+  /** builds the address of a page; the blog list's own by default */
+  href?: (page: number) => string;
+}
+const { current, total, href = blogPath } = Astro.props;
+const t = useT(Astro.currentLocale);
+const nums = Array.from({ length: total }, (_, i) => i + 1);
+---
+{total > 1 && (
+  <nav class="pager" aria-label={t('article.pagination')}>
+    {current > 1 ? (
+      <a class="pager__step" href={href(current - 1)} rel="prev" data-no-lc><Icon name="arrow-left" size={13} /> <span class="pager__word">{t('article.newer')}</span></a>
+    ) : <span class="pager__step is-off" aria-hidden="true"><Icon name="arrow-left" size={13} /> <span class="pager__word">{t('article.newer')}</span></span>}
+    <ol class="pager__nums" role="list">
+      {nums.map((n) => (
+        <li>
+          <a
+            class:list={['pager__num', { 'is-current': n === current }]}
+            href={href(n)}
+            data-no-lc
+            aria-current={n === current ? 'page' : undefined}
+            aria-label={t('article.page', { n })}
+            rel={n === current - 1 ? 'prev' : n === current + 1 ? 'next' : undefined}
+          >{n}</a>
+        </li>
+      ))}
+    </ol>
+    {current < total ? (
+      <a class="pager__step" href={href(current + 1)} rel="next" data-no-lc><span class="pager__word">{t('article.older')}</span> <Icon name="arrow-right" size={13} /></a>
+    ) : <span class="pager__step is-off" aria-hidden="true"><span class="pager__word">{t('article.older')}</span> <Icon name="arrow-right" size={13} /></span>}
+  </nav>
+)}

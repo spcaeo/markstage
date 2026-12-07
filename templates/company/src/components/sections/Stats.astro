@@ -1,0 +1,101 @@
+---
+// Numbers shown large, each with a label. A number inside a value counts up once when it comes into view (data-count;
+// the motion script does the counting, the page already holds the final text). Strip (default): one bordered row.
+// Plain: the numbers on the page with no box.
+import SectionHead from './SectionHead.astro';
+import { levels, countAttrs, type SectionProps } from './plan';
+import type { SectionOf } from '../../lib/schema/sections';
+
+export interface Props extends SectionProps<SectionOf<'stats'>> {}
+const { section, id, b } = Astro.props;
+const { head } = levels(section);
+const plain = section.variant === 'plain';
+const cols = Math.min(Math.max(section.items.length, 1), 4);
+---
+<SectionHead eyebrow={section.eyebrow} heading={section.heading} lead={section.lead} id={id} level={head} b={b} />
+{section.items.length > 0 && (
+  <ul class:list={['stats', { 'stats--plain': plain }]} role="list" style={`--cols:${cols}`} data-reveal {...b('items', 'list')}>
+    {section.items.map((item, i) => (
+      <li class="stat">
+        <strong class="stat__n" {...countAttrs(item.value)} {...b(`items.${i}.value`)}>{item.value}</strong>
+        <span class="stat__l" {...b(`items.${i}.label`)}>{item.label}</span>
+      </li>
+    ))}
+  </ul>
+)}
+
+<style>
+  .stats {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    border: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .stat {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-3);
+    padding: var(--s-6) var(--s-6) var(--s-7);
+  }
+  .stat + .stat {
+    border-left: 1px solid var(--line);
+  }
+  .stat__n {
+    display: block;
+    font-size: clamp(2.75rem, 2rem + 2vw, 4rem);
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    /* the number and its dot stay on one line */
+    white-space: nowrap;
+  }
+  .stat__n::after {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-left: 4px;
+    background: var(--accent);
+    vertical-align: super;
+  }
+  .stat__l {
+    max-width: 18em;
+    font-size: var(--fs-small);
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .stats--plain {
+    border: 0;
+    background: none;
+    gap: var(--s-6);
+  }
+  .stats--plain .stat {
+    padding: var(--s-4) 0 0;
+    border-top: 1px solid var(--line-2);
+  }
+  .stats--plain .stat + .stat {
+    border-left: 0;
+  }
+  @media (max-width: 860px) {
+    .stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .stat {
+      padding: var(--s-5) var(--s-4);
+    }
+    .stat:nth-child(odd) {
+      border-left: 0;
+    }
+    .stat:nth-child(n + 3) {
+      border-top: 1px solid var(--line);
+    }
+    .stat__n {
+      font-size: clamp(1.75rem, 9vw, 2.75rem);
+    }
+  }
+</style>

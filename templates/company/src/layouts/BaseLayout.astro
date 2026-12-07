@@ -1,0 +1,111 @@
+---
+// Every page: the head (search tags, fonts, icons), the top menu, the page in its frame and the footer.
+// Frames: full (full-width bands: landing pages), reading ("On this page" in a side column beside one reading
+// column: articles) and plain (one column: legal pages). The menu and the footer are the same on every page.
+// Each part below is its own component: this file only puts them in their places.
+import '../styles/tokens.css';
+import '../styles/base.css';
+import '../styles/prose.css';
+import '../styles/frame.css';
+import '../styles/cta-glow.css';
+import '../styles/hint.css';
+import '../styles/cta-motion.css';
+import Seo, { type Props as SeoProps } from '../components/seo/Seo.astro';
+import Breadcrumbs from '../components/seo/Breadcrumbs.astro';
+import SiteHeader from '../components/header/SiteHeader.astro';
+import Footer from '../components/footer/Footer.astro';
+import Toc, { type TocItem } from '../components/rail/Toc.astro';
+import StickyCta from '../components/cta/StickyCta.astro';
+import CtaDialog from '../components/cta/CtaDialog.astro';
+import ExitPopup from '../components/cta/ExitPopup.astro';
+import RegionBanner from '../components/region/RegionBanner.astro';
+import Finish from '../components/locale/Finish.astro';
+import LinkCard from '../components/article/LinkCard.astro';
+import { useT } from '../i18n';
+import { localeOfAstro } from '../lib/paths';
+import type { PageCta } from '../components/cta/resolve';
+
+export type Frame = 'full' | 'reading' | 'plain';
+interface Props {
+  seo: SeoProps;
+  /** the frame under the top menu */
+  frame?: Frame;
+  /** the page's h2 headings, for "On this page" (reading frame) */
+  toc?: TocItem[];
+  /** this page's calls to action, already resolved (components/cta/resolve.ts): the sticky bar, the popup, the dialog */
+  cta?: PageCta;
+  /** the menu item this page belongs to when its address does not say (a post belongs to the blog) */
+  section?: string;
+  /** an extra class on <main> */
+  mainClass?: string;
+}
+const { seo, frame = 'reading', toc = [], cta, section, mainClass } = Astro.props;
+const path = Astro.url.pathname;
+const locale = localeOfAstro(Astro.currentLocale);
+const t = useT(Astro.currentLocale);
+---
+<!doctype html>
+<html lang={locale.code} data-frame={frame}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <Seo {...seo} />
+    <link rel="preload" href="/fonts/geist-latin-wght.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/geist-mono-latin-wght.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>document.documentElement.classList.add('js');</script>
+    {/* the visitor's Light / Dark / System choice, before the first paint (components/theme/theme.ts) */}
+    <script is:inline>(function(){var c;try{c=localStorage.getItem('site-theme')}catch(e){}var d=c==='dark'||(c!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light'})()</script>
+    <slot name="head" />
+  </head>
+  <body>
+    <Finish>
+      <div id="top"><a class="skip-link" href="#content">{t('chrome.skip')}</a></div>
+      <SiteHeader path={path} section={section} />
+      {frame === 'reading' ? (
+        <div class="wrap read">
+          <aside class="read__side" aria-label={t('chrome.onThisPage')}>
+            <div class="read__sticky" data-toc-scroll>
+              <slot name="side" />
+              <Toc items={toc} />
+            </div>
+          </aside>
+          <main id="content" class:list={['read__main', mainClass]} tabindex="-1">
+            <div class="column">
+              <Breadcrumbs title={seo.breadcrumbTitle ?? seo.title} />
+              {toc.length > 0 && (
+                <details class="read__toc">
+                  <summary class="read__toc-sum" id="toc-label-inline">{t('chrome.onThisPage')}</summary>
+                  <Toc items={toc} labelId="toc-label-inline" showLabel={false} />
+                </details>
+              )}
+              <slot />
+            </div>
+          </main>
+        </div>
+      ) : (
+        <main id="content" class:list={['page-frame', `page-frame--${frame}`, mainClass]} tabindex="-1">
+          {frame === 'plain' ? (
+            <div class="wrap page-frame__column">
+              <Breadcrumbs title={seo.breadcrumbTitle ?? seo.title} />
+              <slot />
+            </div>
+          ) : (
+            <slot />
+          )}
+        </main>
+      )}
+      <Footer />
+      {/* the hover card of the site's own links, on every page */}
+      <LinkCard />
+      <ExitPopup cta={cta} />
+      <RegionBanner />
+      <StickyCta cta={cta} />
+      <CtaDialog cta={cta} />
+    </Finish>
+    <script>
+      import { initSite } from '../scripts/site';
+      initSite();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,312 @@
+/* Design tokens. Every colour, size and duration the site uses is named here; a component never holds a raw one.
+
+   CHANGE THESE FIRST when you make a site from this template:
+   - Brand colour:  --accent (fills and markers), --accent-hover, --accent-text (links and small text on white),
+                    --accent-deep, --accent-ink, --accent-tint and --accent-tint-2 (light washes), --accent-strong.
+                    Keep white text on --accent at 4.5:1 or better, and --accent-text at 4.5:1 on white.
+   - Dark bands:    --dark and --dark-2 (the call-to-action band), and the same names in the dark theme block below.
+                    The dark band, the footer, the offer box and the sticky bar have their own named colours further down
+                    ("dark panels"); every glow in them is a share of --accent, so a new --accent recolours them too.
+                    A test (test/colors.test.mjs) fails when a component or stylesheet other than this file holds a raw colour.
+   - Fonts:         --font-sans and --font-mono, and the two @font-face rules just under this note (the font files are in
+                    public/fonts/). Swap the files or point the rules at a font service.
+   - Shape:         --radius (cards and buttons are square by default), --radius-cta, --radius-pill.
+   - Text sizes:    --fs-display (page titles), --fs-h2, --fs-body.
+   - The page width and band spacing are in frame.css (--wrap-w, --band-pad).
+   The dark theme repeats the colour names with night values: change both blocks together. */
+
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/geist-latin-wght.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('/fonts/geist-mono-latin-wght.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Metric-matched fallbacks so the swap does not shift text. */
+@font-face {
+  font-family: 'Geist Fallback';
+  src: local('Arial'), local('Helvetica Neue'), local('Helvetica');
+  size-adjust: 104%;
+  ascent-override: 92%;
+  descent-override: 22%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Geist Mono Fallback';
+  src: local('Menlo'), local('Consolas'), local('Courier New');
+  size-adjust: 100%;
+}
+
+:root {
+  /* ink and paper */
+  --ink: #0b1015;
+  --ink-2: #2b3036; /* body copy */
+  --muted: #62666d; /* secondary text, 5.8:1 on white */
+  --faint: #666b73; /* 4.5:1 or better on white (5.36) and on the hover and focus tints: --paper-2 5.0, --paper-3 4.75, --accent-tint 4.71 */
+  --paper: #ffffff;
+  --paper-2: #f7f7f8; /* chips, code, hover */
+  --paper-3: #f1f1f3;
+  --line: #e7e8eb; /* hairlines */
+  --line-2: #d6d8dc; /* stronger borders, inputs */
+
+  /* brand colour: indigo */
+  --accent: #6161ff; /* fills, markers; white on it is 4.5:1 */
+  --accent-hover: #5151d5;
+  --accent-text: #5151d5; /* links on white, 6:1 */
+  --accent-tint: #efeffe; /* tag chip bg; --accent-deep on it is 5.7:1 */
+  --accent-tint-2: #e3e3fd;
+  --accent-deep-day: #4747dd; /* the day value; a white button on a dark panel keeps it in both themes */
+  --accent-deep: var(--accent-deep-day);
+  --accent-ink: #23238f;
+  --accent-strong: #23238f; /* a darker accent fill (white text on it in both themes) */
+
+  --dark: #0d1220; /* CTA band */
+  --dark-2: #1b2240;
+
+  /* in-text links: one blue for every link in running text, 5.85:1 on white, 5.14 on the accent tint, 4.64 on the
+     deeper tint; the night value (below, and on every dark band) is 7.8:1 on the night page. Never the brand colour. */
+  --link-blue: #1a5fd0;
+  --link-blue-hover: #144a9e; /* 7.4:1 on the accent tint */
+
+  --ok: #12a150;
+  --danger: #c4231b;
+  /* status text and icons on white or their tint: each passes 4.5:1 as small text */
+  --ok-ink: #0a7a3c; /* 5.4:1, 4.9:1 on its tint */
+  --ok-tint: #e9f7ef;
+  --warn-ink: #a34d00; /* 5.8:1 */
+  --warn-tint: #fdf2e6;
+  --danger-tint: #fdecea;
+  /* on fills and over the page: text on an accent fill, ink washes for hovers, edge shades */
+  --on-accent: #ffffff;
+  --danger-deep: #b01f18; /* error text on white, deeper than --danger */
+  --star-ink: #d68a00; /* rating stars: outline, then fill */
+  --star-fill: #f5b301;
+  --tint-hover: rgb(11 16 21 / 0.05);
+  --tint-press: rgb(11 16 21 / 0.1);
+  --edge-shade: rgb(11 16 21 / 0.12);
+  --ink-hairline: rgb(11 16 21 / 0.08);
+
+  /* surfaces: the bands frame.css draws */
+  --surface-warm: #fbf6ee;
+  --surface-geo: color-mix(in srgb, var(--accent) 6%, transparent);
+
+  /* the night palette: the dark theme's own text and link colours (set again below). A dark panel (a dark band, the
+     footer) reads light on dark in both themes, so it takes these too. */
+  --night-ink: #eceef2;
+  --night-ink-2: #c9ccd3;
+  --night-faint: #8f949d;
+  --night-accent-text: #a9a9ff;
+  --night-accent-tint: #1d1e3b;
+  --night-link: #6ea8ff; /* 7.8:1 on --paper at night; 3.2:1 for the day blue on a dark panel, so panels use this */
+  --night-link-hover: #a8cbff;
+
+  /* dark panels: the dark band (surface "dark"), the call-to-action band, the footer, the offer box, the questions
+     box and the sticky bar. They are dark in both themes, so most of these names have one value; the ones that differ
+     at night are set again in the dark block. White on a panel, as steps of see-through white: */
+  --on-dark: #ffffff;
+  --on-dark-02: rgb(255 255 255 / 0.02);
+  --on-dark-04: rgb(255 255 255 / 0.04);
+  --on-dark-06: rgb(255 255 255 / 0.06);
+  --on-dark-07: rgb(255 255 255 / 0.07); /* the dot grid of the dark band */
+  --on-dark-08: rgb(255 255 255 / 0.08);
+  --on-dark-10: rgb(255 255 255 / 0.1);
+  --on-dark-12: rgb(255 255 255 / 0.12);
+  --on-dark-18: rgb(255 255 255 / 0.18);
+  --on-dark-20: rgb(255 255 255 / 0.2);
+  --on-dark-28: rgb(255 255 255 / 0.28);
+  --on-dark-40: rgb(255 255 255 / 0.4);
+  --on-dark-45: rgb(255 255 255 / 0.45);
+  --on-dark-50: rgb(255 255 255 / 0.5);
+  --on-dark-60: rgb(255 255 255 / 0.6);
+  --on-dark-70: rgb(255 255 255 / 0.7);
+  --on-dark-80: rgb(255 255 255 / 0.8);
+  --on-dark-90: rgb(255 255 255 / 0.9);
+  --on-dark-tick: #4ade80; /* a proof line's tick on a panel */
+  --on-white-ink: #0b1015; /* the text of a white button on a panel: day ink in both themes */
+  --on-dark-btn-hover: color-mix(in srgb, var(--accent) 10%, var(--on-dark)); /* a white button's hover wash */
+  --accent-light: color-mix(in srgb, var(--accent) 71%, var(--on-dark)); /* a small mark in the accent on a panel */
+  --band-dark-bg: #0d1220; /* surface "dark" */
+  --band-dark-muted: #a9aeb7;
+  --band-dark-line: var(--on-dark-12);
+  --band-dark-line-2: var(--on-dark-20);
+  --band-dark-glow: color-mix(in srgb, var(--accent) 28%, transparent);
+  --band-cta-link: #84b4ff; /* links in the call-to-action band: 5.1:1 where its glow is strongest, 8.9:1 on --dark */
+  --band-cta-link-hover: #b5d2ff;
+  --band-cta-glow: color-mix(in srgb, var(--accent) 32%, transparent);
+  --footer-bg: #0d1220;
+  --footer-paper: #121829;
+  --footer-accent-text: color-mix(in srgb, var(--accent) 47%, var(--on-dark));
+  --footer-accent-line: color-mix(in srgb, var(--footer-accent-text) 35%, transparent);
+  --footer-glow: color-mix(in srgb, var(--accent) 22%, transparent);
+  --footer-glow-2: color-mix(in srgb, var(--accent) 10%, transparent);
+  --scrim-video: rgb(0 0 0 / 0.72); /* the length label on a video poster */
+
+  /* type */
+  --font-sans: 'Geist', 'Geist Fallback', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono', 'Geist Mono Fallback', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --fs-display: clamp(2.125rem, 1.6rem + 1.7vw, 2.75rem); /* 44px at desktop */
+  --fs-h2: clamp(1.375rem, 1.2rem + 0.5vw, 1.625rem); /* 26px */
+  --fs-h3: 1.1875rem; /* 19px */
+  --fs-body: 1.0625rem; /* 17px */
+  --fs-read: 1.125rem; /* 18px: article text at the reading width, about 80 characters a line */
+  --fs-read-l: clamp(1.0625rem, 2.35cqi, 1.25rem); /* the wide article's text: 20px on its 936px column, 18px at 773px; needs a container (cqi) */
+  --step-h2-read: 1.45; /* the wide article's h2 is its text x 1.45 (29px) */
+  --step-h3-read: 1.15; /* its h3 is its text x 1.15 (23px) */
+  --fs-h3-prose: 1.25rem; /* a post's h3 outside the wide article: 20px */
+  --fs-h4-prose: 1.0625rem; /* its h4 and h5: 17px */
+  --fs-small: 0.9375rem; /* 15px */
+  --fs-xs: 0.8125rem; /* 13px */
+  --fs-mono: 0.75rem; /* 12px mono labels */
+  --fs-mono-sm: 12px; /* small mono labels (eyebrows, tags, card meta): never under 12px */
+  --fs-mono-xs: 12px; /* the smallest ones (post card meta, button notes) */
+  --lh-tight: 1.12;
+  --lh-body: 1.62;
+  --tracking-display: -0.025em;
+  --tracking-mono: 0.08em;
+
+  /* layout */
+  --read-w: 680px; /* the one reading width: article text and the reading column */
+  --col-w: var(--read-w);
+  --gutter: 16px;
+  --radius: 2px;
+  --radius-card: var(--radius); /* every card box on the site, articles included */
+  --radius-cta: 18px; /* a call-to-action card */
+  --radius-pill: 999px;
+
+  /* spacing scale */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+  --s-9: 96px;
+
+  /* motion */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur: 180ms;
+  --dur-reveal: 600ms;
+
+  --shadow-card: 0 1px 2px rgb(11 16 21 / 0.04), 0 12px 32px -8px rgb(11 16 21 / 0.16);
+  --shadow-pop: 0 1px 2px rgb(11 16 21 / 0.05), 0 24px 48px -22px color-mix(in srgb, var(--accent-deep) 30%, transparent);
+  --shadow-pop-hi: 0 2px 4px rgb(11 16 21 / 0.06), 0 34px 64px -26px color-mix(in srgb, var(--accent-deep) 42%, transparent);
+  --shadow-bar: 0 10px 30px -10px rgb(11 16 21 / 0.45); /* the sticky bar */
+  --shadow-lift: 0 18px 40px -24px rgb(11 16 21 / 0.45); /* a card rising on hover */
+  --shadow-float: 0 24px 64px -16px rgb(11 16 21 / 0.3); /* a floating card */
+
+  /* glass (dialogs, popovers): a frosted panel with a soft glow; modal dialogs also blur and dim the page */
+  --glass-bg: rgb(255 255 255 / 0.74);
+  --glass-blur: blur(22px) saturate(1.8);
+  --glass-edge: rgb(255 255 255 / 0.75);
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 0 0 1px rgb(11 16 21 / 0.06),
+    0 24px 64px -16px rgb(11 16 21 / 0.3), 0 0 48px -8px color-mix(in srgb, var(--accent) 22%, transparent);
+  --scrim: rgb(11 16 21 / 0.3);
+  --scrim-blur: blur(8px) saturate(1.2);
+}
+
+/* Dark scheme: the same names with night values. data-theme is set before first paint from the visitor's choice
+   (Light / Dark / System, ThemeSwitch.astro), System following the computer's setting. Text pairs keep 4.5:1; white on
+   --accent stays 4.5:1, so the accent fill keeps its day value. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: var(--night-ink);
+  --ink-2: var(--night-ink-2);
+  --muted: #a1a6af;
+  --faint: var(--night-faint);
+  --paper: #0e1116;
+  --paper-2: #161a21;
+  --paper-3: #1c2129;
+  --line: #252a33;
+  --line-2: #343a45;
+
+  --accent-text: var(--night-accent-text);
+  --accent-tint: var(--night-accent-tint);
+  --accent-tint-2: #282a55;
+  --accent-deep: var(--night-accent-text);
+  --accent-ink: #cdcdff;
+
+  --dark: #151a2c;
+  --dark-2: #1f2746;
+
+  --link-blue: var(--night-link); /* 7.8:1 on --paper, 7.2 on --paper-2, 6.7 on --paper-3 and the accent tint */
+  --link-blue-hover: var(--night-link-hover);
+
+  --surface-warm: #1c2129; /* blue-grey like the rest of the dark theme (--paper-3), a step lighter than the tint */
+  --surface-geo: color-mix(in srgb, var(--night-accent-text) 7%, transparent);
+  --band-dark-bg: #121933;
+  --band-dark-glow: color-mix(in srgb, var(--accent) 30%, transparent);
+
+  --ok: #34c472;
+  --danger: #f0605a;
+  --ok-ink: #5fd896;
+  --ok-tint: #10261a;
+  --warn-ink: #f2a55c;
+  --warn-tint: #2b1d0e;
+  --danger-tint: #2c1414;
+
+  --tint-hover: rgb(255 255 255 / 0.06);
+  --tint-press: rgb(255 255 255 / 0.1);
+  --edge-shade: rgb(0 0 0 / 0.45);
+  --ink-hairline: rgb(255 255 255 / 0.08);
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -8px rgb(0 0 0 / 0.6);
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.35), 0 24px 52px -20px color-mix(in srgb, var(--accent) 32%, transparent);
+  --shadow-pop-hi: 0 2px 4px rgb(0 0 0 / 0.4), 0 34px 68px -24px color-mix(in srgb, var(--accent) 45%, transparent);
+  --glass-bg: rgb(22 26 33 / 0.78);
+  --glass-edge: rgb(255 255 255 / 0.08);
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px rgb(255 255 255 / 0.06),
+    0 24px 64px -16px rgb(0 0 0 / 0.7), 0 0 48px -8px color-mix(in srgb, var(--accent) 18%, transparent);
+  --scrim: rgb(0 0 0 / 0.5);
+}
+
+/* the theme switch eases the change over; never with reduced motion (theme.ts adds the class only when motion is allowed) */
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition:
+    background-color 220ms ease,
+    border-color 220ms ease,
+    color 220ms ease,
+    fill 220ms ease !important;
+}
+
+/* no backdrop-filter: solid panels, so text never sits on an unblurred page */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --glass-bg: #ffffff;
+    --scrim: rgb(11 16 21 / 0.45);
+  }
+  :root[data-theme='dark'] {
+    --glass-bg: #161a21;
+    --scrim: rgb(0 0 0 / 0.6);
+  }
+}
+
+/* The wide article: its text size and the two heading sizes that follow it, as tokens so the sizes live here and
+   nowhere else. Phones keep --fs-read. */
+@media (min-width: 561px) {
+  .read__main--full {
+    --fs-read: var(--fs-read-l);
+  }
+}
+.read__main--full {
+  --fs-h2-read: calc(var(--fs-read) * var(--step-h2-read));
+  --fs-h3-read: calc(var(--fs-read) * var(--step-h3-read));
+}

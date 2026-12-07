@@ -1,0 +1,41 @@
+---
+// The site's button. primary: solid accent colour with a small icon square, the main action. secondary: tinted with a
+// dashed outline. ghost: plain outline. on-dark: white, for dark bands.
+// `dialog` makes it a call to action: data-cta, which opens the booking dialog (the calls-to-action area's script)
+// instead of leaving the page. `cta` names the click (data-cta-source). Never link a button to the booking calendar.
+import Icon from './Icon.astro';
+import { isExternal } from './text';
+import { bind } from '../../lib/markstage/bind';
+
+export interface Props {
+  href: string;
+  variant?: 'primary' | 'secondary' | 'ghost' | 'on-dark';
+  /** opens in a new tab; worked out from the address when left out */
+  external?: boolean;
+  rel?: string;
+  class?: string;
+  /** the name of this call to action (data-cta-source), kept with a lead as where it came from */
+  cta?: string;
+  /** opens the booking dialog (data-cta) instead of leaving the page */
+  dialog?: boolean;
+  /** Markstage: the path of this button's { text, href } in the page's entry, so it can be edited in place */
+  field?: string;
+}
+const { href, variant = 'primary', external, rel, class: className, cta, dialog = false, field } = Astro.props;
+const ext = !dialog && (external ?? isExternal(href));
+const relAttr = [rel, ext ? 'noopener' : undefined].filter(Boolean).join(' ') || undefined;
+const withMark = variant === 'primary' || variant === 'on-dark';
+---
+<a
+  class:list={['btn', `btn--${variant}`, className]}
+  href={href}
+  target={ext ? '_blank' : undefined}
+  rel={relAttr}
+  data-cta-source={cta}
+  data-cta={dialog ? '' : undefined}
+  {...bind(field, 'link')}
+>
+  {withMark && <span class="btn__icon" aria-hidden="true"><Icon name="trending-up" size={18} /></span>}
+  <span {...bind(field && `${field}.text`)}><slot /></span>
+  {!withMark && <Icon name={ext ? 'arrow-up-right' : 'arrow-right'} size={14} class="arrow" />}
+</a>

@@ -1,0 +1,695 @@
+/* Reset, page shell, type scale and the shared primitives (buttons, labels, links, tags, cards, reveal). */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: var(--s-6);
+  color-scheme: light;
+}
+/* the sticky call-to-action bar covers the top of the screen while it shows: 56px, and 91px on a phone where it is two
+   rows. --scta-h is its height; everything that clears it reads this */
+html {
+  --scta-h: 56px;
+}
+@media (max-width: 560px) {
+  html {
+    --scta-h: 91px;
+  }
+}
+html.has-sticky-cta {
+  scroll-padding-top: calc(var(--scta-h) + var(--s-5));
+}
+/* the bar replaces the header while it shows: the header is hidden, keeps its place so nothing shifts, and is back,
+   with its menu, as soon as the bar is closed or hidden */
+html:has([data-sticky-cta].is-on) .sitehead {
+  visibility: hidden;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-feature-settings: 'ss01' on;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+
+img,
+svg,
+video,
+picture {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p,
+figure,
+blockquote,
+dl,
+dd {
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 400;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* A link inside running copy is underlined, never told apart by colour alone (WCAG 1.4.1): every rich-text field a
+   section draws outside .prose (which underlines its own). A new rich field's class goes in this list. */
+:where(.hero__lead, .shead__lead, .cta__lead, .card__body, .frow__body, .step__body, .src__body, .pull__quote, .quote__text, .faq__a, .tl__body, .uc__body, .plist__summary, .author__bio) a:not(.btn, .button) {
+  color: var(--link-blue); /* one blue for every in-text link (--link-blue, tokens.css; a dark band sets its night value) */
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--link-blue) 45%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+:where(.hero__lead, .shead__lead, .cta__lead, .card__body, .frow__body, .step__body, .src__body, .pull__quote, .quote__text, .faq__a, .tl__body, .uc__body, .plist__summary, .author__bio) a:not(.btn, .button):visited {
+  color: var(--link-blue);
+}
+:where(.hero__lead, .shead__lead, .cta__lead, .card__body, .frow__body, .step__body, .src__body, .pull__quote, .quote__text, .faq__a, .tl__body, .uc__body, .plist__summary, .author__bio) a:not(.btn, .button):is(:hover, :focus-visible) {
+  color: var(--link-blue-hover);
+  text-decoration-color: currentColor;
+}
+
+/* Every internal link a reader reads as text, anywhere in <main>, carries the preview marker (a small boxed +); the
+   articles area's script opens a preview card from it on hover or focus. One rule, not a list of text areas. What opts
+   out: navigation, buttons, links around a picture, and anything marked data-no-lc. */
+:where(main) a[href^='/']:not([data-no-lc], [data-no-lc] a, nav a, .btn, .button, :has(img, picture))::after {
+  /* an inline box around a word joiner (U+2060), not an inline-block: the joiner glues the marker to the link's last
+     word, so a line never starts with a lone +; 8px type + 4.5px padding draws the same 9px box */
+  content: '\2060';
+  display: inline;
+  font-size: 8px;
+  line-height: 1;
+  padding: 0 4.5px;
+  margin-left: 3px;
+  vertical-align: 0.25em;
+  border: 1px solid currentColor;
+  background:
+    linear-gradient(currentColor, currentColor) center / 5px 1px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 1px 5px no-repeat;
+  opacity: 0.7;
+}
+:where(main) a[href^='/'][aria-describedby]:not([data-no-lc], [data-no-lc] a, nav a, .btn, .button, :has(img, picture))::after {
+  background: linear-gradient(currentColor, currentColor) center / 5px 1px no-repeat;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--accent-tint-2);
+  color: var(--ink);
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: fixed;
+  top: var(--s-3);
+  left: var(--s-4);
+  z-index: 100;
+  padding: 6px 12px;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  font-size: var(--fs-small);
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+
+/* ---------- the reading frame: "On this page" beside one reading column ---------- */
+
+/* Every page has the top menu (SiteHeader) and its content in the same centred wrap (frame.css: 1200px), so the logo,
+   the menu and the footer never move from page to page. An article sits in that wrap as a side
+   column (what is left to read and "On this page", sticky) and the reading column (--read-w). Below 1100px the side
+   column folds away and the contents list is a closed "On this page" box at the top of the column. */
+:root {
+  --side-w: 208px;
+  --side-gap: 56px;
+}
+.read {
+  display: grid;
+  grid-template-columns: var(--side-w) minmax(0, var(--col-w)) minmax(0, 1fr);
+  column-gap: var(--side-gap);
+  align-items: start;
+}
+.read__side {
+  grid-column: 1;
+  align-self: stretch;
+}
+.read__sticky {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: var(--s-5);
+  max-height: 100vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--s-7) 0 var(--s-6);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
+}
+.read__sticky:empty {
+  display: none;
+}
+.read__main {
+  grid-column: 2;
+  min-width: 0;
+}
+.column {
+  max-width: var(--col-w);
+  padding-top: var(--s-7);
+}
+/* the folded contents box: only where the side column is not shown */
+.read__toc {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  .read {
+    display: block;
+  }
+  .read__side {
+    display: none;
+  }
+  .column {
+    margin-inline: auto;
+    padding-top: var(--s-6);
+  }
+  .read__toc {
+    display: block;
+    margin: 0 0 var(--s-6);
+    border: 1px solid var(--line);
+    background: var(--paper-2);
+  }
+  .read__toc-sum {
+    padding: var(--s-3) var(--s-4);
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono);
+    letter-spacing: var(--tracking-mono);
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .read__toc .toc {
+    padding: 0 var(--s-4) var(--s-4);
+  }
+}
+
+/* ---------- one frame: a post starts and ends on the header's lines ----------
+   The side column starts at the logo's left edge; the main column takes the rest of the 1200px wrap (936px at 1440:
+   x 384 to 1320) and ends at the right edge of the header's "Book a call". Breadcrumbs, title and byline start on the
+   text line; cover, takeaways, tables, cards, FAQ, call to action, author box and related cards fill the column; lines
+   of text keep the 680px reading measure (PostLayout caps p, lists, headings, quotes), and side notes float in the room
+   beside them, their right edge on the frame's, instead of hanging outside the column. PostLayout sets
+   .read__main--wide on every post. */
+@media (min-width: 1101px) {
+  .read__main--wide {
+    grid-column: 2 / -1;
+  }
+}
+.read__main--wide .column {
+  max-width: none;
+}
+/* the title uses the frame's whole width, like the cover under it */
+.read__main--wide .post__title {
+  max-width: none;
+  /* each line runs to the right line and only the rest wraps: not balance, not pretty (they pull words down on
+     three-line titles); h1 to h4 are balanced elsewhere */
+  text-wrap: wrap;
+}
+.read__main--wide .tabs__panel > :where(p, ul, ol, h3, h4, blockquote) {
+  max-width: var(--read-w);
+}
+
+/* ---------- type ---------- */
+
+.display {
+  font-size: var(--fs-display);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--tracking-display);
+  font-weight: 400;
+}
+
+.display--two-tone .tone-2 {
+  display: block;
+  color: var(--faint);
+}
+
+.h2 {
+  font-size: var(--fs-h2);
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  font-weight: 400;
+}
+
+.h3 {
+  font-size: var(--fs-h3);
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  font-weight: 450;
+}
+
+.lead {
+  color: var(--muted);
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+
+.body {
+  color: var(--ink-2);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.mono-label {
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  line-height: 1.4;
+  letter-spacing: var(--tracking-mono);
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* Accent text link with the small square marker. */
+.alink {
+  color: var(--accent-text);
+  text-decoration: none;
+  transition: color var(--dur) var(--ease);
+}
+.alink:hover {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+/* "Read more" style link: dark, small; a link that leaves the site shows an arrow, which nudges on hover. Internal ones
+   show the boxed + instead. */
+.arrow-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--ink);
+}
+.arrow-link .arrow {
+  color: var(--faint);
+  transition: transform var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.arrow-link:hover .arrow {
+  transform: translate(2px, -2px);
+  color: var(--accent);
+}
+.arrow-link:hover {
+  color: var(--accent-ink);
+}
+
+/* ---------- sections: hairline rule between each ---------- */
+
+.section {
+  padding: var(--s-8) 0;
+  border-top: 1px solid var(--line);
+}
+.section--flush {
+  border-top: 0;
+  padding-top: 0;
+}
+.section {
+  display: grid;
+  gap: var(--s-5);
+  justify-items: stretch;
+}
+.section > * {
+  min-width: 0;
+}
+.section > .arrow-link {
+  justify-self: start;
+}
+.section__head > * + * {
+  margin-top: var(--s-3);
+}
+
+/* ---------- buttons ---------- */
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  align-items: center;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  letter-spacing: var(--tracking-mono);
+  text-transform: uppercase;
+  line-height: 1;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  white-space: nowrap;
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+/* a long label wraps on a phone instead of pushing the page wider than the screen */
+@media (max-width: 560px) {
+  .btn {
+    max-width: 100%;
+    padding-block: 6px;
+    line-height: 1.3;
+    white-space: normal;
+  }
+}
+
+.btn--primary {
+  padding-left: 3px;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+.btn--primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+.btn__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--on-dark-90);
+  border-radius: 1px;
+}
+.btn__icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.btn--secondary {
+  background: var(--accent-tint);
+  color: var(--ink);
+  border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--on-accent));
+}
+.btn--secondary:hover {
+  border-style: solid;
+  border-color: var(--accent);
+}
+.btn--secondary .arrow {
+  transition: transform var(--dur) var(--ease);
+}
+.btn--secondary:hover .arrow {
+  transform: translate(2px, -2px);
+}
+
+.btn--ghost {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--line-2);
+}
+.btn--ghost:hover {
+  border-color: var(--ink);
+}
+
+.btn--on-dark {
+  /* a white button on a dark band: day colours in both themes */
+  --accent-deep: var(--accent-deep-day);
+  background: var(--on-accent);
+  color: var(--accent-deep);
+  border-color: var(--on-accent);
+  padding-left: 3px;
+}
+.btn--on-dark .btn__icon {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+.btn--on-dark:hover {
+  background: var(--accent-tint);
+}
+
+/* ---------- small chips and tags ---------- */
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  background: var(--accent-tint);
+  color: var(--accent-deep);
+  border-radius: var(--radius);
+  font-weight: 450;
+}
+.tag--grey {
+  background: var(--paper-3);
+  color: var(--ink-2);
+}
+
+/* ---------- rows with separators (post meta, breadcrumbs) ----------
+   A separator never ends or starts a line. Each item carries the separator in front of it (::before, centred in the
+   gap), and the row is moved left by one gap and clipped there: the item that starts a line, wrapped or first, has
+   its separator cut away, and the last one on a line has none after it. A dot by default; .sep-row--slash draws '/'. */
+.sep-row {
+  --sep-gap: 23px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 6px;
+  margin-left: calc(-1 * var(--sep-gap));
+  clip-path: inset(-8px -8px -8px var(--sep-gap));
+}
+.sep-row > * {
+  position: relative;
+  margin-left: var(--sep-gap);
+}
+.sep-row > *::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: calc(-0.5 * var(--sep-gap));
+  width: 3px;
+  height: 3px;
+  background: var(--faint);
+  transform: translate(-50%, -50%);
+}
+.sep-row > .sep-row__bare::before {
+  content: none;
+}
+.sep-row--slash > *::before {
+  content: '/';
+  width: auto;
+  height: auto;
+  background: none;
+  color: var(--line-2);
+}
+
+/* ---------- figures ---------- */
+
+.frame {
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.frame img {
+  width: 100%;
+  height: auto;
+}
+.caption {
+  margin-top: var(--s-3);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* ---------- reveal on scroll ---------- */
+
+/* Blocks start hidden only once the page's script has started: it puts `reveal-on` on <html> (motion/client.ts) in the
+   same step that shows the blocks already on screen. If the script fails to load or stops early, nothing is hidden. */
+.reveal-on [data-reveal] {
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity var(--dur-reveal) var(--ease), transform var(--dur-reveal) var(--ease);
+}
+.reveal-on [data-reveal].is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* A card that lifts off the page: a raised accent shadow, a small rise as it comes into view, and a lift on hover or while someone works inside it. The
+   rise waits for its band's reveal; the first screen's card rises on load. */
+.pop-card {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow: var(--shadow-pop);
+  transition: transform 360ms var(--ease), box-shadow 360ms var(--ease);
+  animation: pop-in 720ms var(--ease) 160ms backwards;
+}
+.pop-card:hover,
+.pop-card:focus-within {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-pop-hi);
+}
+.reveal-on [data-reveal]:not(.is-in) .pop-card {
+  animation: none;
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+    box-shadow: 0 0 0 transparent;
+  }
+}
+
+/* ---------- page to page transitions (native, no router) ---------- */
+
+@view-transition {
+  navigation: auto;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+  animation-timing-function: var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal-on [data-reveal] {
+    opacity: 1;
+    transform: none;
+  }
+  .pop-card:hover,
+  .pop-card:focus-within {
+    transform: none;
+  }
+}
+
+/* a printed page shows every block, whether or not it was scrolled into view */
+@media print {
+  [data-reveal],
+  .reveal-on [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- glass ---------- */
+/* .glass: frosted panel with a soft glow, for anything that opens over the page (dialogs, cards, popovers) */
+.glass {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+}
+/* every modal dialog dims and blurs the page behind it */
+dialog::backdrop {
+  background: var(--scrim);
+  -webkit-backdrop-filter: var(--scrim-blur);
+  backdrop-filter: var(--scrim-blur);
+}
+dialog[open]::backdrop {
+  animation: scrim-in 220ms var(--ease);
+}
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog[open]::backdrop {
+    animation: none;
+  }
+}
+
+/* a logo in dark ink has a white twin for the dark theme (two <img>s: content:url() swaps fail in Firefox) */
+:root:not([data-theme='dark']) .logo-night,
+:root[data-theme='dark'] .logo-day {
+  display: none;
+}
+
+/* the shared copy tick (ui/CopyOpen.astro, ui/copy-html.mjs, ui/Tick.astro): a copy control shows its copy icon; for 1.5 s
+   after a copy (copy-open.ts sets data-done) the shared tick takes its place. One rule for every copy button of the site:
+   a block that wants another green sets --tick on its button. */
+[data-copy] .i-check {
+  display: none;
+  color: var(--tick, var(--ok-ink));
+}
+[data-copy][data-done] .i-copy {
+  display: none;
+}
+[data-copy][data-done] .i-check {
+  display: inline-flex;
+}

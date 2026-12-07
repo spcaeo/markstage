@@ -1,0 +1,33 @@
+{
+  "uri": "/privacy/",
+  "title": "Privacy policy",
+  "frame": "plain",
+  "seo": {
+    "title": "Privacy policy",
+    "description": "How the demo site treats your information. Replace this text with your own policy."
+  },
+  "published": "2026-12-07",
+  "sections": [
+    {
+      "discriminant": "prose",
+      "value": {
+        "heading": "What this page is",
+        "html": "<p>This is placeholder text for the Markstage company template. It is not a legal policy. Replace it with your own before the site goes live.</p><h3>What a policy usually says</h3><ul><li>What information the site collects, and why.</li><li>Who it is shared with.</li><li>How long it is kept.</li><li>How someone can ask to see it or have it removed.</li></ul>"
+      }
+    },
+    {
+      "discriminant": "prose",
+      "value": {
+        "heading": "Cookies and tracking",
+        "html": "<p>The demo site sets no tracking cookies. It keeps your light or dark choice in your own browser, and nothing else.</p>"
+      }
+    },
+    {
+      "discriminant": "prose",
+      "value": {
+        "heading": "Contact",
+        "html": "<p>Questions about this page can be sent through the <a href=\"/contact/\">contact page</a>.</p>"
+      }
+    }
+  ]
+}

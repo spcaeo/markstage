@@ -1,0 +1,69 @@
+---
+// The sections of a page in the plain or reading frame: one after another in the column the frame gives them, with no
+// band, no background and no wrap of their own. The same components draw them.
+import Hero from './Hero.astro';
+import Logos from './Logos.astro';
+import Stats from './Stats.astro';
+import Feature from './Feature.astro';
+import Cards from './Cards.astro';
+import Process from './Process.astro';
+import Testimonials from './Testimonials.astro';
+import UseCases from './UseCases.astro';
+import Timeline from './Timeline.astro';
+import Prose from './Prose.astro';
+import Faq from './Faq.astro';
+import PageList from './PageList.astro';
+import Sources from './Sources.astro';
+import Contact from './Contact.astro';
+import Booking from './Booking.astro';
+import Cta from './Cta.astro';
+import { planIds, planBindings } from './plan';
+import type { Section, SectionKind } from '../../lib/schema/sections';
+
+export interface Props {
+  sections: Section[];
+}
+const { sections } = Astro.props;
+const COMPONENTS: Record<SectionKind, any> = {
+  hero: Hero,
+  logos: Logos,
+  stats: Stats,
+  feature: Feature,
+  cards: Cards,
+  process: Process,
+  testimonials: Testimonials,
+  'use-cases': UseCases,
+  timeline: Timeline,
+  prose: Prose,
+  faq: Faq,
+  'page-list': PageList,
+  sources: Sources,
+  contact: Contact,
+  booking: Booking,
+  cta: Cta,
+};
+const ids = planIds(sections);
+const { binders, marks } = planBindings(sections);
+---
+{sections.map((section, i) => {
+  const Comp = COMPONENTS[section.kind];
+  return (
+    <section class={`plain-sec plain-sec--${section.kind}`} data-kind={section.kind} aria-labelledby={section.heading ? ids[i] : undefined} {...marks[i]}>
+      <Comp section={section} id={ids[i]} index={i} b={binders[i]} />
+    </section>
+  );
+})}
+
+<style>
+  .plain-sec {
+    display: grid;
+    gap: var(--s-5);
+    margin-top: var(--s-7);
+  }
+  .plain-sec:first-child {
+    margin-top: 0;
+  }
+  .plain-sec > :global(*) {
+    min-width: 0;
+  }
+</style>

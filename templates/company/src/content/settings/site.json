@@ -1,0 +1,21 @@
+{
+  "name": "Example Co",
+  "legalName": "Example Co Ltd.",
+  "tagline": "Operations consulting for teams that have outgrown spreadsheets",
+  "badge": "",
+  "booking": { "url": "https://cal.example.com/intro", "minutes": 30, "host": "alex-rivera", "contactPath": "/contact/" },
+  "trust": ["Free 30-minute call", "Reply within 2 business days", "We sign an NDA"],
+  "callPoints": ["Talk through your setup with someone who has done it before", "Leave with clear next steps, whatever you decide", "No obligation"],
+  "services": [
+    { "id": "consulting", "label": "Consulting" },
+    { "id": "implementation", "label": "Implementation" },
+    { "id": "training", "label": "Training" }
+  ],
+  "cta": {
+    "sticky": { "text": "Planning a change to how your team works? Talk it through.", "button": "Book a free call" },
+    "exit": { "kicker": "Before you go", "heading": "Wait!", "lead": "Your first 30-minute call is free, with no obligation.", "note": "If you have a project in mind, let's talk." },
+    "closing": { "heading": "Not sure where to start?", "text": "Book a free 30-minute call. We look at how your team works today and say what we would change first.", "button": "Book a free call" }
+  },
+  "organization": { "email": "hello@example.com", "country": "US", "sameAs": [] },
+  "social": []
+}

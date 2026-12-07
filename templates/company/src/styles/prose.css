@@ -1,0 +1,6 @@
+/* Long-form text: articles, legal pages and any HTML kept in a text section. One stylesheet in four files, so no
+   file grows past 1,000 lines. Add a rule to the file whose subject it is; never reorder the imports. */
+@import './prose-text.css'; /* the text column, headings, links, lists, images */
+@import './prose-code-tables.css'; /* quotes, code, tables and their phone stacks */
+@import './prose-marks.css'; /* the yes / no / partly marks */
+@import './prose-blocks.css'; /* numeric columns, plain FAQs, embeds */

@@ -1,0 +1,114 @@
+---
+// Who the service is for: one tile per situation, with a large icon, a label for the person it suits ("Operations
+// leads"), a title, a few words and a link. Compact: the same as a hairline list of icon and title.
+import Icon from '../ui/Icon.astro';
+import SectionHead from './SectionHead.astro';
+import { levels, type SectionProps } from './plan';
+import { isExternal } from '../ui/text';
+import type { SectionOf } from '../../lib/schema/sections';
+
+export interface Props extends SectionProps<SectionOf<'use-cases'>> {}
+const { section, id, b } = Astro.props;
+const { head, item: Item } = levels(section);
+const compact = section.variant === 'compact';
+const n = section.items.length;
+const cols = compact ? Math.min(n, 3) : n % 3 === 0 ? 3 : n === 4 ? 2 : Math.min(n, 3);
+---
+<SectionHead eyebrow={section.eyebrow} heading={section.heading} lead={section.lead} id={id} level={head} b={b} />
+{n > 0 && (
+  <ul class:list={['uc', { 'uc--compact': compact }]} role="list" style={`--cols:${Math.max(cols, 1)}`} data-reveal {...b('items', 'list')}>
+    {section.items.map((item, i) => (
+      <li class="uc__tile">
+        {item.icon && <span class="uc__icon" aria-hidden="true"><Icon name={item.icon} size={compact ? 20 : 28} /></span>}
+        <div class="uc__text">
+          {item.eyebrow && <p class="mono-label uc__for" set:html={item.eyebrow} {...b(`items.${i}.eyebrow`)} />}
+          <Item class="uc__title" set:html={item.title} {...b(`items.${i}.title`)} />
+          {item.body && !compact && <div class="uc__body" set:html={item.body} {...b(`items.${i}.body`, 'rich')} />}
+          {item.link && !compact && (
+            <a class="arrow-link uc__link" href={item.link.href} {...b(`items.${i}.link`, 'link')}>
+              {item.link.text}
+              {isExternal(item.link.href) && <Icon name="arrow-up-right" size={13} class="arrow" />}
+            </a>
+          )}
+        </div>
+      </li>
+    ))}
+  </ul>
+)}
+
+<style>
+  .uc {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    border-top: 1px solid var(--line);
+    border-left: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .uc__tile {
+    display: grid;
+    align-content: start;
+    gap: var(--s-4);
+    padding: var(--s-6);
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    transition: background-color var(--dur) var(--ease);
+  }
+  .uc__tile:hover {
+    background: var(--paper-2);
+  }
+  .uc__icon {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    color: var(--accent-deep);
+    border: 1px solid var(--accent-tint-2);
+    background: var(--accent-tint);
+  }
+  .uc__text {
+    display: grid;
+    gap: var(--s-2);
+  }
+  .uc__for {
+    color: var(--accent-deep);
+  }
+  .uc__title {
+    font-size: var(--fs-h3);
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+  }
+  .uc__body {
+    color: var(--muted);
+    font-size: var(--fs-small);
+    line-height: 1.6;
+  }
+  .uc__link {
+    margin-top: var(--s-2);
+  }
+  .uc--compact .uc__tile {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    padding: var(--s-4) var(--s-5);
+  }
+  .uc--compact .uc__icon {
+    width: 40px;
+    height: 40px;
+  }
+  @media (max-width: 1000px) {
+    .uc {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 640px) {
+    .uc {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .uc__tile {
+      padding: var(--s-5);
+    }
+  }
+</style>

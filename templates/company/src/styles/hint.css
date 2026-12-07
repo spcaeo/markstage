@@ -1,0 +1,65 @@
+/* The first-time hint: a small label in the call-to-action colour that floats over the page beside a control (for
+   example "Try it"), nudging toward it. aria-hidden, no pointer events, no room in the layout. Hidden until a script
+   adds .is-on, so with scripts off the page is the same without it. Reduced motion: it holds still. The template does
+   not ship the script that places hints; the styles are here for a site that adds one. */
+.hint {
+  position: absolute;
+  left: var(--hint-x, 0);
+  top: var(--hint-y, 0);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--accent-text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs, 12px);
+  letter-spacing: var(--tracking-mono);
+  line-height: 1.2;
+  text-transform: uppercase;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--dur) var(--ease),
+    visibility 0s linear var(--dur);
+}
+.hint::after {
+  content: '\2193';
+  font-size: 1.1em;
+}
+.hint[data-side='below']::after {
+  content: '\2191';
+}
+.hint[data-side='right']::after {
+  content: '\2190';
+}
+.hint[data-side='left']::after {
+  content: '\2192';
+}
+.hint.is-on {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+  animation: hint-nudge 1.1s ease-in-out 3;
+}
+@keyframes hint-nudge {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hint.is-on {
+    animation: none;
+  }
+}
+@media print {
+  .hint {
+    display: none;
+  }
+}

@@ -1,0 +1,48 @@
+---
+// A list of articles in the full frame: a heading band, the topics as links, the posts as cards and crawlable
+// pagination. The blog index and its pages (/blog/, /blog/page/2/) use it.
+import BaseLayout from './BaseLayout.astro';
+import Pagination from '../components/blog/Pagination.astro';
+import PostCards from '../components/blog/PostCards.astro';
+import type { Props as SeoProps } from '../components/seo/Seo.astro';
+import type { Post, Topic } from '../lib/article';
+import { useT } from '../i18n';
+import '../styles/article-blog.css';
+
+interface Props {
+  seo: SeoProps;
+  title: string;
+  intro?: string;
+  posts: Post[];
+  topics: Map<string, Topic>;
+  current: number;
+  total: number;
+  /** builds the address of a page of this list */
+  href: (page: number) => string;
+  /** the heading over the cards */
+  listTitle: string;
+}
+const { seo, title, intro, posts, topics, current, total, href, listTitle } = Astro.props;
+const t = useT(Astro.currentLocale);
+const hubs = [...topics.values()].sort((a, b) => a.data.title.localeCompare(b.data.title));
+// the neighbouring pages of the list, for the page's rel="prev" and rel="next" links
+const paged = { ...seo, prev: current > 1 ? href(current - 1) : undefined, next: current < total ? href(current + 1) : undefined } as SeoProps;
+---
+<BaseLayout seo={paged} frame="full" section="blog">
+  <header class="band band--flush lhead-band">
+    <div class="wrap lhead">
+      <h1 class="display">{title}</h1>
+      {intro && <p class="lead lhead__intro">{intro}</p>}
+      <nav class="chips" aria-label={t('article.allTopics')}>
+        {hubs.map((h) => <a class="tag" href={h.data.path} data-no-lc>{h.data.title}</a>)}
+      </nav>
+    </div>
+  </header>
+  <section class="band band--tint" aria-labelledby="all-posts">
+    <div class="wrap">
+      <h2 class="h3" id="all-posts">{listTitle}</h2>
+      {posts.length ? <PostCards posts={posts} topics={topics} /> : <p class="lead">{t('article.noPosts')}</p>}
+      <Pagination current={current} total={total} href={href} />
+    </div>
+  </section>
+</BaseLayout>

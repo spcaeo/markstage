@@ -1,0 +1,93 @@
+{
+  "uri": "/services/",
+  "title": "Services",
+  "summary": "Everything we offer, and who it suits.",
+  "order": 1,
+  "seo": {
+    "title": "Services: consulting, implementation and training",
+    "description": "Consulting, implementation and training for teams moving from spreadsheets to proper work tools. Example Co, a made-up company for the Markstage company template."
+  },
+  "published": "2026-12-07",
+  "sections": [
+    {
+      "discriminant": "hero",
+      "value": {
+        "variant": "stack",
+        "eyebrow": "Services",
+        "heading": "Help at each stage of the move",
+        "lead": "<p>Use one service or all three. Each one stands on its own and fits the next.</p>",
+        "buttons": [
+          {
+            "text": "Book a free call",
+            "href": "/contact/",
+            "dialog": true
+          }
+        ],
+        "trust": true
+      }
+    },
+    {
+      "discriminant": "page-list",
+      "value": {
+        "variant": "cards",
+        "source": "children",
+        "heading": "Our services",
+        "lead": "<p>Choose the one that matches where you are now.</p>"
+      }
+    },
+    {
+      "discriminant": "use-cases",
+      "value": {
+        "variant": "tiles",
+        "eyebrow": "Who it is for",
+        "heading": "Situations we see most",
+        "items": [
+          {
+            "icon": "sheet",
+            "eyebrow": "Operations leads",
+            "title": "Too many spreadsheets",
+            "body": "<p>Work lives in files nobody fully trusts. You want one place everyone can read.</p>",
+            "link": {
+              "text": "Start with consulting",
+              "href": "/services/consulting/"
+            }
+          },
+          {
+            "icon": "repeat",
+            "eyebrow": "Team leads",
+            "title": "A tool nobody uses",
+            "body": "<p>You bought it and set it up, and the team went back to email. You want it to stick.</p>",
+            "link": {
+              "text": "See training",
+              "href": "/services/training/"
+            }
+          },
+          {
+            "icon": "plug",
+            "eyebrow": "Founders",
+            "title": "Growing faster than the process",
+            "body": "<p>What worked for five people is breaking at twenty. You want a setup that grows with you.</p>",
+            "link": {
+              "text": "See implementation",
+              "href": "/services/implementation/"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "discriminant": "cta",
+      "value": {
+        "heading": "Tell us where you are and we will point you to the right start.",
+        "lead": "<p>Free 30-minute call, no obligation.</p>",
+        "buttons": [
+          {
+            "text": "Book a free call",
+            "href": "/contact/",
+            "dialog": true
+          }
+        ]
+      }
+    }
+  ]
+}

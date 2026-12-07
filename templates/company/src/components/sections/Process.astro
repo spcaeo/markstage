@@ -1,0 +1,133 @@
+---
+// Numbered steps. Across (default): the steps side by side on one line, each under a rule with an accent square.
+// List: hairline rows with the number on the left. A step can carry a duration.
+import Button from '../ui/Button.astro';
+import SectionHead from './SectionHead.astro';
+import { siteSettings } from '../../lib/settings';
+import { levels, buttonProps, type SectionProps } from './plan';
+import type { SectionOf } from '../../lib/schema/sections';
+
+export interface Props extends SectionProps<SectionOf<'process'>> {}
+const { section, id, b } = Astro.props;
+const site = await siteSettings();
+const { head, item: Item } = levels(section);
+const across = (section.variant ?? 'across') === 'across';
+---
+<SectionHead eyebrow={section.eyebrow} heading={section.heading} lead={section.lead} id={id} level={head} b={b} />
+{section.items.length > 0 && (
+  <ol class:list={['steps', { 'steps--across': across }]} role="list" style={`--n:${Math.min(section.items.length, 4)}`} data-reveal {...b('items', 'list')}>
+    {section.items.map((item, i) => (
+      <li class="step">
+        <span class="step__num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+        <div class="step__text">
+          <Item class="step__title" set:html={item.title} {...b(`items.${i}.title`)} />
+          {item.duration && <p class="step__time" {...b(`items.${i}.duration`)}>{item.duration}</p>}
+          {item.body && <div class="step__body" set:html={item.body} {...b(`items.${i}.body`, 'rich')} />}
+        </div>
+      </li>
+    ))}
+  </ol>
+)}
+{section.buttons.length > 0 && (
+  <div class="btn-row" {...b('buttons', 'list')}>
+    {section.buttons.map((btn, i) => <Button {...buttonProps(btn, site)} variant={i === 0 ? 'primary' : 'secondary'} field={b.path('buttons', i)}>{btn.text}</Button>)}
+  </div>
+)}
+
+<style>
+  .steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .step {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: var(--s-4);
+    padding: var(--s-5);
+    align-items: start;
+  }
+  .step + .step {
+    border-top: 1px solid var(--line);
+  }
+  .step__num {
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono);
+    color: var(--accent-deep);
+    padding-top: 3px;
+  }
+  .step__title {
+    font-size: 1.0625rem;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  .step__time {
+    margin: 2px 0 0;
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--accent-deep);
+  }
+  .step__body {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: var(--fs-small);
+    line-height: 1.6;
+  }
+  .step__body :global(p + p) {
+    margin-top: 0.6em;
+  }
+
+  /* across: a line of steps */
+  .steps--across {
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    gap: var(--s-6);
+    border: 0;
+    background: none;
+  }
+  .steps--across .step {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-3);
+    padding: var(--s-5) 0 0;
+    border-top: 1px solid var(--line-2);
+  }
+  .steps--across .step + .step {
+    border-top: 1px solid var(--line-2);
+  }
+  .steps--across .step::before {
+    content: '';
+    position: absolute;
+    top: -4px;
+    left: 0;
+    width: 7px;
+    height: 7px;
+    background: var(--accent);
+  }
+  .steps--across .step__num {
+    font-size: var(--fs-small);
+    padding-top: 0;
+  }
+  @media (max-width: 1000px) {
+    .steps--across {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 560px) {
+    .steps--across {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .step {
+      grid-template-columns: 32px minmax(0, 1fr);
+      padding: var(--s-4);
+    }
+    .steps--across .step {
+      grid-template-columns: minmax(0, 1fr);
+      padding: var(--s-5) 0 0;
+    }
+  }
+</style>

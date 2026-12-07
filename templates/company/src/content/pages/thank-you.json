@@ -1,0 +1,23 @@
+{
+  "uri": "/thank-you/",
+  "title": "Thank you",
+  "frame": "plain",
+  "seo": {
+    "title": "Thank you",
+    "description": "Your message was sent.",
+    "robots": [
+      "noindex"
+    ]
+  },
+  "cta": {
+    "exit": false
+  },
+  "sections": [
+    {
+      "discriminant": "prose",
+      "value": {
+        "html": "<p>Thanks, your message is on its way. We reply within two business days.</p><p>While you wait, you can read our <a href=\"/guides/\">guides</a> or go back to the <a href=\"/\">home page</a>.</p>"
+      }
+    }
+  ]
+}

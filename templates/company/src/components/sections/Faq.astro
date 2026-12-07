@@ -1,0 +1,119 @@
+---
+// Questions and answers as native <details>, hairline separated, with a plus that turns into a cross. Split (default):
+// the heading stays in view on the left and the questions are on the right. Stack: the heading above the questions.
+// Each question is a heading one level under the section's. PageLayout gives the questions to the search tags as an
+// FAQPage object.
+import SectionHead from './SectionHead.astro';
+import { levels, type SectionProps } from './plan';
+import type { SectionOf } from '../../lib/schema/sections';
+
+export interface Props extends SectionProps<SectionOf<'faq'>> {}
+const { section, id, b } = Astro.props;
+const { head, item: Q } = levels(section);
+const split = (section.variant ?? 'split') === 'split';
+---
+<div class:list={['faqw', { 'faqw--split': split }]}>
+  <SectionHead eyebrow={section.eyebrow} heading={section.heading} lead={section.lead} id={id} level={head} class="faqw__head" b={b} />
+  {section.faqs.length > 0 && (
+    <div class="faq" data-reveal {...b('faqs', 'list')}>
+      {section.faqs.map((f, i) => (
+        <details class="faq__item" open={i === 0}>
+          <summary class="faq__q">
+            <Q class="faq__qt" set:html={f.q} {...b(`faqs.${i}.q`)} />
+            <span class="faq__sign" aria-hidden="true" />
+          </summary>
+          <div class="faq__a prose" set:html={f.a} {...b(`faqs.${i}.a`, 'rich')} />
+        </details>
+      ))}
+    </div>
+  )}
+</div>
+
+<style>
+  .faqw {
+    display: grid;
+    gap: var(--s-6);
+  }
+  .faqw--split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+    gap: var(--s-6) var(--s-9);
+    align-items: start;
+  }
+  .faqw--split > :global(.faqw__head) {
+    position: sticky;
+    top: var(--s-6);
+  }
+  @media (max-width: 1000px) {
+    .faqw--split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .faqw--split > :global(.faqw__head) {
+      position: static;
+    }
+  }
+  .faq {
+    border-top: 1px solid var(--line);
+  }
+  .faq__item {
+    border-bottom: 1px solid var(--line);
+  }
+  .faq__qt {
+    margin: 0;
+    font: inherit;
+    color: inherit;
+  }
+  .faq__q {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--s-5);
+    min-height: 44px;
+    padding: var(--s-4) 0;
+    cursor: pointer;
+    list-style: none;
+    color: var(--ink);
+    font-weight: 450;
+    line-height: 1.45;
+    transition: color var(--dur) var(--ease);
+  }
+  .faq__q::-webkit-details-marker {
+    display: none;
+  }
+  .faq__q:hover {
+    color: var(--accent-ink);
+  }
+  .faq__sign {
+    position: relative;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+    border: 1px solid var(--line-2);
+  }
+  .faq__sign::before,
+  .faq__sign::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 8px;
+    height: 1px;
+    margin: -0.5px 0 0 -4px;
+    background: var(--ink);
+    transition: transform var(--dur) var(--ease);
+  }
+  .faq__sign::after {
+    transform: rotate(90deg);
+  }
+  .faq__item[open] .faq__sign::after {
+    transform: rotate(0deg);
+  }
+  .faq__item[open] .faq__sign {
+    border-color: var(--accent);
+  }
+  .faq__a {
+    padding: 0 var(--s-7) var(--s-5) 0;
+    color: var(--muted);
+    font-size: var(--fs-small);
+  }
+</style>

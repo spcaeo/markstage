@@ -1,0 +1,159 @@
+{
+  "uri": "/about/",
+  "title": "About",
+  "summary": "Who we are and how we work.",
+  "seo": {
+    "title": "About Example Co",
+    "description": "Example Co is a small, made-up operations consulting firm. Read how we work and what we believe. A demo page for the Markstage company template."
+  },
+  "published": "2026-12-07",
+  "sections": [
+    {
+      "discriminant": "hero",
+      "value": {
+        "variant": "split",
+        "eyebrow": "About",
+        "heading": "A small team that likes tidy work",
+        "lead": "<p>Example Co is a made-up operations consulting firm. We help teams replace the spreadsheets they have outgrown.</p>",
+        "trust": false,
+        "image": {
+          "src": "pages/about-shapes.svg",
+          "alt": "Overlapping shapes in indigo tones"
+        }
+      }
+    },
+    {
+      "discriminant": "prose",
+      "value": {
+        "eyebrow": "Our story",
+        "heading": "Why we do this",
+        "html": "<p>We started Example Co after watching good teams lose hours each week to files that disagreed with each other. The fix was never a better spreadsheet. It was a shared place, a few clear habits and people who knew how to use both.</p><h3>What we believe</h3><ul><li>The plan matters more than the tool.</li><li>A setup is only done when people use it without us.</li><li>Small and clear beats big and clever.</li></ul><p>This is demo text. Replace it with your own story.</p>"
+      }
+    },
+    {
+      "discriminant": "cards",
+      "value": {
+        "variant": "lift",
+        "eyebrow": "How we work",
+        "heading": "Three habits",
+        "items": [
+          {
+            "icon": "lightbulb",
+            "title": "Say what we see",
+            "body": "<p>Plain words, in writing, so nothing is lost in a meeting.</p>"
+          },
+          {
+            "icon": "handshake",
+            "title": "Work beside you",
+            "body": "<p>We set things up with your team, not for them.</p>"
+          },
+          {
+            "icon": "badge-check",
+            "title": "Leave it better",
+            "body": "<p>You keep the guides, the plan and the know-how.</p>"
+          }
+        ]
+      }
+    },
+    {
+      "discriminant": "logos",
+      "value": {
+        "variant": "grid",
+        "eyebrow": "Made-up names",
+        "heading": "Teams we have worked with",
+        "items": [
+          {
+            "name": "Fernlight",
+            "image": {
+              "src": "pages/logos/fernlight.svg",
+              "alt": ""
+            }
+          },
+          {
+            "name": "Quillworks",
+            "image": {
+              "src": "pages/logos/quillworks.svg",
+              "alt": ""
+            }
+          },
+          {
+            "name": "Brightmill",
+            "image": {
+              "src": "pages/logos/brightmill.svg",
+              "alt": ""
+            }
+          },
+          {
+            "name": "Harbor & Pine",
+            "image": {
+              "src": "pages/logos/harbor-pine.svg",
+              "alt": ""
+            }
+          },
+          {
+            "name": "Lumen Row",
+            "image": {
+              "src": "pages/logos/lumen-row.svg",
+              "alt": ""
+            }
+          },
+          {
+            "name": "Cobalt Yard",
+            "image": {
+              "src": "pages/logos/cobalt-yard.svg",
+              "alt": ""
+            }
+          }
+        ]
+      }
+    },
+    {
+      "discriminant": "testimonials",
+      "value": {
+        "variant": "grid",
+        "eyebrow": "Kind words",
+        "heading": "In their words",
+        "lead": "<p>Made-up quotes from made-up people.</p>",
+        "quotes": [
+          {
+            "quote": "<p>They asked better questions than we expected and wrote down every answer.</p>",
+            "name": "Jordan Blake",
+            "role": "Head of Operations",
+            "company": "Fernlight"
+          },
+          {
+            "quote": "<p>The one-page guide is pinned above three desks.</p>",
+            "name": "Priya Nair",
+            "role": "Team lead",
+            "company": "Brightmill"
+          },
+          {
+            "quote": "<p>Calm, clear and on time.</p>",
+            "name": "Marcus Webb",
+            "role": "Director",
+            "company": "Harbor & Pine",
+            "rating": 5
+          }
+        ]
+      }
+    },
+    {
+      "discriminant": "cta",
+      "value": {
+        "heading": "Want to work with a small team?",
+        "lead": "<p>Free 30-minute call.</p>",
+        "buttons": [
+          {
+            "text": "Book a free call",
+            "href": "/contact/",
+            "dialog": true
+          },
+          {
+            "text": "Contact us",
+            "href": "/contact/"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+---
+// A person's photo drawn small: a square WebP at the size it is shown and a 2x copy for sharp screens, with its width
+// and height set so nothing shifts. Decorative (the name sits beside it) unless `alt` is given. With no photo it
+// draws the person's initials in a round tile, so a card never has a hole.
+import { getImage } from 'astro:assets';
+import { resolveUpload, isPassthrough } from './images';
+
+export interface Props {
+  /** upload path of the photo */
+  src?: string;
+  /** the person's name: gives the initials when there is no photo */
+  name?: string;
+  /** shown size in CSS px (the largest the layout draws it at) */
+  size: number;
+  class?: string;
+  eager?: boolean;
+  alt?: string;
+}
+const { src, name, size, class: className, eager = false, alt } = Astro.props;
+const loading = eager ? 'eager' : 'lazy';
+const meta = resolveUpload(src);
+const img = meta && !isPassthrough(meta) ? await getImage({ src: meta, width: size, height: size, fit: 'cover', densities: [1, Math.min(2, meta.width / size)].filter((d, i, a) => d >= 1 && a.indexOf(d) === i), format: 'webp', quality: 75 }) : undefined;
+const initials = (name ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
+---
+{img && <img class={className} src={img.src} srcset={img.srcSet.attribute} width={size} height={size} alt={alt ?? ''} role={alt ? undefined : 'presentation'} loading={loading} decoding="async" />}
+{meta && !img && <img class={className} src={meta.src} width={size} height={size} alt={alt ?? ''} role={alt ? undefined : 'presentation'} loading={loading} decoding="async" />}
+{!meta && initials && <span class:list={['avatar-initials', className]} style={`width:${size}px;height:${size}px;font-size:${Math.round(size * 0.38)}px`} aria-hidden="true">{initials}</span>}
+
+<style>
+  .avatar-initials {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    border-radius: 50%;
+    background: var(--accent-tint);
+    color: var(--accent-deep);
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    line-height: 1;
+  }
+</style>

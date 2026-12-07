@@ -1,0 +1,69 @@
+---
+// Draws a page's sections in order, one component per `kind`. Each section is a band across the window with its content
+// in one centred wrap, on a background picked by the page's rhythm (plan.ts). The band carries the section's kind
+// (`data-kind`), its background (`data-surface`) and, when it has a heading, names itself with it (aria-labelledby).
+// Markstage's editor marks each band (data-ms-section) and each field (data-ms-field) only in editor mode.
+import Hero from './Hero.astro';
+import Logos from './Logos.astro';
+import Stats from './Stats.astro';
+import Feature from './Feature.astro';
+import Cards from './Cards.astro';
+import Process from './Process.astro';
+import Testimonials from './Testimonials.astro';
+import UseCases from './UseCases.astro';
+import Timeline from './Timeline.astro';
+import Prose from './Prose.astro';
+import Faq from './Faq.astro';
+import PageList from './PageList.astro';
+import Sources from './Sources.astro';
+import Contact from './Contact.astro';
+import Booking from './Booking.astro';
+import Cta from './Cta.astro';
+import { planIds, planSurfaces, planBindings } from './plan';
+import type { Section, SectionKind } from '../../lib/schema/sections';
+
+export interface Props {
+  sections: Section[];
+}
+const { sections } = Astro.props;
+
+const COMPONENTS: Record<SectionKind, any> = {
+  hero: Hero,
+  logos: Logos,
+  stats: Stats,
+  feature: Feature,
+  cards: Cards,
+  process: Process,
+  testimonials: Testimonials,
+  'use-cases': UseCases,
+  timeline: Timeline,
+  prose: Prose,
+  faq: Faq,
+  'page-list': PageList,
+  sources: Sources,
+  contact: Contact,
+  booking: Booking,
+  cta: Cta,
+};
+const ids = planIds(sections);
+const surfaces = planSurfaces(sections);
+const { binders, marks } = planBindings(sections);
+---
+{sections.map((section, i) => {
+  const Comp = COMPONENTS[section.kind];
+  const id = ids[i];
+  return (
+    <section
+      class:list={['band', `band--${section.kind}`, { 'band--flush': i === 0 }]}
+      data-kind={section.kind}
+      data-variant={'variant' in section ? section.variant : undefined}
+      data-surface={surfaces[i]}
+      aria-labelledby={section.heading ? id : undefined}
+      {...marks[i]}
+    >
+      <div class="wrap band__inner">
+        <Comp section={section} id={id} index={i} b={binders[i]} />
+      </div>
+    </section>
+  );
+})}

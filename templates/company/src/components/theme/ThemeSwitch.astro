@@ -1,0 +1,98 @@
+---
+// Light / Dark / System: a radio group (the arrow keys move between the three). theme.ts keeps it in step with the
+// stored choice; without JavaScript it is hidden and the page stays in the system's colours.
+import Icon from '../ui/Icon.astro';
+import { useT } from '../../i18n';
+
+export interface Props {
+  /** unique per page: the radios' name */
+  id: string;
+  /** icons only, the legend and the labels kept for screen readers (the top menu) */
+  compact?: boolean;
+}
+const { id, compact = false } = Astro.props;
+const t = useT(Astro.currentLocale);
+const options = [
+  { value: 'light', icon: 'sun', label: t('chrome.themeLight') },
+  { value: 'dark', icon: 'moon', label: t('chrome.themeDark') },
+  { value: 'system', icon: 'monitor', label: t('chrome.themeSystem') },
+];
+---
+<fieldset class:list={['theme', { 'theme--compact': compact }]} data-theme-switch>
+  <legend class:list={['theme__legend', { 'visually-hidden': compact }]}>{t('chrome.theme')}</legend>
+  <div class="theme__track">
+    {options.map((o) => (
+      <label class="theme__opt" title={o.label}>
+        <input type="radio" name={`theme-${id}`} value={o.value} checked={o.value === 'system'} />
+        <span class="theme__face"><Icon name={o.icon} size={14} />{compact ? <span class="visually-hidden">{o.label}</span> : o.label}</span>
+      </label>
+    ))}
+  </div>
+</fieldset>
+
+<style>
+  .theme {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  :global(html:not(.js)) .theme {
+    display: none;
+  }
+  .theme__legend {
+    margin-bottom: var(--s-2);
+    padding: 0;
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-sm);
+    letter-spacing: var(--tracking-mono);
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .theme__track {
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-pill);
+    background: var(--paper-2);
+  }
+  .theme__opt {
+    position: relative;
+    display: inline-flex;
+  }
+  /* styled through the radio's sibling, not :has(): a checked change made by script repaints reliably */
+  .theme__face {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    padding: 0 10px;
+    border-radius: var(--radius-pill);
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    cursor: pointer;
+  }
+  .theme__opt:hover .theme__face {
+    color: var(--ink);
+  }
+  .theme__opt input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .theme__opt input:checked + .theme__face {
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 0 0 1px var(--line-2);
+  }
+  .theme--compact .theme__face {
+    padding: 0 7px;
+  }
+  .theme__opt input:focus-visible + .theme__face {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+</style>

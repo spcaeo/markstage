@@ -1,0 +1,51 @@
+---
+// The card after an article: a heading, a line and one button that opens the booking dialog. The sticky bar hides
+// while it is on screen (`data-cta-band`), because it makes the same offer.
+import Button from '../ui/Button.astro';
+import { siteSettings } from '../../lib/settings';
+import { contactHref } from './paths';
+import type { PageCta } from './resolve';
+
+/** The card after an article: a heading, a line and one button that opens the booking dialog. */
+export interface Props { cta: PageCta; /** names the click: 'closing:<slug>' */ source?: string }
+const { cta, source = 'closing' } = Astro.props;
+const site = await siteSettings();
+const { heading, text, button } = cta.closing;
+---
+{(heading || button) && (
+  <div class="closing" data-cta-band data-reveal>
+    {heading && <p class="closing__heading">{heading}</p>}
+    {text && <p class="closing__text">{text}</p>}
+    {button && <Button href={contactHref(site, cta.sticky.service)} cta={source} dialog>{button}</Button>}
+  </div>
+)}
+
+<style>
+  .closing {
+    display: grid;
+    gap: var(--s-3);
+    justify-items: start;
+    margin-top: var(--s-7);
+    padding: var(--s-6);
+    border: 1px solid var(--line);
+    border-left: 2px solid var(--accent);
+    background: var(--paper);
+  }
+  /* a call-out in the article's flow: it is not a heading in the outline */
+  .closing__heading {
+    margin: 0;
+    font-size: 1.375rem;
+    font-weight: 400;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+  .closing__text {
+    margin: 0;
+    max-width: 60ch;
+    color: var(--muted);
+  }
+  .closing :global(.btn) {
+    margin-top: var(--s-3);
+  }
+</style>

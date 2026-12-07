@@ -1,0 +1,15 @@
+---
+// Long text: legal pages, an about story, a long explanation. The HTML sits inside the prose styles (the same ones
+// articles use). In a full-width band the heading is on the left and the text at the reading width on the right.
+import Img from '../ui/Img.astro';
+import SectionHead from './SectionHead.astro';
+import { levels, type SectionProps } from './plan';
+import type { SectionOf } from '../../lib/schema/sections';
+
+export interface Props extends SectionProps<SectionOf<'prose'>> {}
+const { section, id, b } = Astro.props;
+const { head } = levels(section);
+---
+<SectionHead eyebrow={section.eyebrow} heading={section.heading} lead={section.lead} id={id} level={head} b={b} />
+{section.image && <figure class="frame" data-reveal><Img image={section.image} width={640} field={b.path('image')} /></figure>}
+<div class="prose" data-reveal set:html={section.html} {...b('html', 'rich')} />

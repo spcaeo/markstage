@@ -1,0 +1,104 @@
+---
+// A picker of the site's copies for the footer: one link per copy that has this page, the current one marked.
+// Plain links, so it works without JavaScript. A link carries data-region-link so locale/Finish leaves its address
+// alone, and choosing one is remembered (region/client.ts), so the banner stops suggesting a copy.
+import Icon from '../ui/Icon.astro';
+import { useT } from '../../i18n';
+import { alternates, LOCALES } from '../../lib/seo/i18n.mjs';
+import { currentPage } from '../../lib/locale/current';
+
+export interface Props {
+  class?: string;
+}
+const { class: className } = Astro.props;
+const t = useT(Astro.currentLocale);
+const { path, copy } = currentPage(Astro);
+const here = alternates(path);
+const copies = LOCALES.flatMap((l) => {
+  const to = here.find((a) => a.hreflang === l.code)?.path;
+  return to ? [{ ...l, to }] : [];
+});
+---
+{copies.length > 1 && (
+  <div class:list={['region-select', className]} data-region-select>
+    <details class="region-select__box">
+      <summary class="region-select__summary">
+        <Icon name="globe" size={16} />
+        <span>{t('seo.regionPickerSummary', { region: copy.label })}</span>
+        <Icon name="chevron-down" size={14} class="region-select__chevron" />
+      </summary>
+      <ul class="region-select__list" aria-label={t('seo.regionPickerLabel')}>
+        {copies.map((c) => (
+          <li>
+            <a class="region-select__link" href={c.to} hreflang={c.code} lang={c.code} data-region-link aria-current={c.code === copy.code ? 'true' : undefined}>
+              {c.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </details>
+  </div>
+)}
+<style>
+  .region-select {
+    position: relative;
+    font-size: var(--fs-small);
+  }
+  .region-select__summary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+    min-height: 40px;
+    padding: 0 var(--s-3);
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius);
+    color: var(--ink-2);
+    cursor: pointer;
+    list-style: none;
+  }
+  .region-select__summary::-webkit-details-marker {
+    display: none;
+  }
+  .region-select__summary:hover,
+  .region-select__summary:focus-visible {
+    background: var(--paper-2);
+  }
+  .region-select__box[open] .region-select__chevron {
+    transform: rotate(180deg);
+  }
+  .region-select__list {
+    position: absolute;
+    inset-block-end: calc(100% + var(--s-1));
+    inset-inline-start: 0;
+    z-index: 20;
+    min-width: 100%;
+    margin: 0;
+    padding: var(--s-1);
+    list-style: none;
+    background: var(--paper);
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-card);
+  }
+  .region-select__link {
+    display: block;
+    padding: var(--s-2) var(--s-3);
+    color: var(--ink-2);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .region-select__link:hover,
+  .region-select__link:focus-visible {
+    background: var(--paper-2);
+    color: var(--ink);
+  }
+  .region-select__link[aria-current='true'] {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .region-select__chevron {
+      transition: transform var(--dur) var(--ease);
+    }
+  }
+</style>

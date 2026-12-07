@@ -1,0 +1,30 @@
+---
+// An author in the authors list: picture (initials without one), name, role, the bio's first paragraph and how many
+// articles they wrote here.
+import Img from '../ui/Img.astro';
+import { upload } from '../../lib/article/uploads';
+import { authorPath } from '../../lib/paths';
+import type { Author } from '../../lib/article';
+import { aroundName, NAME_HERE } from '../ui/text';
+import { useT } from '../../i18n';
+
+interface Props {
+  author: Author;
+  count: number;
+}
+const { author, count } = Astro.props;
+const t = useT(Astro.currentLocale);
+const { name, role, bio, avatar } = author.data;
+const [postsBefore, postsAfter] = aroundName(t('article.allPostsBy', { name: NAME_HERE }));
+const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+---
+<li class="acard">
+  <div class="acard__pic" aria-hidden="true">{upload(avatar) ? <Img image={{ src: avatar!, decorative: true }} width={96} /> : <span>{initials}</span>}</div>
+  <div class="acard__text">
+    <h3 class="acard__name"><a href={authorPath(author.id)} data-no-lc translate="no">{name}</a></h3>
+    {role && <p class="acard__role">{role}</p>}
+    {bio && <p class="acard__bio">{bio.split(/\n\s*\n/)[0]}</p>}
+    <p class="acard__count mono-label">{t(count === 1 ? 'article.postCountOne' : 'article.postCount', { n: count })}</p>
+    <a class="arrow-link" href={authorPath(author.id)} data-no-lc><span>{postsBefore}<span translate="no">{name.split(' ')[0]}</span>{postsAfter}</span></a>
+  </div>
+</li>

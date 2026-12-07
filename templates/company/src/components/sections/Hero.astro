@@ -1,0 +1,123 @@
+---
+// The page's opener: an optional announcement chip, the page's h1, a lead, buttons and the site's trust words, with a
+// picture. Split (the default when there is a picture): the words on the left, the picture on the right. Stack: the
+// words, then the picture under them. The first button is the page's main call to action and opens the booking dialog.
+import Button from '../ui/Button.astro';
+import Chip from '../ui/Chip.astro';
+import Img from '../ui/Img.astro';
+import TrustList from '../cta/TrustList.astro';
+import { siteSettings } from '../../lib/settings';
+import { buttonProps, type SectionProps } from './plan';
+import type { SectionOf } from '../../lib/schema/sections';
+
+export interface Props extends SectionProps<SectionOf<'hero'>> {
+  /** the heading's level: h1 on a page (the default); a style guide that shows a hero among other sections uses h2 */
+  level?: 'h1' | 'h2';
+}
+const { section, id, b, level: H = 'h1' } = Astro.props;
+const site = await siteSettings();
+const split = (section.variant ?? (section.image ? 'split' : 'stack')) === 'split' && !!section.image;
+const [first, ...rest] = section.buttons;
+---
+<div class:list={['hero', { 'hero--split': split }]}>
+  <div class="hero__grid">
+    <div class="hero__main">
+      {section.chip && <Chip label={section.chip.label} action={section.chip.action} href={section.chip.href} />}
+      {section.eyebrow && <p class="mono-label hero__eyebrow" set:html={section.eyebrow} {...b('eyebrow')} />}
+      <H class="display hero__title" id={id} set:html={section.heading} {...b('heading')} />
+      {section.lead && <div class="hero__lead" set:html={section.lead} {...b('lead', 'rich')} />}
+      {section.buttons.length > 0 && (
+        <div class="btn-row hero__cta" {...b('buttons', 'list')}>
+          {first && <Button {...buttonProps(first, site)} cta="hero" field={b.path('buttons', 0)}>{first.text}</Button>}
+          {rest.map((btn, i) => <Button {...buttonProps(btn, site)} variant="secondary" field={b.path('buttons', i + 1)}>{btn.text}</Button>)}
+        </div>
+      )}
+      {section.trust && first && <TrustList class="hero__trust" />}
+    </div>
+    {section.image && (
+      <figure class="frame hero__media">
+        <Img image={section.image} priority width={640} field={b.path('image')} />
+      </figure>
+    )}
+  </div>
+</div>
+
+<style>
+  .hero {
+    padding: var(--s-4) 0 var(--s-2);
+  }
+  .hero__main > :global(.chip) {
+    margin-bottom: var(--s-6);
+  }
+  .hero__eyebrow {
+    margin-bottom: var(--s-4);
+  }
+  .hero__title {
+    max-width: 16em;
+  }
+  .hero__lead {
+    margin-top: var(--s-5);
+    color: var(--muted);
+    font-size: 1.125rem;
+    line-height: 1.6;
+    max-width: 36em;
+  }
+  .hero__lead :global(p + p) {
+    margin-top: 0.8em;
+  }
+  .hero__cta {
+    margin-top: var(--s-6);
+  }
+  .hero__main > :global(.hero__trust) {
+    margin-top: var(--s-5);
+  }
+  .hero__media {
+    margin-top: var(--s-7);
+    overflow: hidden;
+  }
+  .hero__media :global(img) {
+    width: 100%;
+    height: auto;
+  }
+  .hero--split .hero__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: var(--s-8);
+    align-items: center;
+  }
+  .hero--split .hero__media {
+    margin-top: 0;
+    box-shadow: var(--shadow-pop);
+  }
+  .hero--split .hero__title {
+    font-size: clamp(2.5rem, 1.6rem + 2.4vw, 3.75rem);
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+    max-width: 11em;
+  }
+  .hero--split .hero__lead {
+    margin-top: var(--s-6);
+    font-size: 1.25rem;
+    line-height: 1.55;
+    color: var(--ink-2);
+    max-width: 30em;
+  }
+  @media (max-width: 1000px) {
+    .hero--split .hero__grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s-6);
+    }
+  }
+  @media (max-width: 600px) {
+    .hero--split .hero__title {
+      font-size: 2rem;
+    }
+    .hero--split .hero__lead {
+      margin-top: var(--s-3);
+      font-size: 1.0625rem;
+    }
+    .hero__cta :global(.btn) {
+      min-height: 44px;
+    }
+  }
+</style>

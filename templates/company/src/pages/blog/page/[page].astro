@@ -1,0 +1,27 @@
+---
+// /blog/page/2/ and later: the rest of the article list.
+import BlogListLayout from '../../../layouts/BlogListLayout.astro';
+import { livePosts, topicMap } from '../../../lib/article';
+import { pageCount, pageSlice } from '../../../lib/article/pages';
+import { blogPath } from '../../../lib/paths';
+import { useT } from '../../../i18n';
+
+export async function getStaticPaths() {
+  const total = pageCount((await livePosts()).length);
+  return Array.from({ length: total - 1 }, (_, i) => ({ params: { page: String(i + 2) } }));
+}
+const page = Number(Astro.params.page);
+const t = useT(Astro.currentLocale);
+const [posts, topics] = await Promise.all([livePosts(), topicMap()]);
+const title = t('article.allPostsPage', { n: page });
+---
+<BlogListLayout
+  seo={{ title: `${t('article.blogSeoTitle')}: ${t('article.page', { n: page })}`, description: t('article.blogSeoDescription'), breadcrumbTitle: title }}
+  title={t('article.blogTitle')}
+  posts={pageSlice(posts, page)}
+  topics={topics}
+  current={page}
+  total={pageCount(posts.length)}
+  href={blogPath}
+  listTitle={title}
+/>

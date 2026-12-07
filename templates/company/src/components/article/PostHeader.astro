@@ -1,0 +1,44 @@
+---
+// The top of an article: the disclosure line (when there is one), the title, the byline row (author with their
+// picture linked to their page, the date, the update, the reading time, the topic) and the cover.
+import Img from '../ui/Img.astro';
+import { authorPath, localeOfAstro } from '../../lib/paths';
+import { formatDate, wasUpdated, type Author, type Post, type Topic } from '../../lib/article';
+import { upload } from '../../lib/article/uploads';
+import { useT } from '../../i18n';
+
+interface Props {
+  post: Post;
+  author?: Author;
+  topic: Topic;
+  minutes: number;
+}
+const { post, author, topic, minutes } = Astro.props;
+const t = useT(Astro.currentLocale);
+const d = post.data;
+const locale = localeOfAstro(Astro.currentLocale).code;
+const updated = wasUpdated(post);
+const initials = author?.data.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+---
+<header class="post__head" data-post-head>
+  {d.disclosure && <p class="post__disclosure">{d.disclosure}</p>}
+  <h1 class="post__title">{d.title}</h1>
+  <div class="post__meta sep-row">
+    {author && (
+      <a class="post__author" href={authorPath(author.id)} data-no-lc>
+        <span class="post__avatar" aria-hidden="true">{upload(author.data.avatar) ? <Img image={{ src: author.data.avatar!, decorative: true }} width={28} /> : initials}</span>
+        <span translate="no">{author.data.name}</span>
+      </a>
+    )}
+    <span>{t('article.published')} <time datetime={d.date.toISOString()}>{formatDate(d.date, locale)}</time></span>
+    {updated && <span>{t('article.updated')} <time datetime={d.modified!.toISOString()}>{formatDate(d.modified!, locale)}</time></span>}
+    <span>{t('article.minRead', { n: minutes })}</span>
+    <a class="tag sep-row__bare" href={topic.data.path} data-no-lc>{topic.data.title}</a>
+  </div>
+  {updated && d.updatedNote && <p class="post__note">{d.updatedNote}</p>}
+  {d.cover && (
+    <figure class="frame post__cover">
+      <Img image={{ ...d.cover, alt: d.cover.alt || d.title }} priority width={960} />
+    </figure>
+  )}
+</header>

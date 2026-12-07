@@ -1,0 +1,50 @@
+---
+// The site's proof lines (settings: trust), each with a tick. The tick takes its colour from --trust-tick, so a dark
+// box can set a lighter green; the text takes the colour of the place it sits in.
+import Icon from '../ui/Icon.astro';
+import { siteSettings } from '../../lib/settings';
+import { useT } from '../../i18n';
+
+/** The site's proof lines (settings: trust), each with a tick. */
+export interface Props { class?: string }
+const { class: className } = Astro.props;
+const site = await siteSettings();
+const t = useT(Astro.currentLocale);
+---
+{site.trust.length > 0 && (
+  <ul class:list={['trust-list', className]} role="list" aria-label={t('cta.trustLabel')}>
+    {site.trust.map((line) => <li><Icon name="check" size={14} />{line}</li>)}
+  </ul>
+)}
+
+<style>
+  .trust-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2) var(--s-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-small);
+    line-height: 1.4;
+  }
+  .trust-list li {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+  }
+  .trust-list li::before {
+    content: none;
+  }
+  .trust-list li::marker {
+    content: none;
+  }
+  .trust-list :global(svg) {
+    flex: none;
+    position: relative;
+    top: 2px;
+    color: var(--trust-tick, var(--ok-ink));
+  }
+</style>

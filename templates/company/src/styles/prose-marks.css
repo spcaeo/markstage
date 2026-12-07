@@ -1,0 +1,68 @@
+.prose .mark {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  margin-right: 2px;
+  vertical-align: -4px;
+  border-radius: 50%;
+  background: center / 12px no-repeat;
+}
+/* a heading's text is trimmed (finish-html.ts tidyHeadings), so the gap after a mark is drawn here */
+.prose :is(h2, h3, h4) > .mark {
+  margin-right: 0.3em;
+}
+.prose .mark--yes {
+  background-color: var(--ok-tint);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 8.5 3 3 6-7' fill='none' stroke='%230a7a3c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.prose .mark--no {
+  background-color: var(--danger-tint);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4.5 4.5 7 7m0-7-7 7' fill='none' stroke='%23c4231b' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.prose .mark--part {
+  background-color: var(--warn-tint);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8h8' fill='none' stroke='%23a34d00' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.prose .mark--warn {
+  background-color: var(--warn-tint);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 4v5m0 3h.01' fill='none' stroke='%23a34d00' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+/* emoji in article text drawn as Lucide icons (components/article/emoji.ts) */
+.prose .emo {
+  display: inline-flex;
+  margin-right: 2px;
+  vertical-align: -3px;
+  color: var(--accent);
+}
+.prose .stars {
+  display: inline-flex;
+  gap: 1px;
+  vertical-align: -2px;
+}
+.prose .stars .star--on {
+  color: var(--star-ink);
+  fill: var(--star-fill);
+}
+.prose .stars .star--off {
+  color: var(--faint);
+}
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+:is(.prose, .prose > :where(section)) > table {
+  display: block;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+}
+.prose th,
+.prose td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  min-width: 120px;
+}

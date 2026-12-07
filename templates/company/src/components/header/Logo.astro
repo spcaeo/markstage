@@ -1,0 +1,42 @@
+---
+// The site's logo: a small mark and the site's name as a wordmark. The name comes from the site settings; the mark is a
+// plain square with a notch, drawn here in the brand colours so it follows both themes. To use your own logo, replace
+// this file's body with an <img> (a light and a dark copy) and keep the link and the name's text (the link's name for
+// a screen reader). The name is marked translate="no": a regional copy never respells it ("Color Lab" stays as written).
+import { siteSettings } from '../../lib/settings';
+
+export interface Props {
+  /** the address of the home page for this copy of the site */
+  href?: string;
+  class?: string;
+}
+const { href = '/', class: className } = Astro.props;
+const site = await siteSettings();
+---
+<a class:list={['logo', className]} href={href}>
+  <svg class="logo__mark" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+    <rect x="1" y="1" width="26" height="26" rx="3" fill="var(--accent)" />
+    <path d="M8 20V8h5.5a4 4 0 0 1 0 8H8" fill="none" stroke="var(--on-accent)" stroke-width="2.4" stroke-linecap="square" />
+    <rect x="17" y="17" width="4" height="4" fill="var(--on-accent)" />
+  </svg>
+  <span class="logo__word" translate="no">{site.name}</span>
+</a>
+
+<style>
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ink);
+  }
+  .logo__mark {
+    flex: none;
+  }
+  .logo__word {
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    white-space: nowrap;
+  }
+</style>

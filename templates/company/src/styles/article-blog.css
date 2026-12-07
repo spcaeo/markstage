@@ -1,0 +1,395 @@
+/* Lists of articles: the post card and its grid, the heading band of a list or a topic, the authors' cards and
+   profile, and pagination. Used by the blog list, topic hubs, author pages and "Read next" under an article. */
+
+/* ---------- post cards ---------- */
+.pcards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-4);
+  margin: var(--s-5) 0 var(--s-4);
+  padding: 0;
+  list-style: none;
+}
+.pcard {
+  margin: 0;
+}
+.pcard > a {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  overflow: hidden;
+  color: var(--ink);
+  text-decoration: none;
+  transition:
+    transform var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+}
+.pcard > a:hover,
+.pcard > a:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--accent-tint-2);
+  box-shadow: var(--shadow-lift);
+}
+.pcard__cover {
+  display: block;
+  aspect-ratio: 1200 / 630;
+  overflow: hidden;
+  background: var(--paper-2);
+}
+.pcard__cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 600ms var(--ease);
+}
+.pcard > a:hover .pcard__cover img {
+  transform: scale(1.04);
+}
+.pcard__blank {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--faint);
+}
+.pcard__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--s-4);
+}
+.pcard__topic {
+  color: var(--accent-deep);
+}
+.pcard__title {
+  font-size: 1.0625rem;
+  font-weight: 550;
+  line-height: 1.35;
+}
+.pcard__excerpt {
+  font-size: var(--fs-small);
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.pcard__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: var(--s-2);
+}
+.pcard__meta {
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--fs-mono-xs);
+}
+.pcard__go {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--paper-2);
+  color: var(--ink-2);
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+.pcard > a:hover .pcard__go,
+.pcard > a:focus-visible .pcard__go {
+  background: var(--accent);
+  color: var(--on-accent);
+  transform: rotate(45deg);
+}
+.reveal-on .pcard[data-reveal] {
+  transition-delay: calc(var(--i, 0) * 70ms);
+}
+/* the wide lead card of a topic: the cover beside the words */
+.pcards--lead {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pcard--lead > a {
+  flex-direction: row;
+}
+.pcard--lead .pcard__cover {
+  flex: 1.1;
+  aspect-ratio: auto;
+  min-height: 260px;
+}
+.pcard--lead .pcard__body {
+  flex: 1;
+  justify-content: center;
+  gap: var(--s-3);
+  padding: var(--s-6);
+}
+.pcard--lead .pcard__title {
+  font-size: clamp(1.375rem, 1.1rem + 1vw, 1.875rem);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-display);
+}
+.pcard--lead .pcard__foot {
+  margin-top: var(--s-3);
+}
+@media (max-width: 860px) {
+  .pcards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pcard--lead > a {
+    flex-direction: column;
+  }
+  .pcard--lead .pcard__cover {
+    min-height: 0;
+    aspect-ratio: 1200 / 630;
+  }
+}
+@media (max-width: 560px) {
+  .pcards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pcard > a,
+  .pcard__cover img,
+  .pcard__go {
+    transition: none;
+  }
+  .pcard > a:hover,
+  .pcard > a:hover .pcard__cover img,
+  .pcard > a:hover .pcard__go {
+    transform: none;
+  }
+}
+
+/* ---------- the heading band of a list, a topic or an author ---------- */
+.lhead-band {
+  padding-top: 0;
+}
+.lhead {
+  padding-top: var(--s-7);
+}
+.lhead > .mono-label {
+  margin-bottom: var(--s-3);
+  color: var(--accent-deep);
+}
+.lhead__intro {
+  max-width: 34em;
+  margin-top: var(--s-5);
+}
+.lhead__intro > p + p {
+  margin-top: var(--s-4);
+}
+.lhead__role {
+  margin-top: var(--s-2);
+  color: var(--muted);
+}
+.lhead .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-5);
+}
+.lhead .chips .tag:hover {
+  border-color: var(--accent);
+}
+.lhead--person {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--s-6);
+  align-items: start;
+}
+.lhead__pic {
+  display: grid;
+  place-items: center;
+  width: 120px;
+  height: 120px;
+  margin-top: var(--s-2);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-mono);
+  font-size: 24px;
+  overflow: hidden;
+  box-shadow: 0 0 0 4px var(--paper), 0 0 0 5px var(--accent-tint-2);
+}
+.lhead__pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.aprof__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-6);
+  margin: var(--s-5) 0 0;
+  padding: var(--s-4) 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.lbody__more {
+  margin-top: var(--s-7);
+}
+.lbody__all {
+  margin-top: var(--s-5);
+}
+@media (max-width: 560px) {
+  .lhead--person {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-4);
+  }
+  .lhead__pic {
+    width: 88px;
+    height: 88px;
+    font-size: 20px;
+  }
+}
+
+/* ---------- the authors' list ---------- */
+.acards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr));
+  gap: var(--s-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.acard {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: var(--s-5);
+  margin: 0;
+  padding: var(--s-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+}
+.acard__pic {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-mono);
+  font-size: 18px;
+  overflow: hidden;
+}
+.acard__pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.acard__text > * + * {
+  margin-top: var(--s-2);
+}
+.acard__name {
+  font-size: 1.1875rem;
+  font-weight: 500;
+}
+.acard__name a:hover {
+  color: var(--accent-ink);
+}
+.acard__role,
+.acard__bio {
+  font-size: var(--fs-small);
+  line-height: 1.6;
+  color: var(--muted);
+}
+.acard__count {
+  color: var(--muted);
+}
+@media (max-width: 560px) {
+  .acard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .acard__pic {
+    width: 72px;
+    height: 72px;
+  }
+}
+
+/* ---------- pagination ---------- */
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-top: var(--s-7);
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-small);
+}
+.pager__step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+.pager__step:hover {
+  color: var(--accent-ink);
+}
+.pager__step.is-off {
+  color: var(--muted);
+}
+.pager__nums {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pager__nums > li {
+  margin: 0;
+}
+.pager__num {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  color: var(--muted);
+  transition:
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+.pager__num:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.pager__num.is-current {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+/* on a phone the step shows its arrow only; the word stays for screen readers (visually hidden, not a size of 0) */
+@media (max-width: 560px) {
+  .pager__step {
+    gap: 0;
+  }
+  .pager__word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}

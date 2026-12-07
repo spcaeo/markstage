@@ -1,0 +1,130 @@
+/* The FAQ: questions written as <details> with the question in an <h3> inside <summary>. lib/article/faq.ts wraps a
+   run of them in one block with a count and "Expand all"; the same text becomes the page's FAQPage data. The strip
+   under the block ("a question we did not answer?") belongs to the calls-to-action area. */
+.prose .faq {
+  counter-reset: faq;
+  margin: var(--s-5) 0 var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  overflow: hidden;
+}
+.prose .faq__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: 12px var(--s-5);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper-2);
+  color: var(--muted);
+}
+.prose .faq__all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  transition:
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+.prose .faq__all:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.prose .faq details {
+  counter-increment: faq;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  transition: background var(--dur) var(--ease);
+}
+.prose .faq details:first-of-type {
+  border-top: 0;
+}
+.prose .faq details:last-of-type {
+  border-bottom: 0;
+}
+.prose .faq details[open] {
+  background: linear-gradient(90deg, var(--accent-tint) 0, var(--paper) 60%);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.prose .faq summary {
+  align-items: center;
+  padding: 18px var(--s-5);
+  transition: color var(--dur) var(--ease);
+}
+.prose .faq summary:hover {
+  color: var(--accent-ink);
+}
+.prose .faq summary::before {
+  content: counter(faq, decimal-leading-zero);
+  flex: none;
+  width: 2.2em;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--faint);
+}
+.prose .faq details[open] summary::before {
+  color: var(--accent-deep);
+}
+.prose .faq summary > :is(h2, h3, h4) {
+  flex: 1;
+  max-width: none;
+  text-wrap: pretty;
+}
+/* the + becomes a round button that turns into a cross */
+.prose .faq summary::after {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  font-size: 16px;
+  line-height: 1;
+  transition:
+    transform 300ms var(--ease),
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+}
+.prose .faq details[open] summary::after {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.prose .faq details > :not(summary) {
+  margin: 0;
+  padding: 0 var(--s-6) var(--s-5) calc(var(--s-5) + 2.2em * 0.857);
+  color: var(--ink-2);
+}
+.prose .faq details > :not(summary, :first-of-type) {
+  padding-top: 0;
+}
+/* smooth open and close where the browser can animate to auto height */
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    .prose .faq {
+      interpolate-size: allow-keywords;
+    }
+    .prose .faq details::details-content {
+      height: 0;
+      overflow: clip;
+      transition:
+        height 320ms var(--ease),
+        content-visibility 320ms allow-discrete;
+    }
+    .prose .faq details[open]::details-content {
+      height: auto;
+    }
+  }
+}

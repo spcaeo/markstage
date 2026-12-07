@@ -1,0 +1,167 @@
+{
+  "uri": "/services/implementation/",
+  "title": "Implementation",
+  "summary": "We set up your tools, move your data and run the first weeks alongside your team.",
+  "order": 2,
+  "seo": {
+    "title": "Implementation: set up, data moved, team using it",
+    "description": "We set up your work tools, move your data and run the first weeks next to your team. Example Co, a made-up company for the Markstage company template."
+  },
+  "published": "2026-12-07",
+  "cta": {
+    "sticky": {
+      "service": "implementation"
+    }
+  },
+  "sections": [
+    {
+      "discriminant": "hero",
+      "value": {
+        "variant": "split",
+        "eyebrow": "Implementation",
+        "heading": "Set up once, set up to last",
+        "lead": "<p>We build the boards, move your data and sit with your team through the first weeks.</p>",
+        "buttons": [
+          {
+            "text": "Book a free call",
+            "href": "/contact/",
+            "dialog": true
+          }
+        ],
+        "trust": true,
+        "image": {
+          "src": "pages/hero-board.svg",
+          "alt": "A work board with three columns of task cards"
+        }
+      }
+    },
+    {
+      "discriminant": "stats",
+      "value": {
+        "variant": "plain",
+        "eyebrow": "Example figures",
+        "heading": "What a typical first project looks like",
+        "lead": "<p>Made-up figures for the demo.</p>",
+        "items": [
+          {
+            "value": "3",
+            "label": "Example figure: teams set up in a first project"
+          },
+          {
+            "value": "5",
+            "label": "Example figure: weeks from start to handover"
+          },
+          {
+            "value": "1",
+            "label": "Example figure: owner for each board"
+          }
+        ]
+      }
+    },
+    {
+      "discriminant": "cards",
+      "value": {
+        "variant": "default",
+        "eyebrow": "What is included",
+        "heading": "From the first board to the last import",
+        "items": [
+          {
+            "icon": "layout-dashboard",
+            "title": "Boards and views",
+            "body": "<p>A small set of boards that match how each team works.</p>"
+          },
+          {
+            "icon": "database",
+            "title": "Your data, moved",
+            "body": "<p>We clean and import what you have, and check the counts with you.</p>"
+          },
+          {
+            "icon": "git-branch",
+            "title": "Simple automations",
+            "body": "<p>The few repeating steps worth automating, and no more.</p>"
+          },
+          {
+            "icon": "shield-check",
+            "title": "Access and roles",
+            "body": "<p>Who can see and change what, written down and set up.</p>"
+          },
+          {
+            "icon": "book-open",
+            "title": "A guide for each team",
+            "body": "<p>One page that says how this team uses the setup.</p>"
+          },
+          {
+            "icon": "timer",
+            "title": "A month of support",
+            "body": "<p>Questions answered within two business days after handover.</p>"
+          }
+        ]
+      }
+    },
+    {
+      "discriminant": "cards",
+      "value": {
+        "variant": "compact",
+        "eyebrow": "Works with",
+        "heading": "Things we connect",
+        "items": [
+          {
+            "icon": "mail",
+            "title": "Email"
+          },
+          {
+            "icon": "calendar",
+            "title": "Calendars"
+          },
+          {
+            "icon": "file-text",
+            "title": "Documents"
+          },
+          {
+            "icon": "table-2",
+            "title": "Spreadsheets"
+          }
+        ]
+      }
+    },
+    {
+      "discriminant": "process",
+      "value": {
+        "variant": "list",
+        "eyebrow": "Order of work",
+        "heading": "How the first weeks go",
+        "items": [
+          {
+            "title": "Set up one team",
+            "duration": "Weeks 1 and 2",
+            "body": "<p>The team that feels the pain most goes first, so the rest can learn from it.</p>"
+          },
+          {
+            "title": "Move the data",
+            "duration": "Week 3",
+            "body": "<p>We import in a test copy first, compare the counts and then move the real thing.</p>"
+          },
+          {
+            "title": "Run it together",
+            "duration": "Weeks 4 and 5",
+            "body": "<p>We join your stand-ups, fix what gets in the way and note what to teach.</p>"
+          }
+        ]
+      }
+    },
+    {
+      "discriminant": "cta",
+      "value": {
+        "heading": "Ready to set it up properly?",
+        "lead": "<p>Free 30-minute call to talk about your setup.</p>",
+        "buttons": [
+          {
+            "text": "Book a free call",
+            "href": "/contact/",
+            "dialog": true
+          }
+        ]
+      }
+    }
+  ]
+}

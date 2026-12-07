@@ -1,0 +1,53 @@
+---
+// A topic's hub: its title and words, a lead post, the topic's posts (the topic's `order` first, then newest first)
+// and a call to action.
+import type { CollectionEntry } from 'astro:content';
+import BaseLayout from './BaseLayout.astro';
+import PostCards from '../components/blog/PostCards.astro';
+import ClosingCard from '../components/cta/ClosingCard.astro';
+import { resolveCta } from '../components/cta/resolve';
+import { siteSettings } from '../lib/settings';
+import { blogPath } from '../lib/paths';
+import { inTopic, livePosts, topicMap } from '../lib/article';
+import { useT } from '../i18n';
+import '../styles/article-blog.css';
+
+interface Props { topic: CollectionEntry<'topics'> }
+const { topic } = Astro.props;
+const t = useT(Astro.currentLocale);
+const site = await siteSettings();
+const [posts, topics] = await Promise.all([livePosts(), topicMap()]);
+const own = inTopic(topic, posts);
+const [lead, ...rest] = own;
+const d = topic.data;
+---
+<BaseLayout
+  seo={{ title: d.seo.title ?? d.title, description: d.seo.description ?? d.description, ogTitle: d.seo.ogTitle, ogDescription: d.seo.ogDescription, image: d.seo.ogImage, canonical: d.seo.canonical, robots: d.seo.robots }}
+  frame="full"
+  cta={resolveCta(site, d.cta)}
+  section="blog"
+>
+  <header class="band band--flush lhead-band">
+    <div class="wrap lhead">
+      <p class="mono-label">{d.kicker ?? t('article.topicLabel')}</p>
+      <h1 class="display">{d.title}</h1>
+      {d.description && <p class="lead lhead__intro">{d.description}</p>}
+    </div>
+  </header>
+  <section class="band band--tint" aria-labelledby="topic-posts">
+    <div class="wrap">
+      <h2 class="h3" id="topic-posts">{lead ? t('article.topicStart') : t('article.topicMore')}</h2>
+      {lead ? (
+        <>
+          <PostCards posts={[lead]} topics={topics} lead />
+          {rest.length > 0 && <h2 class="h3 lbody__more">{t('article.topicMore')}</h2>}
+          {rest.length > 0 && <PostCards posts={rest} topics={topics} />}
+        </>
+      ) : <p class="lead">{t('article.noPosts')}</p>}
+      <p class="lbody__all"><a class="arrow-link" href={blogPath()}>{t('article.allPosts')}</a></p>
+    </div>
+  </section>
+  <section class="band">
+    <div class="wrap"><ClosingCard cta={resolveCta(site, d.cta)} source={`topic:${topic.id}`} /></div>
+  </section>
+</BaseLayout>

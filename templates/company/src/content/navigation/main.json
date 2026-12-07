@@ -1,0 +1,35 @@
+{
+  "primary": [
+    {
+      "label": "Services",
+      "entry": "pages/services",
+      "children": [
+        { "label": "Consulting", "entry": "pages/consulting", "desc": "A focused review and a one-page plan" },
+        { "label": "Implementation", "entry": "pages/implementation", "desc": "Set up, data moved, team using it" },
+        { "label": "Training", "entry": "pages/training", "desc": "Hands-on sessions for each role" }
+      ]
+    },
+    { "label": "About", "entry": "pages/about" },
+    { "label": "Guides", "entry": "topics/guides", "section": "guides" },
+    { "label": "Blog", "href": "/blog/", "section": "blog" }
+  ],
+  "footer": {
+    "Company": [
+      { "label": "About", "entry": "pages/about" },
+      { "label": "Contact", "entry": "pages/contact" }
+    ],
+    "Services": [
+      { "label": "Consulting", "entry": "pages/consulting" },
+      { "label": "Implementation", "entry": "pages/implementation" },
+      { "label": "Training", "entry": "pages/training" }
+    ],
+    "Read": [
+      { "label": "Guides", "entry": "topics/guides" },
+      { "label": "Blog", "href": "/blog/" }
+    ]
+  },
+  "legal": [
+    { "label": "Privacy policy", "entry": "pages/privacy" },
+    { "label": "Contact", "entry": "pages/contact" }
+  ]
+}

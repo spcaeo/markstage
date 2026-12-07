@@ -1,0 +1,54 @@
+---
+// A content picture: { src, alt, width, height } with src under src/assets/uploads/. Nothing is drawn if the file is
+// missing. A photo or drawing in PNG, JPEG or WebP becomes an AVIF and WebP <picture> (JPEG or WebP as the fallback)
+// at the width the layout shows it and at twice that for sharp screens; an SVG or a GIF is served as it is.
+// `decorative` (an icon beside its title, an avatar beside a name) draws alt="" on purpose; any other picture keeps
+// the alt text of the entry.
+import { getImage } from 'astro:assets';
+import { resolveUpload, isPassthrough, fallbackFormat } from './images';
+import { bind } from '../../lib/markstage/bind';
+
+export interface Props {
+  image?: { src: string; alt?: string; width?: number; height?: number; decorative?: boolean };
+  alt?: string;
+  /** the page's main picture, above the fold: loaded first */
+  priority?: boolean;
+  /** on the first screen but not the main picture: loaded early, no fetch priority */
+  eager?: boolean;
+  /** its width in CSS px at the widest layout */
+  width?: number;
+  sizes?: string;
+  class?: string;
+  decorative?: boolean;
+  /** Markstage: the path of this picture in the page's entry */
+  field?: string;
+}
+const MAX_DENSE_W = 1440;
+const QUALITY = { avif: 50, webp: 75, jpg: 75 } as const;
+const { image, alt, priority = false, eager = false, width, sizes, class: className, field } = Astro.props;
+const decorative = Astro.props.decorative ?? image?.decorative === true;
+const binding = bind(field, 'image');
+const meta = resolveUpload(image?.src);
+if (image?.src && !meta && import.meta.env.DEV) console.warn(`[Img] missing upload: ${image.src}`);
+const altText = decorative ? '' : (alt ?? image?.alt ?? '');
+const role = decorative ? 'presentation' : undefined;
+const loading = priority || eager ? 'eager' : 'lazy';
+
+const targetW = meta ? Math.min(width ?? meta.width, meta.width) : 0;
+const targetH = meta ? Math.round((meta.height / meta.width) * targetW) : 0;
+const widths = meta ? [...new Set([targetW, Math.min(meta.width, targetW * 2, Math.max(targetW, MAX_DENSE_W))])].sort((a, b) => a - b) : [];
+const fallback = meta && image && !isPassthrough(meta) ? await fallbackFormat(image.src, meta.format) : undefined;
+const sizesAttr = sizes ?? `(max-width: 860px) calc(100vw - 32px), ${targetW}px`;
+const variant = (format: keyof typeof QUALITY) => getImage({ src: meta!, width: targetW, height: targetH, widths, sizes: sizesAttr, format, quality: QUALITY[format] });
+const picture = fallback ? await Promise.all([variant('avif'), variant('webp'), variant(fallback)]) : undefined;
+---
+{meta && isPassthrough(meta) && (
+  <img class={className} src={meta.src} alt={altText} role={role} width={targetW} height={targetH} loading={loading} decoding="async" fetchpriority={priority ? 'high' : undefined} {...binding} />
+)}
+{picture && (
+  <picture {...binding}>
+    <source srcset={picture[0].srcSet.attribute} type="image/avif" sizes={sizesAttr} />
+    <source srcset={picture[1].srcSet.attribute} type="image/webp" sizes={sizesAttr} />
+    <img class={className} src={picture[2].src} srcset={picture[2].srcSet.attribute} alt={altText} role={role} sizes={sizesAttr} loading={loading} fetchpriority={priority ? 'high' : 'auto'} decoding="async" width={targetW} height={targetH} />
+  </picture>
+)}

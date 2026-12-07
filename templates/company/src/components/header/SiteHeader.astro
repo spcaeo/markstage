@@ -1,0 +1,283 @@
+---
+// The top menu of every page: the logo (it is Home), the main menu with its drop-downs, the theme switch and the
+// "Book a call" button. The menu is content (src/content/navigation/main.json, "Site menus" in Markstage): an item with
+// an `entry` links to that page (settings.ts has turned it into an address), one with `href` to an address, and one with
+// neither is a heading with no link of its own. Below 1100px
+// the menu folds behind a Menu button (client.ts); without JavaScript it stays open under the bar.
+// "Book a call" is a call to action (data-cta): it opens the booking dialog; the contact page address is its fallback.
+import Icon from '../ui/Icon.astro';
+import Logo from './Logo.astro';
+import ThemeSwitch from '../theme/ThemeSwitch.astro';
+import { siteSettings, siteMenus } from '../../lib/settings';
+import { useT } from '../../i18n';
+import { basePath } from '../../lib/paths';
+import { isCurrent, type MenuItem } from './nav';
+
+export interface Props {
+  path: string;
+  section?: string;
+}
+const { path, section } = Astro.props;
+const site = await siteSettings();
+const menus = await siteMenus();
+const t = useT(Astro.currentLocale);
+const items = menus.primary as MenuItem[];
+const current = (item: MenuItem) => isCurrent(item, path, section);
+const ariaCurrent = (item: MenuItem) => (!current(item) ? undefined : item.href && basePath(path) === item.href ? 'page' : 'true');
+// one item is marked in the bar: a link that is current wins over a drop-down that holds the same page
+const topCurrent = items.some((i) => !i.children?.length && current(i));
+const groupCurrent = (item: MenuItem) => !topCurrent && (item.children?.some((c) => current(c)) ?? false);
+---
+<header class="sitehead" data-sitehead>
+  <div class="wrap sitehead__bar">
+    <Logo class="sitehead__logo" href="/" />
+    <button class="sitehead__toggle" type="button" aria-expanded="false" aria-controls="sitehead-menu" data-sitehead-toggle>
+      <Icon name="menu" size={16} /><span>{t('chrome.menu')}</span>
+    </button>
+    <div class="sitehead__menu" id="sitehead-menu" data-sitehead-menu>
+      <nav class="sitehead__nav" aria-label={t('chrome.mainMenu')}>
+        <ul class="sitehead__list" role="list">
+          {items.map((item) =>
+            item.children?.length ? (
+              <li class="sitehead__item">
+                <details class="sitehead__group" data-sitehead-group>
+                  <summary class:list={['sitehead__link', { 'is-current': groupCurrent(item) }]}>
+                    {item.label}<Icon name="chevron-down" size={14} class="sitehead__chev" />
+                  </summary>
+                  <ul class="sitehead__sub" role="list">
+                    {item.children.map((c) => (
+                      <li>
+                        {c.href ? (
+                          <a class:list={['sitehead__sublink', { 'is-current': current(c) }]} href={c.href} aria-current={ariaCurrent(c)}>
+                            <span class="sitehead__subname">{c.label}</span>
+                            {c.desc ? <span class="sitehead__subdesc">{c.desc}</span> : null}
+                          </a>
+                        ) : (
+                          <span class="sitehead__sublink">
+                            <span class="sitehead__subname">{c.label}</span>
+                            {c.desc ? <span class="sitehead__subdesc">{c.desc}</span> : null}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </li>
+            ) : (
+              <li class="sitehead__item">
+                {item.href ? (
+                  <a class:list={['sitehead__link', { 'is-current': current(item) }]} href={item.href} aria-current={ariaCurrent(item)}>{item.label}</a>
+                ) : (
+                  <span class="sitehead__link">{item.label}</span>
+                )}
+              </li>
+            ),
+          )}
+        </ul>
+      </nav>
+      <div class="sitehead__end">
+        <ThemeSwitch id="head" compact />
+        <a class="btn btn--primary sitehead__book" href={site.booking.contactPath} data-cta="" data-cta-source="header">
+          <span class="btn__icon" aria-hidden="true"><Icon name="calendar" size={16} /></span>
+          <span>{t('chrome.book')}</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<style>
+  .sitehead {
+    position: relative;
+    z-index: 60;
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .sitehead__bar {
+    display: flex;
+    align-items: center;
+    gap: var(--s-6);
+    min-height: 72px;
+  }
+  .sitehead__bar :global(.sitehead__logo) {
+    flex: none;
+  }
+  .sitehead__menu {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    gap: var(--s-5);
+  }
+  .sitehead__nav {
+    flex: 1;
+  }
+  .sitehead__list,
+  .sitehead__sub {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .sitehead__list {
+    display: flex;
+    align-items: center;
+    gap: var(--s-1) var(--s-5);
+  }
+  .sitehead__item {
+    position: relative;
+  }
+  .sitehead__link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 0;
+    font-size: 15px;
+    line-height: 1.4;
+    color: var(--muted);
+    cursor: pointer;
+    list-style: none;
+    transition: color var(--dur) var(--ease);
+  }
+  .sitehead__link::-webkit-details-marker {
+    display: none;
+  }
+  .sitehead__link:hover,
+  .sitehead__group[open] > .sitehead__link {
+    color: var(--ink);
+  }
+  .sitehead__link.is-current {
+    color: var(--ink);
+  }
+  /* the current item: a small accent square under the word */
+  .sitehead__link.is-current::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -2px;
+    width: 6px;
+    height: 6px;
+    margin-left: -3px;
+    background: var(--accent);
+  }
+  .sitehead__link :global(.sitehead__chev) {
+    color: var(--faint);
+    transition: transform var(--dur) var(--ease);
+  }
+  .sitehead__group[open] > .sitehead__link :global(.sitehead__chev) {
+    transform: rotate(180deg);
+  }
+  .sitehead__sub {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: -18px;
+    z-index: 70;
+    display: grid;
+    min-width: 300px;
+    padding: var(--s-2);
+    border: 1px solid var(--line);
+    background: var(--paper);
+    box-shadow: var(--shadow-card);
+  }
+  .sitehead__sublink {
+    position: relative;
+    display: block;
+    padding: 9px 12px 9px 22px;
+    font-size: var(--fs-small);
+    line-height: 1.35;
+    color: var(--ink-2);
+    transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+  }
+  .sitehead__sublink:hover {
+    background: var(--tint-hover);
+    color: var(--ink);
+  }
+  .sitehead__sublink.is-current {
+    color: var(--ink);
+    font-weight: 550;
+  }
+  .sitehead__subname {
+    display: block;
+  }
+  .sitehead__subdesc {
+    display: block;
+    max-width: 26em;
+    margin-top: 2px;
+    font-size: var(--fs-xs);
+    line-height: 1.4;
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .sitehead__sublink.is-current::before {
+    content: '';
+    position: absolute;
+    left: 9px;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    margin-top: -3px;
+    background: var(--accent);
+  }
+  .sitehead__end {
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
+  }
+  .sitehead__book {
+    padding-right: var(--s-4);
+  }
+  .sitehead__toggle {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    min-height: 44px;
+    padding: 0 var(--s-3);
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius);
+    background: var(--paper);
+    font-size: var(--fs-small);
+  }
+
+  /* narrow windows: the menu folds behind the Menu button and opens as a panel under the bar */
+  @media (max-width: 1100px) {
+    :global(.menu-ready) .sitehead__toggle {
+      display: inline-flex;
+    }
+    .sitehead__bar {
+      flex-wrap: wrap;
+      gap: var(--s-3);
+    }
+    .sitehead__menu {
+      flex: 1 1 100%;
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--s-4);
+      padding-bottom: var(--s-5);
+    }
+    :global(.menu-ready) .sitehead__menu:not(.is-open) {
+      display: none;
+    }
+    .sitehead__list {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .sitehead__link.is-current::after {
+      left: -14px;
+      bottom: auto;
+      top: 50%;
+      margin: -3px 0 0;
+    }
+    .sitehead__sub {
+      position: static;
+      min-width: 0;
+      padding: 0 0 0 var(--s-3);
+      border: 0;
+      border-left: 1px solid var(--line);
+      box-shadow: none;
+    }
+    .sitehead__end {
+      flex-wrap: wrap;
+      justify-content: space-between;
+    }
+  }
+</style>

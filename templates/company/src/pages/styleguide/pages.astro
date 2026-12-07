@@ -1,0 +1,125 @@
+---
+// The pages area's style guide: the button variants, the chip, an avatar and a copy and open pair, and each section kind
+// once. Each kind is drawn from its first real use in the demo pages (the topic list is preferred for the page list,
+// since a style guide has no child pages), so this page holds no demo words of its own. Kept out of search.
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Button from '../../components/ui/Button.astro';
+import Chip from '../../components/ui/Chip.astro';
+import Avatar from '../../components/ui/Avatar.astro';
+import CopyOpen from '../../components/ui/CopyOpen.astro';
+import PlainSections from '../../components/sections/PlainSections.astro';
+import Hero from '../../components/sections/Hero.astro';
+import { sectionBinder } from '../../lib/markstage/bind';
+import { isLive } from '../../lib/live';
+import { siteSettings } from '../../lib/settings';
+import { useT } from '../../i18n';
+import { SECTION_KINDS, type Section } from '../../lib/schema/sections';
+
+const t = useT(Astro.currentLocale);
+const site = await siteSettings();
+const pages = (await getCollection('pages', isLive)).sort((a, b) => a.data.uri.localeCompare(b.data.uri));
+const uses = pages.flatMap((p) => p.data.sections.map((s) => ({ s, page: p.data.title })));
+const sample = (kind: (typeof SECTION_KINDS)[number]) => {
+  const all = uses.filter((u) => u.s.kind === kind);
+  return all.find((u) => u.s.kind === 'page-list' && u.s.source === 'topic') ?? all[0];
+};
+const samples = SECTION_KINDS.map((kind) => ({ kind, use: sample(kind) })).filter((x) => x.use);
+---
+<BaseLayout seo={{ title: t('sections.styleguideTitle'), description: t('sections.styleguideLead'), robots: ['noindex'] }} frame="plain">
+  <div class="sg">
+    <header class="sg__head">
+      <h1 class="display">{t('sections.styleguideTitle')}</h1>
+      <p class="sg__lead">{t('sections.styleguideLead')}</p>
+    </header>
+
+    <section class="sg__block" aria-labelledby="sg-buttons">
+      <h2 class="h2" id="sg-buttons">{t('sections.styleguideButtons')}</h2>
+      <p class="sg__lead">{t('sections.styleguideButtonsLead')}</p>
+      <div class="btn-row">
+        <Button href={site.booking.contactPath} dialog cta="styleguide">{t('sections.styleguideBtnPrimary')}</Button>
+        <Button href={site.booking.contactPath} variant="on-dark" dialog cta="styleguide" class="sg__ondark">{t('sections.styleguideBtnOnDark')}</Button>
+        <Button href="/services/" variant="secondary">{t('sections.styleguideBtnSecondary')}</Button>
+        <Button href="/services/" variant="ghost">{t('sections.styleguideBtnGhost')}</Button>
+      </div>
+    </section>
+
+    <section class="sg__block" aria-labelledby="sg-chips">
+      <h2 class="h2" id="sg-chips">{t('sections.styleguideChips')}</h2>
+      <p class="sg__lead">{t('sections.styleguideChipsLead')}</p>
+      <div class="sg__row">
+        <Chip label={t('sections.styleguideChipLabel')} action={t('sections.styleguideChipAction')} href="/guides/" />
+        <span class="sg__person"><Avatar name={t('sections.styleguidePerson')} size={40} /><span>{t('sections.styleguidePerson')}</span></span>
+        <CopyOpen value="/services/" open="/services/" label={t('sections.styleguideAddress')} />
+      </div>
+    </section>
+
+    <section class="sg__block" aria-labelledby="sg-kinds">
+      <h2 class="h2" id="sg-kinds">{t('sections.styleguideSections')}</h2>
+      <p class="sg__lead">{t('sections.styleguideSectionsLead')}</p>
+      {samples.map(({ kind, use }) => (
+        <article class="sg__sample" data-sample={kind}>
+          <h3 class="sg__kind mono-label"><span>{t('sections.styleguideKind')}</span> <code>{kind}</code> · {use!.page}</h3>
+          <div class="sg__stage">
+            {kind === 'hero' ? (
+              <section class="plain-sec" data-kind="hero"><Hero section={use!.s as Section & { kind: 'hero' }} index={0} b={sectionBinder(0)} level="h2" /></section>
+            ) : (
+              <PlainSections sections={[use!.s]} />
+            )}
+          </div>
+        </article>
+      ))}
+    </section>
+  </div>
+</BaseLayout>
+
+<style is:global>
+  /* the guide uses the full width of the wrap, not the reading column */
+  .page-frame__column:has(.sg) {
+    max-width: calc(var(--wrap-w) + 2 * var(--wrap-pad));
+  }
+</style>
+<style>
+  .sg {
+    display: grid;
+    gap: var(--s-8);
+  }
+  .sg__lead {
+    margin-top: var(--s-3);
+    max-width: 40em;
+    color: var(--muted);
+  }
+  .sg__block > .btn-row,
+  .sg__block > .sg__row {
+    margin-top: var(--s-5);
+  }
+  .sg__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-5);
+  }
+  .sg__person {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-3);
+  }
+  .sg__ondark {
+    box-shadow: 0 0 0 1px var(--line-2);
+  }
+  .sg__sample {
+    margin-top: var(--s-6);
+  }
+  .sg__kind {
+    margin-bottom: var(--s-3);
+  }
+  .sg__kind span {
+    color: var(--faint);
+  }
+  .sg__stage {
+    padding: var(--s-6);
+    border: 1px dashed var(--line-2);
+    background: var(--paper);
+    overflow: hidden;
+  }
+</style>

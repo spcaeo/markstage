@@ -1,0 +1,7 @@
+node_modules/
+dist/
+dist-private/
+.astro/
+.astro-cache/
+.markstage/
+.DS_Store

@@ -1,0 +1,24 @@
+---
+// The style guide's twin for a page that turns the exit popup off (`exit: false`): the tests check that it draws no
+// popup at all. Nothing else differs.
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { resolveCta } from '../../components/cta/resolve';
+import { siteSettings } from '../../lib/settings';
+
+const site = await siteSettings();
+const cta = resolveCta(site, { exit: false });
+---
+<BaseLayout seo={{ title: 'Calls to action: a page without the exit popup', robots: ['noindex'] }} frame="plain" cta={cta}>
+  <h1>A page without the exit popup</h1>
+  <p>Its call-to-action settings say `exit: false`.</p>
+  <div class="sg-fill"><p>Scroll room.</p></div>
+</BaseLayout>
+
+<style>
+  .sg-fill {
+    display: grid;
+    place-items: center;
+    min-height: 300vh;
+    color: var(--muted);
+  }
+</style>

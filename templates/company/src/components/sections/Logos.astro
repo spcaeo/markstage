@@ -1,0 +1,111 @@
+---
+// Client or partner marks. Each is a picture; a mark without one is drawn as its name in a wordmark style, so a list
+// of names works before any logo exists. Row (default): one line across the band under its label. Grid: a hairline
+// grid of cells with the heading beside it.
+import Img from '../ui/Img.astro';
+import SectionHead from './SectionHead.astro';
+import { levels, type SectionProps } from './plan';
+import type { SectionOf } from '../../lib/schema/sections';
+
+export interface Props extends SectionProps<SectionOf<'logos'>> {}
+const { section, id, b } = Astro.props;
+const grid = section.variant === 'grid';
+const { head } = levels(section);
+// each cell is translate="no": client names are names, and a regional copy never respells them or their picture's alt text
+---
+<div class:list={['logos-wrap', { 'logos-wrap--grid': grid }]}>
+  <SectionHead eyebrow={section.eyebrow} heading={section.heading} lead={section.lead} id={id} level={head} b={b} />
+  {section.items.length > 0 && (
+    <ul class:list={['logos', { 'logos--grid': grid }]} role="list" data-reveal {...b('items', 'list')}>
+      {section.items.map((item, i) => (
+        <li class="logos__cell" translate="no">
+          {item.image ? <Img image={{ ...item.image, alt: item.image.alt || item.name }} width={160} field={b.path(`items.${i}.image`)} /> : <span class="logos__word" {...b(`items.${i}.name`)}>{item.name}</span>}
+        </li>
+      ))}
+    </ul>
+  )}
+</div>
+
+<style>
+  .logos-wrap {
+    display: grid;
+    gap: var(--s-6);
+  }
+  .logos {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-5) var(--s-6);
+  }
+  .logos__cell {
+    display: flex;
+    align-items: center;
+  }
+  .logos__cell :global(img) {
+    height: 32px;
+    width: auto;
+    max-width: 160px;
+    object-fit: contain;
+    filter: grayscale(1);
+    opacity: 0.8;
+    transition: filter var(--dur) var(--ease), opacity var(--dur) var(--ease);
+  }
+  .logos__cell:hover :global(img) {
+    filter: none;
+    opacity: 1;
+  }
+  /* the marks are one-colour dark drawings: in the dark theme they turn white, never dark on dark */
+  :global(html[data-theme='dark']) .logos__cell :global(img) {
+    filter: grayscale(1) invert(1);
+    opacity: 0.85;
+  }
+  :global(html[data-theme='dark']) .logos__cell:hover :global(img) {
+    opacity: 1;
+  }
+  .logos__word {
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--muted);
+  }
+
+  .logos-wrap--grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    gap: var(--s-6) var(--s-9);
+    align-items: center;
+  }
+  .logos--grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    border-top: 1px solid var(--line);
+    border-left: 1px solid var(--line);
+  }
+  .logos--grid .logos__cell {
+    justify-content: center;
+    min-height: 96px;
+    padding: var(--s-4) var(--s-5);
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  @media (max-width: 1000px) {
+    .logos-wrap--grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .logos--grid .logos__cell :global(img) {
+    max-width: 100%;
+  }
+  @media (max-width: 560px) {
+    .logos {
+      justify-content: flex-start;
+    }
+    .logos--grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

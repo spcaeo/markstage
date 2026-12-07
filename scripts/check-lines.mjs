@@ -1,4 +1,4 @@
-// No source file over 1000 lines (project rule). Checks packages/, examples/ and scripts/ (not node_modules or
+// No source file over 1000 lines (project rule). Checks packages/, examples/, templates/ and scripts/ (not node_modules or
 // build output); exits 1 and lists the files that are too long.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,7 +20,7 @@ function* files(dir) {
 
 const long = [];
 let n = 0;
-for (const top of ['packages', 'examples', 'scripts', 'docs']) {
+for (const top of ['packages', 'examples', 'templates', 'scripts', 'docs']) {
   if (!fs.existsSync(path.join(root, top))) continue;
   for (const f of files(path.join(root, top))) {
     n++;

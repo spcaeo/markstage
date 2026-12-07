@@ -1,0 +1,77 @@
+---
+// A numbered reference list: the documents a page's claims rest on. Each entry has a linked title, an optional line on
+// what it supports, and its address with copy and open icons.
+import CopyOpen from '../ui/CopyOpen.astro';
+import SectionHead from './SectionHead.astro';
+import { levels, type SectionProps } from './plan';
+import { stripHtml } from '../ui/text';
+import type { SectionOf } from '../../lib/schema/sections';
+
+export interface Props extends SectionProps<SectionOf<'sources'>> {}
+const { section, id, b } = Astro.props;
+const { head } = levels(section);
+const isExternal = (href: string) => /^https?:\/\//.test(href);
+---
+<SectionHead eyebrow={section.eyebrow} heading={section.heading} lead={section.lead} id={id} level={head} b={b} />
+{section.items.length > 0 && (
+  <ol class="src" role="list" data-reveal {...b('items', 'list')}>
+    {section.items.map((item, i) => (
+      <li class="src__item">
+        <span class="src__num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+        <div class="src__text">
+          <a class="src__title" href={item.url} {...(isExternal(item.url) ? { target: '_blank', rel: 'noopener' } : {})} {...b(`items.${i}.title`)}>{stripHtml(item.title)}</a>
+          {item.note && <div class="src__body" set:html={item.note} {...b(`items.${i}.note`, 'rich')} />}
+          <CopyOpen class="src__url" value={item.url} open={item.url} label={stripHtml(item.title)} bind={b(`items.${i}.url`)} />
+        </div>
+      </li>
+    ))}
+  </ol>
+)}
+
+<style>
+  .src {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--line);
+  }
+  .src__item {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: var(--s-3);
+    padding: var(--s-4) 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .src__num {
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono);
+    color: var(--accent-deep);
+    padding-top: 3px;
+  }
+  .src__text {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+  .src__title {
+    font-weight: 500;
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--line-2);
+    text-underline-offset: 3px;
+  }
+  .src__title:hover {
+    color: var(--accent-text);
+    text-decoration-color: currentColor;
+  }
+  .src__body {
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+  .src__text :global(.src__url) {
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+</style>

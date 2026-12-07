@@ -1,0 +1,275 @@
+---
+// The one booking dialog. Every element with `data-cta`, anywhere on a page, opens it (client.ts). It says what the
+// call is (how long, with whom, what you get), and offers two ways in: pick a time in the booking calendar (the only
+// place the calendar's address appears) or send a message with the page's service chosen. It sits on glass over a
+// dimmed, blurred page.
+import { getEntry } from 'astro:content';
+import Icon from '../ui/Icon.astro';
+import Img from '../ui/Img.astro';
+import { siteSettings } from '../../lib/settings';
+import { authorPath } from '../../lib/paths';
+import { aroundName, NAME_HERE } from '../ui/text';
+import { useT } from '../../i18n';
+import { contactHref, quietPaths } from './paths';
+import type { PageCta } from './resolve';
+
+export interface Props { cta?: PageCta }
+const { cta } = Astro.props;
+const site = await siteSettings();
+const t = useT(Astro.currentLocale);
+const service = cta?.sticky.service ?? '';
+const host = site.booking.host ? await getEntry('authors', site.booking.host) : undefined;
+const initials = (host?.data.name ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+// "With {name}" with the name linked to the host's page: the sentence is cut around a marker that cannot be in a name
+const [withBefore, withAfter] = aroundName(t('cta.dialogWith', { name: NAME_HERE }));
+---
+<dialog class="ctad" data-cta-dialog data-service={service} data-quiet-paths={quietPaths(site)} aria-labelledby="ctad-title" aria-describedby="ctad-points">
+  <form method="dialog" class="ctad__x-form">
+    <button class="ctad__x" value="close" aria-label={t('cta.dialogClose')}><Icon name="x" size={16} /></button>
+  </form>
+  <p class="mono-label ctad__kicker"><span class="ctad__pulse" aria-hidden="true"></span>{t('cta.dialogKicker', { minutes: site.booking.minutes })}</p>
+  <h2 class="ctad__title" id="ctad-title" data-cta-title>{cta?.sticky.text || t('cta.dialogDefaultTitle')}</h2>
+  {host && (
+    <div class="ctad__host">
+      {host.data.avatar ? <Img image={{ src: host.data.avatar, decorative: true }} decorative width={48} class="ctad__photo" /> : <span class="ctad__initials" aria-hidden="true">{initials}</span>}
+      <p>
+        <span class="ctad__with">{withBefore}<a href={authorPath(host.id)} data-no-lc translate="no">{host.data.name}</a>{withAfter}</span>
+        {host.data.role && <span class="ctad__role">{host.data.role}</span>}
+      </p>
+    </div>
+  )}
+  {site.callPoints.length > 0 && (
+    <ul class="ctad__points" id="ctad-points" role="list">
+      {site.callPoints.map((p) => <li><Icon name="check" size={14} />{p}</li>)}
+    </ul>
+  )}
+  <div class="ctad__actions">
+    <a class="ctad__book" href={site.booking.url} target="_blank" rel="noopener" data-cta-book autofocus>
+      <Icon name="calendar" size={16} /><span>{t('cta.dialogBook')}</span><Icon name="arrow-right" size={14} />
+    </a>
+    <a class="ctad__msg" href={contactHref(site, service)} data-cta-message data-no-lc><Icon name="mail" size={15} />{t('cta.dialogMessage')}</a>
+  </div>
+  <p class="ctad__note">{t('cta.dialogNote')}</p>
+  {site.trust.length > 0 && (
+    <ul class="ctad__foot mono-label" role="list">
+      {site.trust.map((line) => <li>{line}</li>)}
+    </ul>
+  )}
+</dialog>
+
+<style>
+  .ctad {
+    width: min(520px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    padding: var(--s-6) var(--s-6) var(--s-5);
+    border: 1px solid var(--glass-edge);
+    border-radius: var(--radius-cta);
+    background:
+      radial-gradient(120% 60% at 0% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%),
+      var(--glass-bg);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow);
+    color: var(--ink);
+  }
+  .ctad[open] {
+    animation: ctad-in 260ms var(--ease);
+  }
+  @keyframes ctad-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.98);
+    }
+  }
+  .ctad__x-form {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    margin: 0;
+  }
+  .ctad__x {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--tint-hover);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .ctad__x:hover {
+    background: var(--tint-press);
+    color: var(--ink);
+  }
+  .ctad__kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--accent-deep);
+  }
+  .ctad__pulse {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ok-ink);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 50%, transparent);
+    animation: ctad-pulse 2s infinite;
+  }
+  @keyframes ctad-pulse {
+    70% {
+      box-shadow: 0 0 0 8px color-mix(in srgb, var(--ok) 0%, transparent);
+    }
+    100% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 0%, transparent);
+    }
+  }
+  .ctad__title {
+    margin: var(--s-3) var(--s-6) 0 0;
+    font-size: 1.5rem;
+    font-weight: 500;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+  .ctad__host {
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    margin-top: var(--s-5);
+  }
+  .ctad__host :global(.ctad__photo),
+  .ctad__initials {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    object-fit: cover;
+    box-shadow: 0 0 0 3px var(--paper), 0 0 0 4px var(--accent-tint-2);
+  }
+  .ctad__initials {
+    display: grid;
+    place-items: center;
+    background: var(--accent-tint);
+    color: var(--accent-deep);
+    font-weight: 600;
+  }
+  .ctad__host p {
+    display: grid;
+    margin: 0;
+    line-height: 1.35;
+  }
+  .ctad__with {
+    font-weight: 500;
+  }
+  .ctad__with a {
+    text-decoration: underline;
+    text-decoration-color: var(--accent-tint-2);
+    text-underline-offset: 3px;
+  }
+  .ctad__role {
+    font-size: var(--fs-small);
+    color: var(--ink-2);
+  }
+  .ctad__points {
+    display: grid;
+    gap: 8px;
+    margin: var(--s-5) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-small);
+    color: var(--ink-2);
+  }
+  .ctad__points li {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+  }
+  .ctad__points :global(svg) {
+    flex: none;
+    position: relative;
+    top: 2px;
+    color: var(--ok-ink);
+  }
+  .ctad__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-3) var(--s-5);
+    margin-top: var(--s-6);
+  }
+  .ctad__book {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 46px;
+    padding: 0 20px;
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 500;
+    text-decoration: none;
+    box-shadow: 0 8px 24px -8px color-mix(in srgb, var(--accent) 70%, transparent);
+    transition:
+      transform var(--dur) var(--ease),
+      box-shadow var(--dur) var(--ease),
+      background var(--dur) var(--ease);
+  }
+  .ctad__book:hover {
+    background: var(--accent-strong);
+    color: var(--on-accent);
+    transform: translateY(-1px);
+    box-shadow: 0 12px 28px -8px color-mix(in srgb, var(--accent) 80%, transparent);
+  }
+  .ctad__msg {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--fs-small);
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--line-2);
+    text-underline-offset: 4px;
+  }
+  .ctad__msg:hover {
+    text-decoration-color: currentColor;
+  }
+  .ctad__book:focus-visible,
+  .ctad__msg:focus-visible,
+  .ctad__x:focus-visible,
+  .ctad__with a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  .ctad__note {
+    margin: var(--s-2) 0 0;
+    font-size: var(--fs-xs);
+    color: var(--muted);
+  }
+  .ctad__foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: var(--s-5) 0 0;
+    padding: var(--s-4) 0 0;
+    list-style: none;
+    border-top: 1px solid var(--ink-hairline);
+    color: var(--muted);
+  }
+  .ctad__foot li {
+    margin: 0;
+  }
+  @media (max-width: 560px) {
+    .ctad {
+      padding: var(--s-5) var(--s-4) var(--s-4);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ctad[open],
+    .ctad__pulse {
+      animation: none;
+    }
+  }
+</style>

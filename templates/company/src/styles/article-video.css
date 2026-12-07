@@ -1,0 +1,152 @@
+/* The video block: a poster with a play button. The player is made only when the reader clicks (article/video.ts),
+   so no embed, cookie or request happens before that. Chapters are time links under the player. */
+.prose .video {
+  margin: var(--s-6) 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  overflow: hidden;
+}
+.prose .video__frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: var(--dark);
+}
+.prose .video__play {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.prose .video__play img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.prose .video__icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 12px 32px -8px color-mix(in srgb, var(--accent) 80%, transparent);
+  transform: translate(-50%, -50%);
+  transition: transform var(--dur) var(--ease);
+}
+.prose .video__icon svg {
+  margin-left: 3px;
+}
+.prose .video__play:hover .video__icon,
+.prose .video__play:focus-visible .video__icon {
+  transform: translate(-50%, -50%) scale(1.08);
+}
+.prose .video__play:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.prose .video__note {
+  position: absolute;
+  top: var(--s-3);
+  left: var(--s-3);
+  z-index: 1;
+  max-width: calc(100% - 2 * var(--s-3));
+  padding: 2px 8px;
+  border-radius: var(--radius);
+  background: var(--scrim-video);
+  color: var(--on-dark);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-sm);
+  letter-spacing: var(--tracking-mono);
+  pointer-events: none;
+}
+.prose .video__len {
+  position: absolute;
+  right: var(--s-3);
+  bottom: var(--s-3);
+  padding: 2px 8px;
+  border-radius: var(--radius);
+  background: var(--scrim-video);
+  color: var(--on-dark);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-sm);
+  letter-spacing: var(--tracking-mono);
+}
+.prose .video__frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.prose .video__cap {
+  padding: var(--s-4) var(--s-5);
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-small);
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.prose .video__title {
+  display: block;
+  color: var(--ink);
+  font-weight: 500;
+}
+.prose .video__chapters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 0 var(--s-5);
+  margin: 0;
+  padding: var(--s-2) var(--s-5) var(--s-4);
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+.prose .video__chapters > li {
+  margin: 0;
+}
+.prose .video__chapters > li::marker {
+  content: none;
+}
+.prose .video__chapter {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-align: left;
+  cursor: pointer;
+}
+.prose .video__chapter:hover,
+.prose .video__chapter:focus-visible {
+  color: var(--accent-ink);
+}
+.prose .video__chapter time {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-sm);
+  color: var(--accent-text);
+}
+@media (prefers-reduced-motion: reduce) {
+  .prose .video__icon {
+    transition: none;
+  }
+  .prose .video__play:hover .video__icon,
+  .prose .video__play:focus-visible .video__icon {
+    transform: translate(-50%, -50%);
+  }
+}

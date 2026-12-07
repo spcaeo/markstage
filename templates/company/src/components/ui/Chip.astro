@@ -1,0 +1,62 @@
+---
+// An announcement pill above a hero: a grey label with a status dot, joined to a white "action" box that links on.
+import Icon from './Icon.astro';
+
+export interface Props {
+  label: string;
+  action: string;
+  href: string;
+}
+const { label, action, href } = Astro.props;
+---
+<a class="chip" href={href} data-no-lc>
+  <span class="chip__label"><span class="chip__dot" aria-hidden="true"></span>{label}</span>
+  <span class="chip__action">{action}<Icon name="arrow-right" size={12} /></span>
+</a>
+
+<style>
+  .chip {
+    display: inline-flex;
+    align-items: stretch;
+    max-width: 100%;
+    padding: 3px;
+    gap: 3px;
+    background: var(--paper-3);
+    border-radius: var(--radius);
+    font-size: var(--fs-xs);
+    line-height: 1.4;
+  }
+  .chip__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px 4px 8px;
+    color: var(--muted);
+    min-width: 0;
+  }
+  .chip__dot {
+    flex: none;
+    align-self: flex-start;
+    margin-top: calc(0.7em - 3px);
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+  .chip__action {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    padding: 4px 10px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    font-weight: 500;
+    transition: border-color var(--dur) var(--ease);
+  }
+  .chip:hover .chip__action {
+    border-color: var(--ink);
+  }
+</style>

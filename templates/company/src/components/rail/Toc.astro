@@ -1,0 +1,87 @@
+---
+// "On this page": one tick per heading on a ruler; the heading being read gets a long dash. The scroll spy that marks
+// it is in components/article/toc.ts.
+import { useT } from '../../i18n';
+
+export interface TocItem {
+  id: string;
+  text: string;
+}
+export interface Props {
+  items: TocItem[];
+  /** id of the element naming the list: its own label, or (showLabel false) one outside it such as a <summary> */
+  labelId?: string;
+  showLabel?: boolean;
+}
+const { items, labelId = 'toc-label', showLabel = true } = Astro.props;
+const t = useT(Astro.currentLocale);
+---
+{items.length > 0 && (
+  <div class="toc" data-toc data-no-lc>
+    {showLabel && <p class="mono-label toc__label" id={labelId}>{t('chrome.onThisPage')}</p>}
+    <ol class="toc__list" role="list" aria-labelledby={labelId}>
+      {items.map((item) => (
+        <li>
+          <a class="toc__link" href={`#${item.id}`} data-toc-link={item.id}>{item.text}</a>
+        </li>
+      ))}
+    </ol>
+  </div>
+)}
+
+<style>
+  .toc {
+    margin: 0;
+  }
+  .toc__label {
+    margin-bottom: var(--s-4);
+  }
+  .toc__list {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    /* the ruler: a 1px tick every 6px down the left edge */
+    background: repeating-linear-gradient(to bottom, var(--line-2) 0 1px, transparent 1px 6px) 0 0 / 5px 100% no-repeat;
+  }
+  .toc__link {
+    position: relative;
+    display: block;
+    padding: 6px 0 6px 34px;
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--muted);
+    transition: color var(--dur) var(--ease);
+  }
+  .toc__link::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 15px;
+    width: 10px;
+    height: 1px;
+    background: var(--faint);
+    transition: width var(--dur) var(--ease), background-color var(--dur) var(--ease);
+  }
+  .toc__link:hover {
+    color: var(--ink);
+  }
+  .toc__link.is-active {
+    color: var(--ink);
+    /* the active entry reads heavier without changing its width, so a long entry never wraps to one more line */
+    text-shadow: 0.3px 0 0 currentColor;
+  }
+  .toc__link.is-active::before {
+    width: 22px;
+    height: 2px;
+    margin-top: -0.5px;
+    background: var(--accent);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .toc__link,
+    .toc__link::before {
+      transition: none;
+    }
+  }
+</style>

@@ -1,0 +1,11 @@
+---
+// The home page: the page whose address is "/". It has its own route because Astro's i18n copy of a rest route
+// ([...slug].astro) renders the empty address as a 404 page under a regional prefix (/en-gb/).
+import { getCollection } from 'astro:content';
+import PageLayout from '../layouts/PageLayout.astro';
+import { isLive } from '../lib/live';
+
+const home = (await getCollection('pages', isLive)).find((p) => p.data.uri === '/');
+if (!home) throw new Error('No page has the address "/": add src/content/pages/home.json with "uri": "/"');
+---
+<PageLayout page={home} />

@@ -1,0 +1,14 @@
+---
+// Wraps the whole page. On the default copy it changes nothing. On any other copy it respells the page's text with
+// the copy's spelling module (markstage/spelling-*.ts) and moves every internal link under the copy's prefix: query
+// and #hash kept; files, assets and links already inside a copy untouched. Code, translate="no" and data-no-respell
+// are left alone; a link marked data-region-link (the region picker's) stays as written.
+import { finishHtml } from '../../lib/locale/text.mjs';
+import { i18n } from '../../lib/seo/i18n.mjs';
+import { currentPage } from '../../lib/locale/current';
+import { spellerFor } from '../../lib/locale/spelling';
+
+const { copy } = currentPage(Astro);
+const html = copy.default ? undefined : finishHtml(await Astro.slots.render('default'), copy, i18n, spellerFor(copy));
+---
+{html === undefined ? <slot /> : <Fragment set:html={html} />}

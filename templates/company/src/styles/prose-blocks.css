@@ -1,0 +1,84 @@
+/* numeric columns (marked .num by lib/article/tables.ts): right-aligned, every digit the same width so the
+   figures line up */
+.prose th.num,
+.prose td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.prose th:last-child,
+.prose td:last-child {
+  border-right: 0;
+}
+.prose tr:last-child td {
+  border-bottom: 0;
+}
+.prose thead th,
+.prose tr:first-child th {
+  background: var(--paper-2);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* FAQs kept as <details> */
+.prose details {
+  border-top: 1px solid var(--line);
+  padding: var(--s-4) 0;
+}
+/* the last plain <details> of a body gets the closing line */
+.prose details:last-of-type {
+  border-bottom: 1px solid var(--line);
+}
+.prose details + details {
+  margin-top: 0;
+}
+.prose summary {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-4);
+  cursor: pointer;
+  list-style: none;
+  color: var(--ink);
+  font-weight: 450;
+}
+.prose summary::-webkit-details-marker {
+  display: none;
+}
+.prose summary::after {
+  content: '+';
+  flex: none;
+  font-family: var(--font-mono);
+  color: var(--muted);
+  transition: transform var(--dur) var(--ease);
+}
+.prose details[open] summary::after {
+  transform: rotate(45deg);
+}
+.prose details > :not(summary) {
+  margin-top: var(--s-3);
+}
+.prose details > :not(summary) > * + * {
+  margin-top: 0.8em;
+}
+
+/* embeds */
+.prose iframe,
+.prose video {
+  width: 100%;
+  max-width: 100%;
+  border: 1px solid var(--line);
+}
+.prose iframe[src*='youtube'],
+.prose iframe[src*='vimeo'],
+.prose iframe[src*='loom'] {
+  aspect-ratio: 16 / 9;
+  height: auto;
+}
+
+/* a FAQ question is an <h3> inside <summary>; it reads as the summary line, not as a section heading */
+.prose summary > :is(h2, h3, h4) {
+  margin: 0;
+  font: inherit;
+  font-weight: 500;
+  letter-spacing: normal;
+  color: inherit;
+}

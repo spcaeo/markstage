@@ -1,0 +1,220 @@
+---
+// A grid of cards: an icon in a tile, a small number in the corner, a title, a few words and an optional link.
+// Default: bordered cards. Lift: the cards rise with an accent rule and a nudged icon on hover. Compact: icon and title
+// only, as one hairline grid.
+import Icon from '../ui/Icon.astro';
+import Button from '../ui/Button.astro';
+import SectionHead from './SectionHead.astro';
+import { siteSettings } from '../../lib/settings';
+import { levels, buttonProps, type SectionProps } from './plan';
+import { isExternal } from '../ui/text';
+import type { SectionOf } from '../../lib/schema/sections';
+
+export interface Props extends SectionProps<SectionOf<'cards'>> {}
+const { section, id, b } = Astro.props;
+const site = await siteSettings();
+const { head, item: Item } = levels(section);
+const variant = section.variant ?? 'default';
+const n = section.items.length;
+const cols = variant === 'compact' ? 4 : n % 3 === 0 ? 3 : n > 4 && n % 4 === 0 ? 4 : n > 4 ? 3 : Math.max(n, 1);
+const pad = (i: number) => String(i + 1).padStart(3, '0');
+---
+<SectionHead eyebrow={section.eyebrow} heading={section.heading} lead={section.lead} id={id} level={head} b={b} />
+{n > 0 && (
+  <ul class:list={['cards', `cards--${variant}`]} role="list" style={`--cols:${cols}`} data-reveal {...b('items', 'list')}>
+    {section.items.map((item, i) => (
+      <li class:list={['card', { 'card--link': !!item.link }]}>
+        <div class="card__top">
+          {item.icon ? <span class="card__icon" aria-hidden="true"><Icon name={item.icon} size={22} /></span> : <span />}
+          <span class="card__num" aria-hidden="true">{pad(i)}</span>
+        </div>
+        {item.eyebrow && <p class="mono-label card__eyebrow" set:html={item.eyebrow} {...b(`items.${i}.eyebrow`)} />}
+        <Item class="card__title" set:html={item.title} {...b(`items.${i}.title`)} />
+        {item.body && <div class="card__body" set:html={item.body} {...b(`items.${i}.body`, 'rich')} />}
+        {item.link && (
+          <a class="arrow-link card__link" href={item.link.href} {...b(`items.${i}.link`, 'link')}>
+            {item.link.text}
+            {isExternal(item.link.href) && <Icon name="arrow-up-right" size={13} class="arrow" />}
+          </a>
+        )}
+        <span class="card__corner card__corner--bl" aria-hidden="true" />
+        <span class="card__corner card__corner--br" aria-hidden="true" />
+      </li>
+    ))}
+  </ul>
+)}
+{section.buttons.length > 0 && (
+  <div class="btn-row" {...b('buttons', 'list')}>
+    {section.buttons.map((btn, i) => <Button {...buttonProps(btn, site)} variant={i === 0 ? 'primary' : 'secondary'} field={b.path('buttons', i)}>{btn.text}</Button>)}
+  </div>
+)}
+
+<style>
+  .cards {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    gap: var(--s-4);
+  }
+  .card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-3);
+    padding: var(--s-6) var(--s-6) var(--s-6);
+    border: 1px solid var(--line);
+    background: var(--paper);
+    transition: border-color var(--dur) var(--ease);
+  }
+  .card:hover {
+    border-color: var(--line-2);
+  }
+  .card__top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    min-height: 16px;
+  }
+  .card__icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--accent-tint-2);
+    background: var(--accent-tint);
+    color: var(--accent-deep);
+  }
+  .card__num {
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-sm);
+    color: var(--faint);
+    letter-spacing: 0.04em;
+  }
+  .card__eyebrow {
+    margin-bottom: -6px;
+    color: var(--accent-deep);
+  }
+  .card__title {
+    font-size: var(--fs-h3);
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+  }
+  .card__body {
+    color: var(--muted);
+    font-size: var(--fs-small);
+    line-height: 1.6;
+  }
+  .card__body :global(p + p),
+  .card__body :global(ul) {
+    margin-top: 0.6em;
+  }
+  .card__body :global(ul) {
+    padding-left: 1.1em;
+  }
+  .card__link {
+    margin-top: auto;
+    padding-top: var(--s-2);
+  }
+  /* corner ticks */
+  .card__corner {
+    position: absolute;
+    bottom: 10px;
+    width: 7px;
+    height: 7px;
+    border-bottom: 1px solid var(--line-2);
+  }
+  .card__corner--bl {
+    left: 10px;
+    border-left: 1px solid var(--line-2);
+  }
+  .card__corner--br {
+    right: 10px;
+    border-right: 1px solid var(--line-2);
+  }
+
+  /* lift: an accent rule sweeps along the top edge and the card rises on hover */
+  .cards--lift .card {
+    overflow: hidden;
+    transition: transform var(--dur) var(--ease), border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  }
+  .cards--lift .card::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 320ms var(--ease);
+  }
+  .cards--lift .card:hover,
+  .cards--lift .card:focus-within {
+    transform: translateY(-2px);
+    border-color: var(--accent-tint-2);
+    box-shadow: var(--shadow-card);
+  }
+  .cards--lift .card:hover::before,
+  .cards--lift .card:focus-within::before {
+    transform: scaleX(1);
+  }
+  .cards--lift .card__icon {
+    width: 48px;
+    height: 48px;
+    transition: transform 320ms var(--ease), background-color var(--dur) var(--ease);
+  }
+  .cards--lift .card:hover .card__icon {
+    background: var(--paper);
+    transform: translateY(-2px) rotate(-6deg);
+  }
+  .cards--lift .card__num,
+  .cards--lift .card__corner {
+    display: none;
+  }
+
+  /* compact: icon and title in one hairline grid */
+  .cards--compact {
+    gap: 0;
+    border-top: 1px solid var(--line);
+    border-left: 1px solid var(--line);
+  }
+  .cards--compact .card {
+    flex-direction: row;
+    align-items: center;
+    padding: var(--s-4) var(--s-5);
+    gap: var(--s-4);
+    border: 0;
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .cards--compact .card__top {
+    min-height: 0;
+  }
+  .cards--compact .card__num,
+  .cards--compact .card__corner {
+    display: none;
+  }
+
+  @media (max-width: 1000px) {
+    .cards:not(.cards--compact) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .cards--compact {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 720px) {
+    .cards:not(.cards--compact) {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cards--lift .card:hover,
+    .cards--lift .card:focus-within,
+    .cards--lift .card:hover .card__icon {
+      transform: none;
+    }
+  }
+</style>

@@ -1,0 +1,161 @@
+---
+// Everything search engines and share cards read from a page's head: the title, the description, the canonical and
+// hreflang links, the robots rule, the social card and one JSON-LD graph. Layouts render it once, inside <head>.
+// No tracking ids: a site adds tracking through the head kit (src/site/head.json).
+import { getEntry } from 'astro:content';
+import { siteSettings } from '../../lib/settings';
+import { useT } from '../../i18n';
+import { absolute } from '../../lib/seo/urls.mjs';
+import { alternates, i18n, LOCALES } from '../../lib/seo/i18n.mjs';
+import { resolveCanonical, isIndexable } from '../../lib/seo/canonical.mjs';
+import { currentPage } from '../../lib/locale/current';
+import { spellerFor } from '../../lib/locale/spelling';
+import { trailFor } from '../../lib/seo/breadcrumbs';
+import { shareImage } from '../../lib/seo/share-image';
+import { organizationNode } from '../../lib/seo/organization.mjs';
+import { articleNode, breadcrumbNode, extraNodes, graphOf, jsonLdText, pageNode, personNode, respellNodes, websiteNode } from '../../lib/seo/jsonld.mjs';
+
+export interface Props {
+  title: string;
+  description?: string;
+  /** the social card's own title and description; each falls back to the page's */
+  ogTitle?: string;
+  ogDescription?: string;
+  /** the page's own address when it differs from the one being rendered */
+  canonical?: string;
+  robots?: string[];
+  type?: 'website' | 'article';
+  /** the social card's picture: a path under src/assets/uploads/ */
+  image?: string;
+  breadcrumbTitle?: string;
+  /** dates for an article */
+  published?: Date;
+  modified?: Date;
+  /** an entry of src/content/authors/ */
+  author?: string;
+  /** extra structured data for this page (FAQ, video ...) */
+  jsonLd?: object[];
+  /** names in the title, description or trail that a regional copy must not respell (a person's name on their page) */
+  keep?: string[];
+}
+const { title, description = '', ogTitle, ogDescription, canonical, robots: robotsProp, type = 'website', image, breadcrumbTitle, published, modified, author, jsonLd = [], keep = [] } = Astro.props;
+
+const site = await siteSettings();
+const t = useT(Astro.currentLocale);
+const { path, copy, rootPath } = currentPage(Astro);
+// words a reader sees (title, description, trail) take the copy's spelling; the company's name never does
+const respell = spellerFor(copy);
+const names = [site.name, site.legalName, ...keep].filter((n): n is string => !!n).sort((a, b) => b.length - a.length);
+// a name is set aside while the words around it are respelled, then put back as written
+const spell = (text: string) => {
+  let held = text;
+  names.forEach((n, i) => (held = held.split(n).join(`\u0000${i}\u0000`)));
+  held = respell(held);
+  names.forEach((n, i) => (held = held.split(`\u0000${i}\u0000`).join(n)));
+  return held;
+};
+const inCopy = (p: string) => (copy.everyPage ? `${copy.prefix}${p}` : p);
+const homePath = copy.everyPage ? '/' : (i18n.pathIn('/', copy.code) ?? '/');
+
+const pageTitle = spell(title);
+// the company's name is added after the page's title unless the title already says it
+const fullTitle = pageTitle.includes(site.name) ? pageTitle : t('seo.titleFormat', { page: pageTitle, site: site.name });
+const desc = spell(description).trim();
+// the social card: its own words when the editor set them, else the page's
+const cardTitle = spell(ogTitle ?? '').trim() || pageTitle;
+const cardDesc = spell(ogDescription ?? '').trim() || desc;
+
+const robots = robotsProp?.length ? robotsProp : ['index', 'follow'];
+const indexable = isIndexable(robots);
+const canon = resolveCanonical(path, canonical);
+// a page that is not indexed, or whose canonical is another page, takes no part in hreflang: nothing points at it
+const hreflang = indexable && canon.self ? alternates(path) : [];
+
+const picture = await shareImage(image);
+const pictureAlt = pageTitle;
+
+// the trail, as the visible Breadcrumbs.astro draws it
+const trail = (await trailFor(rootPath, spell(breadcrumbTitle ?? title), t('seo.home'), homePath)).map((c) => ({ name: c.name, url: absolute(inCopy(c.path)) }));
+const isArticle = type === 'article';
+
+const authorEntry = isArticle && author ? await getEntry('authors', author) : undefined;
+if (isArticle && author && !authorEntry) throw new Error(`The page "${title}" names the author "${author}", who is not in src/content/authors/`);
+
+const homeUrl = absolute(inCopy(homePath === '/' ? '/' : homePath));
+const nodes: object[] = [
+  organizationNode(site, { logo: absolute('/favicon.svg') }),
+  websiteNode({ homeUrl, name: site.name, lang: copy.code }),
+  pageNode({
+    url: canon.href,
+    homeUrl,
+    name: pageTitle,
+    description: desc,
+    lang: copy.code,
+    image: picture,
+    published,
+    modified,
+    hasBreadcrumb: trail.length > 1,
+    article: isArticle,
+  }),
+];
+if (trail.length > 1) nodes.push(breadcrumbNode(canon.href, trail));
+if (authorEntry) {
+  const authorUrl = absolute(inCopy(`/author/${authorEntry.id}/`));
+  const avatar = authorEntry.data.avatar ? (await shareImage(authorEntry.data.avatar)).url : undefined;
+  nodes.push(personNode({ url: authorUrl, name: authorEntry.data.name, role: authorEntry.data.role, sameAs: authorEntry.data.sameAs, image: avatar }));
+}
+if (isArticle)
+  nodes.push(
+    articleNode({
+      url: canon.href,
+      headline: pageTitle,
+      description: desc,
+      lang: copy.code,
+      image: picture,
+      published,
+      modified,
+      authorId: authorEntry ? `${absolute(inCopy(`/author/${authorEntry.id}/`))}#person` : undefined,
+      section: trail.length > 2 ? trail[trail.length - 2].name : undefined,
+    }),
+  );
+nodes.push(...extraNodes(jsonLd));
+// the text a reader could see in the structured data takes the copy's spelling, like the visible text
+const graph = jsonLdText(graphOf(respellNodes(nodes, spell)));
+
+const alternateCopies = hreflang
+  .filter((a) => a.hreflang !== 'x-default' && a.hreflang !== copy.code)
+  .map((a) => LOCALES.find((l) => l.code === a.hreflang)?.ogLocale)
+  .filter(Boolean);
+const iso = (d?: Date) => (d && !Number.isNaN(+d) ? d.toISOString() : undefined);
+---
+<title>{fullTitle}</title>
+{desc && <meta name="description" content={desc} />}
+<meta name="robots" content={indexable ? [...robots, 'max-image-preview:large'].join(', ') : robots.join(', ')} />
+<link rel="canonical" href={canon.href} />
+{hreflang.map((a) => <link rel="alternate" hreflang={a.hreflang} href={absolute(a.path)} />)}
+<link rel="sitemap" type="application/xml" href={absolute('/sitemap.xml')} />
+
+<meta property="og:site_name" content={site.name} />
+<meta property="og:locale" content={copy.ogLocale} />
+{alternateCopies.map((l) => <meta property="og:locale:alternate" content={l} />)}
+<meta property="og:type" content={type} />
+<meta property="og:title" content={cardTitle} />
+{cardDesc && <meta property="og:description" content={cardDesc} />}
+<meta property="og:url" content={canon.href} />
+<meta property="og:image" content={picture.url} />
+<meta property="og:image:secure_url" content={picture.url} />
+<meta property="og:image:type" content={picture.type} />
+<meta property="og:image:width" content={String(picture.width)} />
+<meta property="og:image:height" content={String(picture.height)} />
+<meta property="og:image:alt" content={pictureAlt} />
+{isArticle && iso(published) && <meta property="article:published_time" content={iso(published)} />}
+{isArticle && iso(modified ?? published) && <meta property="article:modified_time" content={iso(modified ?? published)} />}
+{isArticle && authorEntry && <meta property="article:author" content={absolute(inCopy(`/author/${authorEntry.id}/`))} />}
+{isArticle && trail.length > 2 && <meta property="article:section" content={trail[trail.length - 2].name} />}
+
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={cardTitle} />
+{cardDesc && <meta name="twitter:description" content={cardDesc} />}
+<meta name="twitter:image" content={picture.url} />
+<meta name="twitter:image:alt" content={pictureAlt} />
+<script type="application/ld+json" set:html={graph} />

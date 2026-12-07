@@ -1,0 +1,96 @@
+---
+// The exit popup: one dialog with the page's exit words (kicker, heading, lead, note) and a button that opens the
+// booking dialog. exit.ts opens it after the visitor has read a fifth of the page, when the pointer leaves through the
+// top of the window, at most once a day, on desktop pointers only. A page whose exit is `false` draws nothing.
+import Button from '../ui/Button.astro';
+import Icon from '../ui/Icon.astro';
+import { siteSettings } from '../../lib/settings';
+import { useT } from '../../i18n';
+import { contactHref } from './paths';
+import type { PageCta } from './resolve';
+
+export interface Props { cta?: PageCta }
+const { cta } = Astro.props;
+const site = await siteSettings();
+const t = useT(Astro.currentLocale);
+const exit = cta?.exit;
+---
+{exit && cta && (
+  <dialog class="exit" data-exit aria-labelledby="exit-title">
+    <form method="dialog" class="exit__close-form">
+      <button class="exit__close" aria-label={t('cta.exitClose')} value="close"><Icon name="x" size={16} /></button>
+    </form>
+    {exit.kicker && <p class="mono-label">{exit.kicker}</p>}
+    <h2 class="exit__title" id="exit-title">{exit.heading}</h2>
+    <p class="exit__lead">{exit.lead}</p>
+    {exit.note && <p class="exit__note">{exit.note}</p>}
+    <Button href={contactHref(site, cta.sticky.service)} cta="exit-popup" dialog>{cta.sticky.button}</Button>
+  </dialog>
+)}
+
+<style>
+  .exit {
+    width: min(480px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    padding: var(--s-6);
+    border: 1px solid var(--glass-edge);
+    border-radius: var(--radius-cta);
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    color: var(--ink);
+    box-shadow: var(--glass-shadow);
+  }
+  .exit[open] {
+    animation: exit-in 220ms var(--ease);
+  }
+  .exit > * + * {
+    margin-top: var(--s-3);
+  }
+  .exit__title {
+    font-size: 2rem;
+    line-height: var(--lh-tight);
+    letter-spacing: var(--tracking-display);
+  }
+  .exit__lead {
+    color: var(--ink);
+    font-size: 1.125rem;
+  }
+  .exit__note {
+    color: var(--muted);
+  }
+  .exit > :global(.btn) {
+    margin-top: var(--s-5);
+  }
+  .exit__close-form {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    margin: 0;
+  }
+  .exit__close {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper);
+  }
+  .exit__close:hover {
+    border-color: var(--ink);
+  }
+  @keyframes exit-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .exit[open] {
+      animation: none;
+    }
+  }
+</style>

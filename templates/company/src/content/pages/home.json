@@ -1,0 +1,296 @@
+{
+  "uri": "/",
+  "title": "Home",
+  "seo": {
+    "title": "Example Co: operations consulting",
+    "description": "Example Co helps teams that have outgrown spreadsheets plan their work in one place. A made-up company for the Markstage company template.",
+    "breadcrumbTitle": "Home"
+  },
+  "published": "2026-12-07",
+  "sections": [
+    {
+      "discriminant": "hero",
+      "value": {
+        "variant": "split",
+        "eyebrow": "Operations consulting",
+        "chip": {
+          "label": "New",
+          "action": "Read the planning guide",
+          "href": "/guides/"
+        },
+        "heading": "Work your team can <em>see</em>, in one place",
+        "lead": "<p>Example Co helps teams that have outgrown spreadsheets move their work into proper tools, and keep using them.</p>",
+        "buttons": [
+          {
+            "text": "Book a free call",
+            "href": "/contact/",
+            "dialog": true
+          },
+          {
+            "text": "See our services",
+            "href": "/services/"
+          }
+        ],
+        "trust": true,
+        "image": {
+          "src": "pages/hero-board.svg",
+          "alt": "A work board with three columns of task cards: to plan, in progress and done"
+        }
+      }
+    },
+    {
+      "discriminant": "logos",
+      "value": {
+        "variant": "row",
+        "eyebrow": "Made-up names for this demo",
+        "items": [
+          {
+            "name": "Fernlight",
+            "image": {
+              "src": "pages/logos/fernlight.svg",
+              "alt": ""
+            }
+          },
+          {
+            "name": "Quillworks",
+            "image": {
+              "src": "pages/logos/quillworks.svg",
+              "alt": ""
+            }
+          },
+          {
+            "name": "Brightmill",
+            "image": {
+              "src": "pages/logos/brightmill.svg",
+              "alt": ""
+            }
+          },
+          {
+            "name": "Harbor & Pine",
+            "image": {
+              "src": "pages/logos/harbor-pine.svg",
+              "alt": ""
+            }
+          },
+          {
+            "name": "Lumen Row",
+            "image": {
+              "src": "pages/logos/lumen-row.svg",
+              "alt": ""
+            }
+          },
+          {
+            "name": "Cobalt Yard",
+            "image": {
+              "src": "pages/logos/cobalt-yard.svg",
+              "alt": ""
+            }
+          }
+        ]
+      }
+    },
+    {
+      "discriminant": "stats",
+      "value": {
+        "variant": "strip",
+        "eyebrow": "Example figures",
+        "heading": "Numbers you would replace with your own",
+        "lead": "<p>These figures are made up. Each one counts up when it comes into view.</p>",
+        "items": [
+          {
+            "value": "120",
+            "label": "Example figure: teams helped, in a year"
+          },
+          {
+            "value": "14",
+            "label": "Example figure: days to a first working board"
+          },
+          {
+            "value": "98%",
+            "label": "Example figure: of people still using it after 90 days"
+          },
+          {
+            "value": "4.8",
+            "label": "Example figure: average score from a short survey"
+          }
+        ]
+      }
+    },
+    {
+      "discriminant": "feature",
+      "value": {
+        "variant": "image-right",
+        "eyebrow": "Why it works",
+        "heading": "Start with how people work, not with the tool",
+        "lead": "<p>Most rollouts fail because the plan stops at launch day. We plan the habits first, then the setup.</p>",
+        "items": [
+          {
+            "icon": "route",
+            "title": "Map the work as it happens",
+            "body": "<p>We follow a piece of work from request to done and write down every hand-off.</p>"
+          },
+          {
+            "icon": "layers",
+            "title": "Build the smallest set that holds",
+            "body": "<p>One board, a few fields and clear owners. More only when someone asks for it.</p>"
+          },
+          {
+            "icon": "users",
+            "title": "Teach it to the people who use it",
+            "body": "<p>Short sessions, run on real tasks, with a one-page guide each team keeps.</p>",
+            "link": {
+              "text": "See how we train teams",
+              "href": "/services/training/"
+            }
+          }
+        ],
+        "image": {
+          "src": "pages/feature-flow.svg",
+          "alt": "Three steps joined by arrows: gather, shape, share"
+        }
+      }
+    },
+    {
+      "discriminant": "cards",
+      "value": {
+        "variant": "lift",
+        "eyebrow": "What we do",
+        "heading": "Three ways we work with you",
+        "items": [
+          {
+            "icon": "clipboard-list",
+            "title": "Consulting",
+            "body": "<p>A short, focused review of how your team works today and a plan for what to change first.</p>",
+            "link": {
+              "text": "About consulting",
+              "href": "/services/consulting/"
+            }
+          },
+          {
+            "icon": "rocket",
+            "title": "Implementation",
+            "body": "<p>We set up your tools, move your data and run the first weeks alongside your team.</p>",
+            "link": {
+              "text": "About implementation",
+              "href": "/services/implementation/"
+            }
+          },
+          {
+            "icon": "graduation-cap",
+            "title": "Training",
+            "body": "<p>Hands-on sessions that teach each role what it needs, on its own tasks.</p>",
+            "link": {
+              "text": "About training",
+              "href": "/services/training/"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "discriminant": "process",
+      "value": {
+        "variant": "across",
+        "eyebrow": "How a project runs",
+        "heading": "Four steps, each with something you can use",
+        "items": [
+          {
+            "title": "Listen",
+            "duration": "Week 1",
+            "body": "<p>We talk with the people who do the work and read what they use today.</p>"
+          },
+          {
+            "title": "Plan",
+            "duration": "Week 2",
+            "body": "<p>You get a one-page plan: what changes, in what order, and who owns each part.</p>"
+          },
+          {
+            "title": "Build",
+            "duration": "Weeks 3 to 5",
+            "body": "<p>We set it up with you, a team at a time, and fix what we find in use.</p>"
+          },
+          {
+            "title": "Hand over",
+            "duration": "Week 6",
+            "body": "<p>Your team runs it. We stay on call for questions for a month.</p>"
+          }
+        ]
+      }
+    },
+    {
+      "discriminant": "testimonials",
+      "value": {
+        "variant": "featured",
+        "eyebrow": "Kind words",
+        "heading": "What teams say",
+        "lead": "<p>These quotes and people are made up for the demo.</p>",
+        "quotes": [
+          {
+            "quote": "<p>We stopped asking where the latest version was. Everyone looks at the same board now.</p>",
+            "name": "Jordan Blake",
+            "role": "Head of Operations",
+            "company": "Fernlight",
+            "rating": 5
+          },
+          {
+            "quote": "<p>The training was the part that stuck. People actually use it because they practised on their own tasks.</p>",
+            "name": "Priya Nair",
+            "role": "Team lead",
+            "company": "Brightmill"
+          },
+          {
+            "quote": "<p>A plan on one page, and it was right. We changed very little of it.</p>",
+            "name": "Marcus Webb",
+            "role": "Director",
+            "company": "Harbor & Pine"
+          }
+        ]
+      }
+    },
+    {
+      "discriminant": "faq",
+      "value": {
+        "variant": "split",
+        "eyebrow": "Questions",
+        "heading": "Things people ask before the first call",
+        "faqs": [
+          {
+            "q": "How long does a project take?",
+            "a": "<p>A first project usually takes four to six weeks from the first call to a team using the new setup. Larger moves are split into stages.</p>"
+          },
+          {
+            "q": "Do we need to choose a tool first?",
+            "a": "<p>No. We start from how your team works and help you choose, or work with the tool you already have.</p>"
+          },
+          {
+            "q": "What do we need to bring?",
+            "a": "<p>Your current spreadsheets, a few people who do the work, and one person who can decide.</p>"
+          },
+          {
+            "q": "What happens after you leave?",
+            "a": "<p>You keep the plan, the guides and the setup. We answer questions for a month and are easy to call after that.</p>"
+          }
+        ]
+      }
+    },
+    {
+      "discriminant": "cta",
+      "value": {
+        "eyebrow": "Next step",
+        "heading": "Not sure where to start? Talk it through with us.",
+        "lead": "<p>A free 30-minute call. We look at how your team works today and say what we would change first.</p>",
+        "buttons": [
+          {
+            "text": "Book a free call",
+            "href": "/contact/",
+            "dialog": true
+          },
+          {
+            "text": "See our services",
+            "href": "/services/"
+          }
+        ]
+      }
+    }
+  ]
+}

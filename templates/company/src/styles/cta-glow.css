@@ -1,0 +1,38 @@
+/* The primary button carries a soft glow in its own colour, a little stronger on hover and focus (the focus ring
+   stays its own outline). Two gentle pulses at a moment of intent (components/motion/glow.ts adds .is-pulsing), then
+   still. Reduced motion: the static glow only. Secondary and ghost buttons never glow. */
+.btn--primary,
+.btn--on-dark,
+.scta__btn {
+  --glow: var(--accent);
+  box-shadow: 0 4px 16px -4px color-mix(in srgb, var(--glow) 50%, transparent);
+  transition:
+    background-color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
+}
+.btn--on-dark,
+.scta__btn {
+  --glow: var(--on-accent);
+}
+.btn--primary:is(:hover, :focus-visible),
+.btn--on-dark:is(:hover, :focus-visible),
+.scta__btn:is(:hover, :focus-visible) {
+  box-shadow: 0 6px 22px -3px color-mix(in srgb, var(--glow) 72%, transparent);
+}
+.is-pulsing {
+  animation: cta-pulse 1.3s ease-in-out 2;
+}
+@keyframes cta-pulse {
+  50% {
+    box-shadow:
+      0 0 0 6px color-mix(in srgb, var(--glow) 24%, transparent),
+      0 6px 26px -2px color-mix(in srgb, var(--glow) 75%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-pulsing {
+    animation: none;
+  }
+}

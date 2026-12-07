@@ -1,0 +1,48 @@
+---
+// /author/: the people who write here, a card each with their picture, role, the first paragraph of their bio and how
+// many articles they wrote. Only authors with an article are listed.
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import AuthorCard from '../../components/blog/AuthorCard.astro';
+import { authorMap, livePosts } from '../../lib/article';
+import { absoluteUrl, authorPath } from '../../lib/paths';
+import { useT } from '../../i18n';
+import '../../styles/article-blog.css';
+
+const t = useT(Astro.currentLocale);
+const [posts, authors] = await Promise.all([livePosts(), authorMap()]);
+const count = (id: string) => posts.filter((p) => p.data.author === id).length;
+const people = [...authors.values()].filter((a) => count(a.id) > 0).sort((a, b) => count(b.id) - count(a.id) || a.data.name.localeCompare(b.data.name));
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: t('article.authorsTitle'),
+  mainEntity: {
+    '@type': 'ItemList',
+    itemListElement: people.map((a, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      item: { '@type': 'Person', name: a.data.name, url: absoluteUrl(authorPath(a.id)), ...(a.data.role ? { jobTitle: a.data.role } : {}) },
+    })),
+  },
+};
+---
+<BaseLayout
+  seo={{ title: t('article.authorsSeoTitle'), description: t('article.authorsSeoDescription'), breadcrumbTitle: t('article.authorsTitle'), jsonLd: [jsonLd] }}
+  frame="full"
+  section="blog"
+>
+  <header class="band band--flush lhead-band">
+    <div class="wrap lhead">
+      <h1 class="display">{t('article.authorsTitle')}</h1>
+      <p class="lead lhead__intro">{t('article.authorsLead')}</p>
+    </div>
+  </header>
+  <section class="band band--tint" aria-labelledby="authors-list">
+    <div class="wrap">
+      <h2 class="visually-hidden" id="authors-list">{t('article.authorsList')}</h2>
+      <ul class="acards" role="list">
+        {people.map((a) => <AuthorCard author={a} count={count(a.id)} />)}
+      </ul>
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,129 @@
+---
+// The contact block: the heading, what happens after someone sends the form, and the form itself in a raised card with
+// short reassurance lines and the site's email address under it. The form is the calls-to-action area's
+// (components/contact/ContactForm.astro): its fields, checks and where it posts are there, not here.
+import ContactForm from '../contact/ContactForm.astro';
+import CopyOpen from '../ui/CopyOpen.astro';
+import Icon from '../ui/Icon.astro';
+import SectionHead from './SectionHead.astro';
+import { siteSettings } from '../../lib/settings';
+import { useT } from '../../i18n';
+import { levels, type SectionProps } from './plan';
+import type { SectionOf } from '../../lib/schema/sections';
+
+export interface Props extends SectionProps<SectionOf<'contact'>> {}
+const { section, id, b } = Astro.props;
+const site = await siteSettings();
+const t = useT(Astro.currentLocale);
+const { head, item: Sub } = levels(section);
+const email = site.organization.email;
+---
+<div class="contactx">
+  <div class="contactx__intro">
+    <SectionHead eyebrow={section.eyebrow} heading={section.heading} lead={section.lead} id={id} level={head} b={b} />
+    {section.steps.length > 0 && (
+      <div class="contactx__next" data-reveal>
+        <Sub class="contactx__h">{t('sections.contactNext')}</Sub>
+        <ol class="contactx__steps" role="list" {...b('steps', 'list')}>
+          {section.steps.map((step, i) => <li><span class="contactx__n" aria-hidden="true">{i + 1}</span><span {...b(`steps.${i}`)}>{step}</span></li>)}
+        </ol>
+      </div>
+    )}
+  </div>
+  <div class="contactx__form" data-reveal>
+    <div class="contactx__card pop-card"><ContactForm /></div>
+    {section.points.length > 0 && (
+      <ul class="assure" role="list" {...b('points', 'list')}>
+        {section.points.map((p, i) => <li><span class="assure__sq" aria-hidden="true" /><span {...b(`points.${i}`)}>{p}</span></li>)}
+      </ul>
+    )}
+    {email && (
+      <p class="contactx__mail"><Icon name="mail" size={14} /><span>{t('sections.contactEmail')}</span><CopyOpen value={email} href={`mailto:${email}`} label={t('chrome.emailLabel')} /></p>
+    )}
+  </div>
+</div>
+
+<style>
+  .contactx {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: var(--s-6) var(--s-9);
+    align-items: start;
+  }
+  .contactx__intro {
+    display: grid;
+    gap: var(--s-7);
+    align-content: start;
+  }
+  .contactx__h {
+    margin: 0 0 var(--s-4);
+    font-size: var(--fs-h3);
+    font-weight: 500;
+  }
+  .contactx__steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--s-3);
+  }
+  .contactx__steps li {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: var(--s-3);
+    align-items: start;
+    color: var(--ink-2);
+  }
+  .contactx__n {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--accent-tint-2);
+    background: var(--accent-tint);
+    color: var(--accent-deep);
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono);
+  }
+  .contactx__form {
+    display: grid;
+    gap: var(--s-5);
+  }
+  .contactx__card {
+    padding: var(--s-6);
+  }
+  .assure {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--s-2);
+    color: var(--ink-2);
+    font-size: var(--fs-small);
+  }
+  .assure li {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr);
+    gap: var(--s-3);
+    align-items: baseline;
+  }
+  .assure__sq {
+    width: 7px;
+    height: 7px;
+    background: var(--accent);
+  }
+  .contactx__mail {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px var(--s-2);
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--fs-small);
+  }
+  @media (max-width: 1000px) {
+    .contactx {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

@@ -1,0 +1,45 @@
+---
+// The heading block above a section's content: a small mono label, the heading, and a grey lead.
+// The page's first section is the h1 (`level="h1"`); every other section's heading is an h2.
+import type { Binder } from '../../lib/markstage/bind';
+import type { HeadingTag } from './plan';
+
+export interface Props {
+  eyebrow?: string;
+  heading?: string;
+  lead?: string;
+  id?: string;
+  level?: HeadingTag;
+  class?: string;
+  b: Binder;
+}
+const { eyebrow, heading, lead, id, level = 'h2', class: className, b } = Astro.props;
+const H = level;
+---
+{(eyebrow || heading || lead) && (
+  <header class:list={['shead', className]} data-reveal>
+    {eyebrow && <p class="mono-label" set:html={eyebrow} {...b('eyebrow')} />}
+    {heading && <H class:list={[H === 'h1' ? 'display' : 'h2', 'shead__title']} id={id} set:html={heading} {...b('heading')} />}
+    {lead && <div class="shead__lead" set:html={lead} {...b('lead', 'rich')} />}
+  </header>
+)}
+
+<style>
+  .shead > * + * {
+    margin-top: var(--s-3);
+  }
+  .shead__title {
+    max-width: 24em;
+  }
+  .shead__lead {
+    color: var(--ink-2);
+    line-height: 1.65;
+  }
+  .shead__lead :global(p + p) {
+    margin-top: 0.8em;
+  }
+  .shead__lead :global(strong) {
+    color: var(--ink);
+    font-weight: 550;
+  }
+</style>

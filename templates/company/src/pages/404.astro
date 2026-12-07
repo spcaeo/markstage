@@ -1,0 +1,29 @@
+---
+// The page for an address that does not exist: a plain page, kept out of search, with a way home.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Button from '../components/ui/Button.astro';
+import { useT } from '../i18n';
+
+const t = useT(Astro.currentLocale);
+---
+<BaseLayout seo={{ title: t('chrome.notFoundTitle'), description: t('chrome.notFoundText'), robots: ['noindex'] }} frame="plain">
+  <div class="notfound">
+    <p class="mono-label">{t('chrome.notFoundCode')}</p>
+    <h1 class="display">{t('chrome.notFoundTitle')}</h1>
+    <p class="notfound__text">{t('chrome.notFoundText')}</p>
+    <div class="btn-row"><Button href="/" variant="secondary">{t('chrome.home')}</Button></div>
+  </div>
+</BaseLayout>
+
+<style>
+  .notfound {
+    display: grid;
+    gap: var(--s-4);
+    justify-items: start;
+  }
+  .notfound__text {
+    max-width: 32em;
+    color: var(--muted);
+    font-size: 1.125rem;
+  }
+</style>

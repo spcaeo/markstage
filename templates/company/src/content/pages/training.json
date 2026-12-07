@@ -1,0 +1,130 @@
+{
+  "uri": "/services/training/",
+  "title": "Training",
+  "summary": "Hands-on sessions that teach each role what it needs.",
+  "order": 3,
+  "seo": {
+    "title": "Training: teach each role what it needs",
+    "description": "Hands-on training sessions run on your team's own tasks, with a one-page guide per role. Example Co, a made-up company for the Markstage company template."
+  },
+  "published": "2026-12-07",
+  "cta": {
+    "sticky": {
+      "service": "training"
+    }
+  },
+  "sections": [
+    {
+      "discriminant": "hero",
+      "value": {
+        "variant": "stack",
+        "eyebrow": "Training",
+        "heading": "People use what they have practised",
+        "lead": "<p>Short sessions on your own tasks, so the new way of working feels familiar by Monday.</p>",
+        "buttons": [
+          {
+            "text": "Book a free call",
+            "href": "/contact/",
+            "dialog": true
+          }
+        ],
+        "trust": true
+      }
+    },
+    {
+      "discriminant": "use-cases",
+      "value": {
+        "variant": "compact",
+        "eyebrow": "By role",
+        "heading": "A session for each part of the team",
+        "items": [
+          {
+            "icon": "users-round",
+            "title": "Team members"
+          },
+          {
+            "icon": "briefcase",
+            "title": "Team leads"
+          },
+          {
+            "icon": "building-2",
+            "title": "Managers"
+          }
+        ]
+      }
+    },
+    {
+      "discriminant": "process",
+      "value": {
+        "variant": "across",
+        "heading": "How a session runs",
+        "items": [
+          {
+            "title": "Show",
+            "duration": "10 minutes",
+            "body": "<p>We show the one thing this role does most.</p>"
+          },
+          {
+            "title": "Try",
+            "duration": "25 minutes",
+            "body": "<p>People do it on their own task while we walk the room.</p>"
+          },
+          {
+            "title": "Fix",
+            "duration": "15 minutes",
+            "body": "<p>We answer what came up and note what to change in the setup.</p>"
+          }
+        ]
+      }
+    },
+    {
+      "discriminant": "page-list",
+      "value": {
+        "variant": "list",
+        "source": "topic",
+        "topic": "guides",
+        "heading": "From the guides",
+        "lead": "<p>Free reading that goes with the sessions.</p>",
+        "limit": 3
+      }
+    },
+    {
+      "discriminant": "sources",
+      "value": {
+        "eyebrow": "Further reading",
+        "heading": "Reading list",
+        "lead": "<p>Made-up addresses for the demo. Each one has a copy and an open icon.</p>",
+        "items": [
+          {
+            "title": "A plain guide to planning a rollout",
+            "url": "https://example.com/reading/rollout-planning",
+            "note": "<p>Why the plan has to cover the weeks after launch.</p>"
+          },
+          {
+            "title": "Writing a one-page team guide",
+            "url": "https://example.com/reading/team-guides",
+            "note": "<p>What to put on the page, and what to leave out.</p>"
+          },
+          {
+            "title": "Measuring whether a new tool is used",
+            "url": "https://example.com/reading/usage-checks"
+          }
+        ]
+      }
+    },
+    {
+      "discriminant": "cta",
+      "value": {
+        "heading": "Want training that sticks?",
+        "lead": "<p>Tell us about your team on a free call.</p>",
+        "buttons": [
+          {
+            "text": "Book a free call",
+            "href": "/contact/",
+            "dialog": true
+          }
+        ]
+      }
+    }
+  ]
+}

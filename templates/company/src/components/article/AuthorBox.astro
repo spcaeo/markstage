@@ -1,0 +1,41 @@
+---
+// The author card under an article: picture (initials when there is none), name, role and the bio's first whole
+// sentences with "Read more" for the rest (client.ts), and a link to all their articles.
+import Img from '../ui/Img.astro';
+import { excerpt } from '../../lib/article/text';
+import { upload } from '../../lib/article/uploads';
+import { authorPath } from '../../lib/paths';
+import { aroundName, NAME_HERE } from '../ui/text';
+import { useT } from '../../i18n';
+import type { Author } from '../../lib/article';
+
+interface Props {
+  author: Author;
+  /** how many articles they wrote here */
+  count?: number;
+}
+const { author, count } = Astro.props;
+const t = useT(Astro.currentLocale);
+const { name, role, bio, avatar } = author.data;
+const href = authorPath(author.id);
+const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+const firstName = name.split(' ')[0];
+const [postsBefore, postsAfter] = aroundName(t('article.allPostsBy', { name: NAME_HERE }));
+const lead = bio ? excerpt(bio.replace(/\s+/g, ' ').trim(), 160) : '';
+const rest = bio && lead && bio.trim().length > lead.length ? bio.trim().slice(lead.length).trim() : '';
+---
+<aside class="author" aria-label={t('article.aboutAuthor')}>
+  <div class="author__pic" aria-hidden="true">
+    {upload(avatar) ? <Img image={{ src: avatar!, decorative: true }} width={72} /> : <span>{initials}</span>}
+  </div>
+  <div class="author__text">
+    <p class="mono-label">{t('article.writtenBy')}</p>
+    <p class="author__name"><a href={href} data-no-lc translate="no">{name}</a></p>
+    {role && <p class="author__role">{role}</p>}
+    {bio && (rest
+      ? <p class="author__bio is-clamped" data-bio>{lead}<span class="author__bio-rest" data-bio-rest>{' '}{rest}</span></p>
+      : <p class="author__bio">{bio}</p>)}
+    {rest && <button type="button" class="author__bio-more" data-bio-more hidden aria-expanded="false" data-more={t('article.readMore')} data-less={t('article.readLess')}>{t('article.readMore')}</button>}
+    <a class="arrow-link author__more" href={href} data-no-lc><span>{postsBefore}<span translate="no">{firstName}</span>{postsAfter}{count ? ` (${count})` : ''}</span></a>
+  </div>
+</aside>

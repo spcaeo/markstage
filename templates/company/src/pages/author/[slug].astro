@@ -1,0 +1,69 @@
+---
+// /author/<id>/: a person's page: their bio, their profiles elsewhere (linked as sameAs in the page's data) and their
+// articles, the ones they chose as their best first.
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostCards from '../../components/blog/PostCards.astro';
+import Icon from '../../components/ui/Icon.astro';
+import Img from '../../components/ui/Img.astro';
+import { livePosts, slugOf, topicMap } from '../../lib/article';
+import { upload } from '../../lib/article/uploads';
+import { absoluteUrl, authorPath } from '../../lib/paths';
+import { useT } from '../../i18n';
+import '../../styles/article-blog.css';
+
+export async function getStaticPaths() {
+  const [authors, posts] = await Promise.all([getCollection('authors'), livePosts()]);
+  return authors.filter((a) => posts.some((p) => p.data.author === a.id)).map((author) => ({ params: { slug: author.id }, props: { author } }));
+}
+const { author } = Astro.props;
+const t = useT(Astro.currentLocale);
+const [all, topics] = await Promise.all([livePosts(), topicMap()]);
+const own = all.filter((p) => p.data.author === author.id);
+const best = author.data.featured.map((slug) => own.find((p) => slugOf(p) === slug)).filter((p): p is (typeof own)[number] => !!p);
+const rest = own.filter((p) => !best.includes(p));
+const d = author.data;
+const network = (u: string) => new URL(u).hostname.replace(/^www\./, '');
+const initials = d.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+const url = absoluteUrl(authorPath(author.id));
+const jsonLd = { '@context': 'https://schema.org', '@type': 'ProfilePage', mainEntity: { '@type': 'Person', '@id': `${url}#person`, name: d.name, url, ...(d.role ? { jobTitle: d.role } : {}), ...(d.sameAs.length ? { sameAs: d.sameAs } : {}) } };
+---
+<BaseLayout
+  seo={{ title: d.seo.title ?? d.name, description: d.seo.description ?? (d.bio.split(/\n\s*\n/)[0] || d.name), breadcrumbTitle: d.name, keep: [d.name], jsonLd: [jsonLd] }}
+  frame="full"
+  section="blog"
+>
+  <header class="band band--flush lhead-band">
+    <div class="wrap lhead lhead--person">
+      <div class="lhead__pic" aria-hidden="true">{upload(d.avatar) ? <Img image={{ src: d.avatar!, decorative: true }} priority width={120} /> : <span>{initials}</span>}</div>
+      <div>
+        <p class="mono-label">{t('article.authorProfile')}</p>
+        <h1 class="display" translate="no">{d.name}</h1>
+        {d.role && <p class="lhead__role">{d.role}</p>}
+        {d.bio && <div class="lead lhead__intro">{d.bio.split(/\n\s*\n/).map((p) => <p>{p}</p>)}</div>}
+        <ul class="aprof__facts" role="list">
+          <li class="mono-label">{t(own.length === 1 ? 'article.postCountOne' : 'article.postCount', { n: own.length })}</li>
+          {d.sameAs.map((u) => (
+            <li><a class="arrow-link" href={u} rel="me noopener" target="_blank">{network(u)} <Icon name="arrow-up-right" size={13} class="arrow" /></a></li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </header>
+  <section class="band band--tint" aria-label={t('article.authorAll')}>
+    <div class="wrap">
+      {best.length > 0 && (
+        <>
+          <h2 class="h3">{t('article.authorBest')}</h2>
+          <PostCards posts={best} topics={topics} />
+        </>
+      )}
+      {rest.length > 0 && (
+        <>
+          <h2 class="h3 lbody__more">{t('article.authorAll')}</h2>
+          <PostCards posts={rest} topics={topics} />
+        </>
+      )}
+    </div>
+  </section>
+</BaseLayout>

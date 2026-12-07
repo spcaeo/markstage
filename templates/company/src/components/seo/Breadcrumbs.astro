@@ -1,0 +1,83 @@
+---
+// The visible trail: Home, then the topic or parent page, then this page. It is the same trail the structured data
+// carries (src/lib/seo/breadcrumbs.ts). The home page has none. Links are written for the default copy; locale/Finish
+// moves them under a regional copy's prefix.
+import Icon from '../ui/Icon.astro';
+import { siteSettings } from '../../lib/settings';
+import { useT } from '../../i18n';
+import { i18n } from '../../lib/seo/i18n.mjs';
+import { currentPage } from '../../lib/locale/current';
+import { trailFor } from '../../lib/seo/breadcrumbs';
+
+export interface Props {
+  /** this page's words for the last crumb (its breadcrumb title, else its title) */
+  title: string;
+}
+const { title } = Astro.props;
+await siteSettings();
+const t = useT(Astro.currentLocale);
+const { copy, rootPath } = currentPage(Astro);
+const homePath = copy.everyPage ? '/' : (i18n.pathIn('/', copy.code) ?? '/');
+const crumbs = await trailFor(rootPath, title, t('seo.home'), homePath);
+---
+{crumbs.length > 1 && (
+  <nav class="crumbs" aria-label={t('seo.breadcrumb')} data-breadcrumbs>
+    <ol class="crumbs__list">
+      {crumbs.map((c, i) => (
+        <li class="crumbs__item">
+          {i < crumbs.length - 1 ? (
+            <>
+              <a class="crumbs__link" href={c.path}>{c.name}</a>
+              <Icon name="chevron-right" size={12} class="crumbs__sep" />
+            </>
+          ) : (
+            <span class="crumbs__here" aria-current="page">{c.name}</span>
+          )}
+        </li>
+      ))}
+    </ol>
+  </nav>
+)}
+<style>
+  .crumbs {
+    margin-block: 0 var(--s-4);
+    font-size: var(--fs-xs);
+    line-height: 1.4;
+    color: var(--muted);
+  }
+  .crumbs__list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-1) var(--s-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .crumbs__item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+    min-width: 0;
+  }
+  .crumbs__link {
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .crumbs__link:hover,
+  .crumbs__link:focus-visible {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+  .crumbs__sep {
+    color: var(--faint);
+    flex: none;
+  }
+  .crumbs__here {
+    color: var(--ink-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: min(60ch, 100%);
+  }
+</style>

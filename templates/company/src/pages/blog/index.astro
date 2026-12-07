@@ -1,0 +1,22 @@
+---
+// /blog/: every article, newest first, six to a page (the next pages are /blog/page/2/ and so on).
+import BlogListLayout from '../../layouts/BlogListLayout.astro';
+import { livePosts, topicMap } from '../../lib/article';
+import { pageCount, pageSlice } from '../../lib/article/pages';
+import { blogPath } from '../../lib/paths';
+import { useT } from '../../i18n';
+
+const t = useT(Astro.currentLocale);
+const [posts, topics] = await Promise.all([livePosts(), topicMap()]);
+---
+<BlogListLayout
+  seo={{ title: t('article.blogSeoTitle'), description: t('article.blogSeoDescription'), breadcrumbTitle: t('article.blogTitle') }}
+  title={t('article.blogTitle')}
+  intro={t('article.blogLead')}
+  posts={pageSlice(posts, 1)}
+  topics={topics}
+  current={1}
+  total={pageCount(posts.length)}
+  href={blogPath}
+  listTitle={t('article.allPosts')}
+/>

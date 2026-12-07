@@ -1,0 +1,32 @@
+# Security headers and caching for hosts that read a _headers file (Netlify, Cloudflare Pages). Another host sets the
+# same headers in its own way; the values below are what the site was built and tested for.
+#
+# Content-Security-Policy, in plain words:
+#   script-src   the site's own scripts (files under /_astro/), and two small inline scripts the layout writes in the
+#                head (the "js" class and the saved light or dark theme, src/layouts/BaseLayout.astro). An inline
+#                script is allowed only by its hash. Change one of them and the build stops until its new hash is
+#                here: the message prints it. JSON-LD blocks are data, not scripts, so they need no hash.
+#   style-src    the site's own styles, and 'unsafe-inline': Astro writes small stylesheets into the page and
+#                components set style attributes, neither of which can carry a hash.
+#   frame-src    the no-cookie YouTube host (the video block) and the booking calendar's host (the dialog). Replace
+#                https://cal.example.com with the host of the booking address in src/content/settings/site.json.
+#   img-src      the site's own pictures, inline data and YouTube's thumbnails.
+#   connect-src  the site itself (the contact form posts to the site's own host).
+# Turning on tracking in src/site/head.json adds a script that needs its hash and the tool's own hosts here: Markstage's
+# docs/HEAD-KIT.md ("The page's Content-Security-Policy") lists them per tool.
+# If the editor runs on another host than the site, add that host to frame-ancestors.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-/x7W7R75k8Roq0WaVRQX9blP4OufE5xbAdzklGxsgpw=' 'sha256-pNzDTzYmsDVZ58wqylGrNAyOHWuxtSjYblkaJCmJsBw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com; font-src 'self'; connect-src 'self'; frame-src https://www.youtube-nocookie.com https://cal.example.com; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), interest-cohort=()
+
+# Files with a hash in their name never change, so they are kept for a year.
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The redirect pages and the sitemaps are re-read often.
+/sitemap*.xml
+  Cache-Control: public, max-age=3600

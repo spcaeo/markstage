@@ -1,0 +1,106 @@
+---
+// A slim line that suggests the visitor's own copy of the site, chosen from their browser's languages
+// (region/client.ts). It never redirects: it only offers a link, and once dismissed (or a copy chosen) it stays away.
+// It is hidden in the page and shown by script, so a visitor without script, and every search engine, sees nothing.
+// It sits over the page's bottom edge, so showing it moves nothing.
+import Icon from '../ui/Icon.astro';
+import { t as words, useT } from '../../i18n';
+import { alternates, LOCALES } from '../../lib/seo/i18n.mjs';
+import { currentPage } from '../../lib/locale/current';
+
+const t = useT(Astro.currentLocale);
+const { path, copy } = currentPage(Astro);
+const here = alternates(path);
+// one offer per other copy that has this page; each is worded in that copy's own interface language
+const offers = LOCALES.filter((l) => l.code !== copy.code).flatMap((l) => {
+  const to = here.find((a) => a.hreflang === l.code)?.path;
+  return to ? [{ ...l, to, text: words('seo.regionOffer', { region: l.label }, l.words), go: words('seo.regionGo', { region: l.label }, l.words) }] : [];
+});
+---
+{offers.length > 0 && (
+  <aside class="region-banner" data-region-banner data-current={copy.code} data-codes={LOCALES.map((l) => l.code).join(',')} aria-label={t('seo.regionBannerLabel')} hidden>
+    {offers.map((o) => (
+      <div class="region-banner__offer" data-region-offer data-code={o.code} lang={o.code} hidden>
+        <p class="region-banner__text">{o.text}</p>
+        <a class="region-banner__go" href={o.to} hreflang={o.code} data-region-link>{o.go}</a>
+      </div>
+    ))}
+    <button class="region-banner__close" type="button" data-region-dismiss aria-label={t('seo.regionDismiss')}>
+      <Icon name="x" size={16} />
+    </button>
+  </aside>
+)}
+<style>
+  .region-banner {
+    position: fixed;
+    inset-inline-start: var(--s-4);
+    inset-block-end: var(--s-4);
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    width: min(30rem, calc(100% - var(--s-5)));
+    padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
+    background: var(--paper);
+    color: var(--ink-2);
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-card);
+    font-size: var(--fs-small);
+    line-height: 1.4;
+  }
+  .region-banner[hidden],
+  .region-banner__offer[hidden] {
+    display: none;
+  }
+  .region-banner__offer {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-1) var(--s-3);
+  }
+  .region-banner__text {
+    margin: 0;
+  }
+  .region-banner__go {
+    color: var(--link-blue);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    white-space: nowrap;
+  }
+  .region-banner__go:hover {
+    color: var(--link-blue-hover);
+  }
+  .region-banner__close {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    background: transparent;
+    color: var(--muted);
+    border: 0;
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  .region-banner__close:hover,
+  .region-banner__close:focus-visible {
+    background: var(--paper-2);
+    color: var(--ink);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .region-banner[data-shown] {
+      animation: region-rise var(--dur-reveal) var(--ease) both;
+    }
+    @keyframes region-rise {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+    }
+  }
+</style>

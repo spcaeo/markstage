@@ -1,0 +1,11 @@
+{
+  "titleFormat": "{page} · {site}",
+  "home": "Home",
+  "breadcrumb": "Breadcrumb",
+  "regionOffer": "Looking for the {region} version of this page?",
+  "regionGo": "Switch to {region}",
+  "regionDismiss": "Dismiss",
+  "regionBannerLabel": "Other regions",
+  "regionPickerLabel": "Region",
+  "regionPickerSummary": "Region: {region}"
+}

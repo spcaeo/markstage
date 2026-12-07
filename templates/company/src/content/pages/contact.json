@@ -1,0 +1,48 @@
+{
+  "uri": "/contact/",
+  "title": "Contact",
+  "summary": "Send a message or book a call.",
+  "seo": {
+    "title": "Contact Example Co",
+    "description": "Send Example Co a message or book a free call. A demo contact page for the Markstage company template."
+  },
+  "published": "2026-12-07",
+  "cta": {
+    "exit": false
+  },
+  "sections": [
+    {
+      "discriminant": "hero",
+      "value": {
+        "variant": "stack",
+        "eyebrow": "Contact",
+        "heading": "Tell us what you are working on",
+        "lead": "<p>Send a message and we reply within two business days. Or book a free call.</p>",
+        "buttons": [
+          {
+            "text": "Book a free call",
+            "href": "/contact/",
+            "dialog": true
+          }
+        ],
+        "trust": false
+      }
+    },
+    {
+      "discriminant": "contact",
+      "value": {
+        "heading": "Send a message",
+        "lead": "<p>A few lines is plenty. We read every message.</p>",
+        "steps": [
+          "We read your message the same day.",
+          "We reply within two business days, with questions if we have any.",
+          "If it looks like a fit, we suggest a free 30-minute call."
+        ],
+        "points": [
+          "We do not share your details.",
+          "No sales sequence: one reply from a person."
+        ]
+      }
+    }
+  ]
+}

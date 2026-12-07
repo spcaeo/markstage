@@ -1,0 +1,92 @@
+/* The company template in the Markstage editor: the editor's tokens set to the site's (tokens.css), and what editing
+   needs on the article boxes (outlines, FAQ toggles, the video box, the key-number tiles, the heading links). */
+
+.ms {
+  --ms-ink: var(--ink);
+  --ms-paper: var(--paper);
+  --ms-sheet: var(--paper);
+  --ms-sheet-ink: var(--ink);
+  --ms-paper-3: var(--paper-3);
+  --ms-placeholder: var(--faint);
+  --ms-accent: var(--accent);
+  --ms-accent-hover: var(--accent-hover);
+  --ms-accent-text: var(--accent-text);
+  --ms-accent-tint: var(--accent-tint);
+  --ms-accent-deep: var(--accent-deep);
+  --ms-ok: var(--ok);
+  --ms-ok-ink: var(--ok-ink);
+  --ms-ok-tint: var(--ok-tint);
+  --ms-warn-ink: var(--warn-ink);
+  --ms-warn-tint: var(--warn-tint);
+  --ms-danger: var(--danger);
+  --ms-danger-tint: var(--danger-tint);
+  --ms-sans: var(--font-sans);
+  --ms-mono: var(--font-mono);
+  --ms-ease: var(--ease);
+  --ms-dur: var(--dur);
+}
+.ms-sheet:not(.is-shell) {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+.ms-sheet:not(.is-shell) .post {
+  margin: 0 !important;
+}
+.ms-sheet:not(.is-shell) .post__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: var(--s-5);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.ms-sheet:not(.is-shell) .ms-canvas {
+  margin-top: var(--s-7);
+}
+
+/* the boxes' own content wrappers stay flow containers */
+.ms-flow > * + * {
+  margin-top: 0.8em;
+}
+.ms .takeaways .ms-flow > ul {
+  margin: 0;
+}
+
+/* a key-number box with no figures yet */
+.ms .ms-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+/* a video box: a card with its settings in the panel; the sentence and the chapters are typed inside it */
+.ms .ms-video {
+  margin: var(--s-6) 0;
+  padding: var(--s-4) var(--s-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--paper-2);
+}
+.ms .ms-video > :first-child {
+  margin-top: 0;
+}
+.ms .ms-video > ul {
+  margin-bottom: 0;
+}
+
+/* the sources and stacked-table boxes: outlined so a writer sees where they start and end */
+.ms [data-ms-box='tableStack'] {
+  padding: var(--s-2);
+  border: 1px dashed var(--line-2);
+  border-radius: var(--radius);
+}
+
+/* the FAQ as the page draws it: the block holds the questions */
+.ms .ms-faqwrap .faq {
+  margin: var(--s-4) 0;
+}
+.ms .faq summary {
+  cursor: text;
+}

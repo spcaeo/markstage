@@ -1,0 +1,44 @@
+---
+// The article body: the Markdown's HTML, finished by lib/article/enhance.ts (tables in boxes, heading links, callout
+// cards, key numbers, the FAQ, the video block). The page's FAQ strip is drawn where the FAQ block ends.
+import FaqAsk from '../cta/FaqAsk.astro';
+import { enhanceArticle } from '../../lib/article/enhance';
+import { FAQ_ASK_MARK } from '../../lib/article/faq';
+import { upload } from '../../lib/article/uploads';
+import { noteOnPlaceholderPosters } from './video-placeholder';
+import { siteSettings } from '../../lib/settings';
+import { useT } from '../../i18n';
+
+interface Props {
+  /** names the call-to-action buttons: callout:<slug>:<n> */
+  slug: string;
+  /** the article's full address, for the copy-link buttons */
+  pageUrl: string;
+}
+const { slug, pageUrl } = Astro.props;
+const t = useT(Astro.currentLocale);
+const site = await siteSettings();
+const html = await Astro.slots.render('default');
+const { html: body } = enhanceArticle(html, {
+  pageUrl,
+  slug,
+  poster: upload,
+  words: {
+    copyLink: (heading) => t('article.copyLink', { heading }),
+    ctaTrust: site.trust.slice(0, 2).join(' · '),
+    scrollHint: t('article.scrollHint'),
+    faq: { count: (n) => t('article.faqCount', { n }), expand: t('article.faqExpand'), collapse: t('article.faqCollapse') },
+    video: { play: (title) => t('article.videoPlay', { title }), chapters: t('article.videoChapters') },
+  },
+});
+// a video block with the demo's placeholder address says so on its poster
+const chunks = noteOnPlaceholderPosters(body, t('article.videoPlaceholder')).split(FAQ_ASK_MARK);
+---
+<div class="prose post__body">
+  {chunks.map((chunk, i) => (
+    <Fragment>
+      <Fragment set:html={chunk} />
+      {i < chunks.length - 1 && <FaqAsk />}
+    </Fragment>
+  ))}
+</div>

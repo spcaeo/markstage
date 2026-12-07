@@ -1,0 +1,5 @@
+{
+  "redirects": [
+    { "from": "/archive/planning-a-rollout/", "to": "/guides/how-to-plan-a-rollout/", "status": 301 }
+  ]
+}

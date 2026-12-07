@@ -1,0 +1,310 @@
+/* An article page: header, meta row, cover, body widths, closing panel, reading aids and heading links.
+   PostLayout imports this file with article-parts.css, article-faq.css and article-video.css.
+   The article's parts (takeaways, callout, steps ...) are written in the Markdown body as plain HTML blocks and
+   styled in article-parts.css. Tables and text are in prose*.css. */
+
+/* ---------- the header ---------- */
+.post__head {
+  padding: var(--s-5);
+  border-radius: var(--radius);
+  background-color: var(--paper-2);
+}
+.post__title {
+  margin-top: 0;
+  font-size: clamp(1.875rem, 1.5rem + 1.2vw, 2.5rem);
+  line-height: 1.15;
+  letter-spacing: var(--tracking-display);
+  font-weight: 400;
+}
+.post__disclosure {
+  margin: 0 0 var(--s-3);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.post__disclosure::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  vertical-align: 1px;
+  background: var(--accent);
+}
+.post__meta {
+  margin-top: var(--s-5);
+  align-items: center;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.post__author {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-weight: 500;
+}
+.post__author:hover {
+  color: var(--accent-ink);
+}
+.post__avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  color: var(--accent-deep);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  overflow: hidden;
+}
+.post__avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.post__note {
+  margin: var(--s-3) 0 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.post__cover {
+  margin-top: var(--s-6);
+  overflow: hidden;
+}
+.post__cover img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ---------- the body ---------- */
+.post__body {
+  margin-top: var(--s-7);
+}
+/* article text one step larger than the site's body text; phones keep the base size */
+@media (min-width: 561px) {
+  .post__body {
+    font-size: var(--fs-read);
+    line-height: 1.72;
+  }
+}
+/* lines of text keep the one reading width; boxes, tables and figures may use the column's whole width */
+.post__body > :where(p, ul, ol, h2, h3, h4, h5, blockquote, details),
+.post__body > :where(section) > :where(p, ul, ol, h2, h3, h4, h5, blockquote, details) {
+  max-width: var(--read-w);
+}
+
+/* a picture keeps the reading width unless it is written as wide (<figure class="wide">) */
+.post__body > figure:not(.wide) {
+  max-width: var(--read-w);
+}
+
+/* ---------- the end of the article: closing call, author, read next ---------- */
+.post__end,
+.post__related {
+  margin-top: var(--s-7);
+  padding: var(--s-5);
+  border-radius: var(--radius);
+  background-color: var(--paper-2);
+}
+.post__end > :first-child {
+  margin-top: 0;
+}
+.post__author-box {
+  margin-top: var(--s-6);
+}
+.post__end > .post__author-box:first-child {
+  margin-top: 0;
+}
+.post__related-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-2) var(--s-5);
+  margin-top: var(--s-5);
+}
+.post__related-links > .arrow-link {
+  margin-top: 0;
+}
+.post__related-links > .arrow-link + .arrow-link {
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+/* phones: the panels run edge to edge */
+@media (max-width: 560px) {
+  .post__head,
+  .post__end,
+  .post__related {
+    margin-inline: calc(var(--gutter) * -1);
+    padding: var(--s-4) var(--gutter);
+    border-radius: 0;
+  }
+  .post__head > .post__meta {
+    margin-top: var(--s-4);
+  }
+}
+@media (max-width: 380px) {
+  .post__title {
+    font-size: 1.75rem;
+  }
+}
+
+/* ---------- reading aids: the progress bar and "minutes left" in the side column ---------- */
+.read-progress {
+  position: fixed;
+  z-index: 80;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  pointer-events: none;
+}
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    div.read-progress {
+      animation: read-progress linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+}
+@keyframes read-progress {
+  to {
+    transform: scaleX(1);
+  }
+}
+.read-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-sm);
+  letter-spacing: var(--tracking-mono);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.read-left__dot {
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+}
+
+/* ---------- heading links: a copy-link button after each h2 and h3 (the shared copy control: its icon becomes a tick
+   for a moment after a copy, base.css) ---------- */
+.prose .h-link {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--faint);
+  vertical-align: middle;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+}
+.prose .has-link:hover .h-link,
+.prose .h-link:focus-visible,
+.prose .h-link[data-done] {
+  opacity: 1;
+}
+.prose .h-link:hover {
+  color: var(--accent);
+  background: var(--accent-tint);
+}
+.prose .h-link[data-done] {
+  color: var(--ok-ink);
+}
+@media (hover: none) {
+  .prose .h-link {
+    opacity: 1;
+  }
+}
+
+/* ---------- the author box ---------- */
+.author {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: var(--s-5);
+  padding: var(--s-6);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--paper-2), var(--paper));
+}
+.author__pic {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  overflow: hidden;
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 4px var(--accent-tint-2);
+}
+.author__pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.author__text > * + * {
+  margin-top: 4px;
+}
+.author__name {
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+.author__name a:hover {
+  color: var(--accent-ink);
+}
+.author__role,
+.author__bio {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: 1.6;
+}
+.author__more {
+  margin-top: var(--s-3) !important;
+}
+.author__bio.is-clamped .author__bio-rest {
+  display: none;
+}
+.author__bio-more {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: var(--fs-small);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--accent-tint-2);
+  text-underline-offset: 3px;
+}
+@media (max-width: 560px) {
+  .author {
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: var(--s-4);
+    padding: var(--s-5);
+  }
+  .author__pic {
+    width: 56px;
+    height: 56px;
+  }
+}

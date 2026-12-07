@@ -1,0 +1,17 @@
+---
+// A grid of post cards ("Read next", a topic's posts, an author's posts, the blog list).
+import PostCard from './PostCard.astro';
+import type { Post, Topic } from '../../lib/article';
+
+interface Props {
+  posts: Post[];
+  topics: Map<string, Topic>;
+  /** make the first card the wide lead card */
+  lead?: boolean;
+  label?: string;
+}
+const { posts, topics, lead = false, label } = Astro.props;
+---
+<ul class:list={['pcards', { 'pcards--lead': lead }]} role="list" aria-label={label}>
+  {posts.map((post, i) => <PostCard post={post} topics={topics} lead={lead && i === 0} index={i} />)}
+</ul>

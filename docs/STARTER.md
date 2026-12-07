@@ -40,6 +40,16 @@ for now, because it also works for a clone between releases, where the version o
 Before 0.6.0 is published, `--npm` fails at `npm install` (the packages are not there yet). How the packages are
 made and checked before a publish: [PUBLISHING.md](PUBLISHING.md) "npm".
 
+**From a template instead: `--template <name>`.** The starter is a small blog. A template is a whole site: the
+`company` template has landing pages built from sections, a blog in topics, calls to action, a booking dialog and a
+copy of every page per country ([templates/README.md](../templates/README.md)).
+
+```sh
+node markstage/scripts/create-site.mjs my-site --template company
+```
+
+The new site takes everything of the template except what its `template.json` lists under `leaveOut`.
+
 To try the starter without making a site, run it inside the clone: `npm install`, then `npm run dev -w
 examples/starter`.
 

@@ -1,0 +1,332 @@
+---
+// The site's footer: one dark band under every page, in the same wrap as the top menu. A call row (a call to action that
+// opens the booking dialog), then the logo, the tagline, the contact details and social links, the link columns from
+// navigation.footer (each key of that list is a column's heading), and a legal row with the copyright, the legal links
+// and "Back to top". The band redefines the colour tokens, so the parts inside turn light on dark without styles of
+// their own. Every word is the site's own (settings, menus) or from the dictionary.
+import Icon from '../ui/Icon.astro';
+import CopyOpen from '../ui/CopyOpen.astro';
+import { iconNames } from '../ui/icons';
+import Logo from '../header/Logo.astro';
+import type { MenuItem } from '../header/nav';
+import TrustList from '../cta/TrustList.astro';
+import { siteSettings, siteMenus } from '../../lib/settings';
+import { aroundName, NAME_HERE } from '../ui/text';
+import { useT } from '../../i18n';
+import RegionSelect from '../region/RegionSelect.astro';
+
+const site = await siteSettings();
+const menus = await siteMenus();
+const t = useT(Astro.currentLocale);
+// a menu item is read as the top menu reads it (header/nav.ts): `href` is its address, filled in already for an item that
+// links to an entry; an item with no address cannot be a link, so it is left out
+const linked = (items: MenuItem[]) => items.filter((l): l is MenuItem & { href: string } => Boolean(l.href));
+const columns = Object.entries(menus.footer as Record<string, MenuItem[]>).map(([heading, items]) => [heading, linked(items)] as const).filter(([, items]) => items.length > 0);
+const legal = linked(menus.legal as MenuItem[]);
+const org = site.organization;
+const icons = new Set(iconNames());
+const socialIcon = (label: string) => (icons.has(label.toLowerCase()) ? label.toLowerCase() : undefined);
+const year = new Date().getFullYear();
+// "Edited with Markstage" is an interface word, not a setting: the sentence is src/i18n/en/chrome.json "madeWith" and
+// the product's name is "markstage" beside it. To switch the line off, make "madeWith" an empty string there.
+const MADE_WITH_URL = 'https://spcaeo.github.io/markstage/';
+const [madeWithBefore, madeWithAfter] = aroundName(t('chrome.madeWith', { name: NAME_HERE }));
+---
+<footer class="footer">
+  <div class="footer__in">
+    <div class="footer__call">
+      <div>
+        <p class="footer__call-title">{site.cta.closing.heading}</p>
+        <TrustList class="footer__trust" />
+      </div>
+      <a class="footer__call-btn" href={site.booking.contactPath} data-cta="" data-cta-source="footer">
+        <Icon name="calendar-check" size={16} />{site.cta.closing.button}<Icon name="arrow-right" size={15} />
+      </a>
+    </div>
+
+    <div class="footer__grid">
+      <div class="footer__brand">
+        <Logo href="/" />
+        {site.tagline && <p class="footer__desc">{site.tagline}</p>}
+        {org.email && <span class="footer__ci"><Icon name="mail" size={15} /><CopyOpen value={org.email} href={`mailto:${org.email}`} label={t('chrome.emailLabel')} /></span>}
+        {org.phone && <span class="footer__ci"><Icon name="phone" size={15} /><CopyOpen value={org.phone} href={`tel:${org.phone.replace(/[^+\d]/g, '')}`} label={t('chrome.phoneLabel')} /></span>}
+        {org.address && <span class="footer__ci"><Icon name="map-pin" size={15} /><CopyOpen value={org.address} label={t('chrome.addressLabel')} /></span>}
+        {site.social.length > 0 && (
+          <ul class="footer__social" role="list">
+            {site.social.map((l) => {
+              const icon = socialIcon(l.label);
+              // "Example Co on LinkedIn" as hidden text, with the company's name marked so a regional copy leaves it alone
+              const [before, after] = aroundName(t('chrome.social', { name: NAME_HERE, network: l.label }));
+              return (
+                <li>
+                  <a href={l.href} target="_blank" rel="noopener">
+                    {icon ? <Icon name={icon} size={15} /> : <span class="footer__social-text" aria-hidden="true">{l.label}</span>}
+                    <span class="visually-hidden">{before}<span translate="no">{site.name}</span>{after}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      <nav class="footer__nav" aria-label={t('chrome.footerMenu')} style={`--cols:${columns.length}`}>
+        {columns.map(([heading, items]) => (
+          <div>
+            <p class="mono-label footer__h">{heading}</p>
+            <ul role="list">
+              {items.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
+            </ul>
+          </div>
+        ))}
+      </nav>
+    </div>
+
+    <div class="footer__bottom">
+      <p>© {year} <span translate="no">{site.legalName ?? site.name}</span>. {t('chrome.footerRights')}</p>
+      {madeWithBefore !== '' || madeWithAfter !== '' ? (
+        <p class="built-with">{madeWithBefore}<a class="built-with__link" href={MADE_WITH_URL} target="_blank" rel="noopener" translate="no">{t('chrome.markstage')}</a>{madeWithAfter}</p>
+      ) : null}
+      {/* the site's copies, one link each: another country or language of this page */}
+      <RegionSelect class="footer__region" />
+      {legal.length > 0 && (
+        <ul class="footer__legal" role="list">
+          {legal.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
+        </ul>
+      )}
+      <a href="#top" class="footer__top-link">{t('chrome.backToTop')} <Icon name="arrow-up" size={14} /></a>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .footer {
+    /* light-on-dark tokens for everything inside the band */
+    --ink: var(--on-dark);
+    --ink-2: var(--on-dark-80);
+    --muted: var(--on-dark-60);
+    --faint: var(--on-dark-45);
+    --line: var(--on-dark-10);
+    --line-2: var(--on-dark-20);
+    --paper: var(--footer-paper);
+    --paper-2: var(--on-dark-06);
+    --paper-3: var(--on-dark-10);
+    --accent-text: var(--footer-accent-text);
+    --link-blue: var(--night-link); /* a dark footer in both themes */
+    --link-blue-hover: var(--night-link-hover);
+    --accent-tint-2: var(--footer-accent-line);
+    position: relative;
+    margin-top: var(--s-9, 96px);
+    background:
+      radial-gradient(60% 120% at 85% 0%, var(--footer-glow), transparent 60%),
+      radial-gradient(40% 80% at 0% 100%, var(--footer-glow-2), transparent 60%),
+      var(--footer-bg);
+    color: var(--ink-2);
+    font-size: var(--fs-small);
+  }
+  /* the same centred wrap as the top menu and every page (frame.css), so the logo lines up from top to bottom */
+  .footer__in {
+    max-width: calc(var(--wrap-w) + 2 * var(--wrap-pad));
+    margin: 0 auto;
+    padding: var(--s-8) var(--wrap-pad) var(--s-6);
+  }
+  .footer ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .footer a {
+    color: var(--ink-2);
+    transition: color var(--dur) var(--ease);
+  }
+  .footer a:hover {
+    color: var(--ink);
+  }
+
+  /* call row */
+  .footer__call {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-6);
+    padding: var(--s-6);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-cta);
+    background: linear-gradient(120deg, var(--on-dark-06), var(--on-dark-02));
+    box-shadow: inset 0 1px 0 var(--on-dark-08);
+  }
+  .footer__call-title {
+    margin: 0;
+    max-width: 30ch;
+    color: var(--ink);
+    font-size: clamp(1.25rem, 1rem + 0.8vw, 1.625rem);
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+  }
+  .footer__call :global(.footer__trust) {
+    margin-top: var(--s-4);
+    color: var(--muted);
+  }
+  .footer__call-btn {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 0 22px;
+    border-radius: var(--radius-pill);
+    background: var(--on-dark);
+    color: var(--on-white-ink) !important;
+    font-weight: 500;
+    text-decoration: none;
+    box-shadow: 0 10px 30px -10px color-mix(in srgb, var(--accent) 80%, transparent);
+    transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  }
+  .footer__call-btn:hover,
+  .footer__call-btn:focus-visible {
+    transform: translateY(-1px);
+    box-shadow: 0 14px 34px -10px color-mix(in srgb, var(--accent) 95%, transparent);
+  }
+
+  /* brand and links */
+  .footer__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: var(--s-7);
+    margin-top: var(--s-8);
+  }
+  .footer__brand {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    justify-items: start;
+  }
+  .footer__desc {
+    margin: 4px 0 0;
+    max-width: 30ch;
+    color: var(--muted);
+    line-height: 1.55;
+  }
+  .footer__social {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px !important;
+  }
+  .footer__social a {
+    display: grid;
+    place-items: center;
+    min-width: 36px;
+    height: 36px;
+    padding: 0 8px;
+    border: 1px solid var(--line-2);
+    border-radius: 10px;
+    transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease), color var(--dur) var(--ease);
+  }
+  .footer__social a:hover {
+    border-color: var(--ink);
+    background: var(--paper-3);
+  }
+  .footer__social-text {
+    font-size: var(--fs-xs);
+  }
+  .footer__nav {
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+    gap: var(--s-6);
+    align-content: start;
+  }
+  .footer__h {
+    margin: 0 0 var(--s-3);
+    color: var(--ink);
+    font-weight: 500;
+  }
+  .footer__nav li + li {
+    margin-top: 10px;
+  }
+  .footer__nav a {
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  .footer__ci {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .footer__ci > :global(svg) {
+    flex: none;
+    margin-top: 3px;
+    color: var(--accent-text);
+  }
+
+  /* legal row */
+  .footer__bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-3) var(--s-6);
+    margin-top: var(--s-8);
+    padding-top: var(--s-5);
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: var(--fs-xs);
+  }
+  .footer__bottom p {
+    margin: 0;
+  }
+  .footer .built-with__link {
+    color: var(--link-blue);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .built-with__link:hover,
+  .built-with__link:focus-visible {
+    color: var(--ink);
+  }
+  .footer__legal {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+  }
+  .footer__top-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  @media (max-width: 1100px) {
+    .footer__grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 860px) {
+    .footer__in {
+      padding: var(--s-7) var(--gutter) var(--s-6);
+    }
+    .footer__call {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .footer__nav {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .footer__top-link {
+      margin-left: 0;
+    }
+  }
+  /* phones: every footer link is a 24px tap target */
+  @media (max-width: 560px) {
+    .footer__legal a,
+    .footer__top-link,
+    .footer__nav a,
+    .built-with__link,
+    .footer__ci :global(.copyval__text) {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+    }
+  }
+</style>

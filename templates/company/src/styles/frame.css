@@ -1,0 +1,181 @@
+/* The full and plain frames (BaseLayout.astro): a top menu, then the page. Full: each section is a band across the
+   window with its content in one centred wrap. Plain: one reading column. The reading frame (the side column and the
+   reading column, base.css) is not touched by this file. */
+
+:root {
+  --wrap-w: 1200px; /* content width of a full-frame band */
+  --wrap-pad: var(--s-6);
+}
+@media (max-width: 560px) {
+  :root {
+    --wrap-pad: var(--gutter);
+  }
+}
+
+.wrap {
+  width: 100%;
+  max-width: calc(var(--wrap-w) + 2 * var(--wrap-pad));
+  margin-inline: auto;
+  padding-inline: var(--wrap-pad);
+}
+
+.page-frame {
+  display: block;
+  min-height: 60vh;
+}
+
+/* plain: one column at the reading width, centred under the menu */
+.page-frame__column {
+  max-width: calc(var(--col-w) + 2 * var(--wrap-pad));
+  padding-top: var(--s-7);
+  padding-bottom: var(--s-9);
+}
+
+/* ---------- bands (Sections.astro, full frame) ---------- */
+
+/* a band's own space, above and below: one step. A card's own padding sits inside that, so two bands are never more
+   than about 180px apart */
+:root {
+  --band-pad: 48px;
+}
+@media (max-width: 860px) {
+  :root {
+    --band-pad: 32px;
+  }
+}
+.band {
+  padding: var(--band-pad) 0;
+  border-top: 1px solid var(--line);
+}
+.band--flush {
+  border-top: 0;
+}
+
+/* surfaces: a turn of plain, tint and warm bands, light geometry and a dark band; the colours are tokens (tokens.css),
+   the same names in both themes. A band on a surface that is not plain needs no rule above it. */
+.band[data-surface='plain'] {
+  background-color: var(--paper);
+}
+.band[data-surface='tint'] {
+  background-color: var(--paper-2);
+}
+.band[data-surface='warm'] {
+  background-color: var(--surface-warm);
+}
+.band[data-surface='geo-grid'] {
+  background:
+    linear-gradient(var(--surface-geo) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, var(--surface-geo) 1px, transparent 1px) 0 0 / 32px 32px,
+    var(--paper);
+}
+.band[data-surface='geo-lines'] {
+  background: repeating-linear-gradient(135deg, var(--surface-geo) 0 1px, transparent 1px 14px), var(--paper);
+}
+.band[data-surface]:not([data-surface='plain']),
+.band[data-surface]:not([data-surface='plain']) + .band {
+  border-top: 0;
+}
+/* in the night theme the surfaces are close in lightness, so a hairline keeps each band's edge */
+:root[data-theme='dark'] .band[data-surface]:not([data-surface='dark'], .band--cta) {
+  border-top: 1px solid var(--line);
+}
+.band__inner {
+  display: grid;
+  gap: var(--s-6);
+}
+.band__inner > * {
+  min-width: 0;
+}
+/* a band after a tinted one, or the dark call-to-action panel, needs no rule of its own */
+.band--tint + .band,
+.band + .band--tint,
+.band--cta,
+.band--cta + .band {
+  border-top: 0;
+}
+.band--cta {
+  padding: var(--s-6) 0;
+  --link-blue: var(--night-link); /* a dark panel in both themes */
+  --link-blue-hover: var(--night-link-hover);
+}
+/* two logo bands in a row read as one proof band */
+.band--logos + .band--logos {
+  border-top: 0;
+  padding-top: 0;
+}
+/* a heading and its lead read better at about 34em, even in a 1200px band */
+.band__inner > .shead {
+  max-width: 46rem;
+}
+
+/* running text in a band (prose, sources): the heading on the left, the text at the reading width on the right, so a
+   line never runs the band's 1200px */
+.band--prose .prose,
+.band--sources .band__inner > :not(.shead) {
+  max-width: var(--read-w);
+}
+@media (min-width: 1001px) {
+  :is(.band--prose, .band--sources) .band__inner:has(> .shead) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--read-w));
+    column-gap: var(--s-9);
+    /* the heading spans four rows so it stays beside however many blocks follow; with a row gap each empty row it
+       spans would add dead space under the band, so the blocks are spaced by a margin */
+    row-gap: 0;
+    align-items: start;
+  }
+  :is(.band--prose, .band--sources) .band__inner:has(> .shead) > .shead {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    position: sticky;
+    top: var(--s-6);
+  }
+  :is(.band--prose, .band--sources) .band__inner:has(> .shead) > :not(.shead) {
+    grid-column: 2;
+  }
+  :is(.band--prose, .band--sources) .band__inner:has(> .shead) > :not(.shead) ~ :not(.shead) {
+    margin-top: var(--s-6);
+  }
+}
+
+/* the last band (or the plain column) carries its own space: the footer follows it directly */
+:root .page-frame + .footer {
+  margin-top: 0;
+}
+
+/* a dark band in both themes (surface "dark"): the night tokens are set on the band so everything in it reads light on
+   dark; a faint dot grid and one accent glow sit behind it */
+.band[data-surface='dark'] {
+  --ink: var(--night-ink);
+  --ink-2: var(--night-ink-2);
+  --muted: var(--band-dark-muted);
+  --faint: var(--night-faint);
+  --paper: var(--band-dark-bg);
+  --line: var(--band-dark-line);
+  --line-2: var(--band-dark-line-2);
+  --accent-text: var(--night-accent-text);
+  --accent-deep: var(--night-accent-text);
+  --accent-tint: var(--night-accent-tint);
+  --link-blue: var(--night-link); /* the night value on a dark band in either theme: the day blue is 3.2:1 here */
+  --link-blue-hover: var(--night-link-hover);
+  --tint-hover: var(--on-dark-06);
+  position: relative;
+  isolation: isolate;
+  border-top: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(60% 80% at 85% 0%, var(--band-dark-glow), transparent 70%),
+    radial-gradient(var(--on-dark-07) 1px, transparent 1.5px) 0 0 / 18px 18px,
+    var(--band-dark-bg);
+}
+.band[data-surface='dark'] + .band {
+  border-top: 0;
+}
+
+/* the hero's trust row stacks as one list on a phone, so it never wraps into two and one */
+@media (max-width: 600px) {
+  .hero .hero__main .hero__trust {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+}

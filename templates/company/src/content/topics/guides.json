@@ -1,0 +1,7 @@
+{
+  "title": "Guides",
+  "path": "/guides/",
+  "kicker": "Step by step",
+  "description": "Step-by-step guides to planning work, written from projects we have run.",
+  "order": ["how-to-plan-a-rollout", "from-spreadsheet-to-work-tool"]
+}

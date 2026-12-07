@@ -1,0 +1,142 @@
+---
+// The closing booking block: who the free call is with (the person named in the site settings: their photo, name and
+// role), what the call covers, and a button that opens the booking dialog. The site's trust words sit under the button.
+// The booking calendar's address never appears on a page: the dialog (the calls-to-action area) opens it.
+import { getEntry } from 'astro:content';
+import Avatar from '../ui/Avatar.astro';
+import Button from '../ui/Button.astro';
+import Icon from '../ui/Icon.astro';
+import TrustList from '../cta/TrustList.astro';
+import SectionHead from './SectionHead.astro';
+import { siteSettings } from '../../lib/settings';
+import { authorPath } from '../../lib/paths';
+import { aroundName, NAME_HERE } from '../ui/text';
+import { useT } from '../../i18n';
+import { levels, type SectionProps } from './plan';
+import type { SectionOf } from '../../lib/schema/sections';
+
+export interface Props extends SectionProps<SectionOf<'booking'>> {}
+const { section, id, b } = Astro.props;
+const site = await siteSettings();
+const t = useT(Astro.currentLocale);
+const { head } = levels(section);
+const host = site.booking.host ? await getEntry('authors', site.booking.host) : undefined;
+const points = section.points ?? site.callPoints;
+const button = section.button ?? site.cta.closing.button;
+const [withBefore, withAfter] = aroundName(t('sections.bookingWith', { name: NAME_HERE }));
+---
+<SectionHead eyebrow={section.eyebrow} heading={section.heading} lead={section.lead} id={id} level={head} b={b} />
+<div class="book pop-card" data-reveal>
+  <div class="book__top">
+    <p class="mono-label book__kicker"><span class="book__pulse" aria-hidden="true"></span>{t('sections.bookingKicker', { minutes: site.booking.minutes })}</p>
+    {host && (
+      <div class="book__host">
+        <Avatar src={host.data.avatar} name={host.data.name} size={56} class="book__photo" />
+        <p>
+          <span class="book__with">{withBefore}<a href={authorPath(host.id)} data-no-lc translate="no">{host.data.name}</a>{withAfter}</span>
+          {host.data.role && <span class="book__role">{host.data.role}</span>}
+        </p>
+      </div>
+    )}
+  </div>
+  <div class="book__mid">
+    {points.length > 0 && (
+      <ul class="book__points" role="list" {...(section.points ? b('points', 'list') : {})}>
+        {points.map((p, i) => <li><Icon name="check" size={14} /><span {...(section.points ? b(`points.${i}`) : {})}>{p}</span></li>)}
+      </ul>
+    )}
+    <div class="book__go">
+      <Button href={site.booking.contactPath} dialog cta="booking">{button}</Button>
+      <TrustList class="book__trust" />
+    </div>
+  </div>
+</div>
+
+<style>
+  .book {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    gap: var(--s-6) var(--s-8);
+    align-items: center;
+    padding: var(--s-6);
+  }
+  .book__top {
+    display: grid;
+    gap: var(--s-4);
+  }
+  .book__kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+    color: var(--accent-deep);
+  }
+  .book__pulse {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ok);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 20%, transparent);
+  }
+  .book__host {
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
+  }
+  .book__host p {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+  }
+  .book__host :global(.book__photo) {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .book__with {
+    font-size: var(--fs-h3);
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .book__with a {
+    text-decoration: underline;
+    text-decoration-color: var(--line-2);
+    text-underline-offset: 3px;
+  }
+  .book__role {
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+  .book__mid {
+    display: grid;
+    gap: var(--s-5);
+  }
+  .book__points {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--s-2);
+    color: var(--ink-2);
+  }
+  .book__points li {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr);
+    gap: var(--s-2);
+    align-items: baseline;
+  }
+  .book__points :global(svg) {
+    color: var(--ok-ink);
+  }
+  .book__go {
+    display: grid;
+    gap: var(--s-4);
+    justify-items: start;
+  }
+  @media (max-width: 860px) {
+    .book {
+      grid-template-columns: minmax(0, 1fr);
+      padding: var(--s-5);
+    }
+  }
+</style>

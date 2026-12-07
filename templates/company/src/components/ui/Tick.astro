@@ -1,0 +1,12 @@
+---
+import { tickHtml } from './tick.mjs';
+
+export interface Props {
+  variant?: 'glyph' | 'circle';
+  /** the spoken name of a circle tick */
+  label?: string;
+  size?: number;
+}
+const { variant = 'glyph', label, size } = Astro.props;
+---
+<Fragment set:html={tickHtml({ variant, label, size })} />

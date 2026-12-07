@@ -1,0 +1,87 @@
+---
+// A style guide for the calls to action and the motion hooks: each part drawn once, on a plain page that search
+// engines skip. The tests (test/cta*.test.mjs, test/motion.test.mjs) use it, and so can a person checking a change.
+// The filler blocks are scroll room: the sticky bar needs a page long enough for its title to scroll away.
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ClosingCard from '../../components/cta/ClosingCard.astro';
+import OfferBox from '../../components/cta/OfferBox.astro';
+import FaqAsk from '../../components/cta/FaqAsk.astro';
+import TrustList from '../../components/cta/TrustList.astro';
+import ContactForm from '../../components/contact/ContactForm.astro';
+import { resolveCta } from '../../components/cta/resolve';
+import { siteSettings } from '../../lib/settings';
+
+const site = await siteSettings();
+const cta = resolveCta(site, { sticky: { service: site.services[0]?.id } });
+---
+<BaseLayout seo={{ title: 'Calls to action: style guide', description: 'The call-to-action parts and the motion hooks, drawn once.', robots: ['noindex'] }} frame="plain" cta={cta}>
+  <h1>Calls to action: style guide</h1>
+  <p>Every part below is the real component. Scroll down: the sticky bar appears once this title has gone, and gives way to each closing call to action.</p>
+
+  <div class="sg-fill" id="fill-1"><p>Scroll room. The sticky bar shows here.</p></div>
+
+  <section id="closing" class="sg-part"><h2>Closing card</h2><ClosingCard cta={cta} source="closing:styleguide" /></section>
+
+  <div class="sg-fill" id="fill-2"><p>Scroll room.</p></div>
+
+  <section id="offer" class="sg-part">
+    <h2>Offer box</h2>
+    <OfferBox
+      title="Check what a move would take"
+      lead="Answer a few questions and see the size of the job before you talk to anyone."
+      note="Demo figures, for the style guide only."
+      counts={[{ value: '120 of 120', label: 'rows arrived' }, { value: '3', label: 'steps' }]}
+      primary={{ text: 'Size the job', href: '/guides/' }}
+      book="Or talk it through on a call"
+    />
+  </section>
+
+  <div class="sg-fill" id="fill-3"><p>Scroll room.</p></div>
+
+  <section id="faq" class="sg-part"><h2>FAQ strip</h2><FaqAsk /></section>
+
+  <section id="trust" class="sg-part"><h2>Trust list</h2><TrustList /></section>
+
+  <div class="sg-fill" id="fill-4"><p>Scroll room.</p></div>
+
+  <section id="motion" class="sg-part">
+    <h2>Motion hooks</h2>
+    <p>Each block below is out of sight until you scroll to it.</p>
+    <div class="sg-gap"></div>
+    <div class="sg-card" id="reveal-a" data-reveal><strong>data-reveal</strong>: fades and rises into view once.</div>
+    <div class="sg-gap"></div>
+    <p>A whole number: <strong id="count-a" data-count="830">830</strong> rows. A decimal: <strong id="count-b" data-count="4.5" data-decimals="1">4.5</strong> hours.</p>
+    <div class="sg-gap"></div>
+    <div class="sg-card" id="sweep-a" data-sweep data-reveal><strong>data-sweep</strong>: a light sweep across the card when it is seen.</div>
+    <div class="sg-gap"></div>
+  </section>
+
+  <section id="form" class="sg-part"><h2>Contact form</h2><ContactForm /></section>
+</BaseLayout>
+
+<style>
+  .sg-fill {
+    display: grid;
+    place-items: center;
+    min-height: 130vh;
+    color: var(--muted);
+    border-top: 1px dashed var(--line-2);
+    border-bottom: 1px dashed var(--line-2);
+  }
+  .sg-part {
+    padding: var(--s-6) 0;
+  }
+  .sg-part > h2 {
+    margin-bottom: var(--s-4);
+    font-size: var(--fs-h2);
+  }
+  .sg-gap {
+    height: 100vh;
+  }
+  .sg-card {
+    padding: var(--s-5);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--paper-2);
+  }
+</style>

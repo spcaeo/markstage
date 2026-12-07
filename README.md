@@ -320,6 +320,10 @@ posts, an MDX guide, a light and dark look, and its own git repository. The scri
 this clone's packages in the site's `vendor/` folder, installs and commits. Step by step:
 [docs/STARTER.md](docs/STARTER.md).
 
+**A whole company site instead of a blog:** add `--template company`. You get landing pages built from sections, a
+blog in topics, calls to action that open one booking dialog, an exit popup, and a copy of every page per country,
+all set up for Markstage: [templates/](templates/README.md).
+
 ### Option 1: try the example blog (one minute)
 
 ```sh

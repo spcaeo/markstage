@@ -1,0 +1,232 @@
+---
+// One shared preview card for the links in an article or a list. Links to this site show the target's picture, tag,
+// title, description and date; links to another site show the domain and the full address with copy and open
+// buttons. link-cards.ts fills the card, places it and moves it next to the link it describes.
+import Icon from '../ui/Icon.astro';
+import { LOCALES } from '../../site/site.mjs';
+import { useT } from '../../i18n';
+
+const t = useT(Astro.currentLocale);
+const prefixes = LOCALES.map((l) => l.prefix).filter(Boolean).join(',');
+---
+<span
+  class="lc"
+  id="lc-card"
+  role="tooltip"
+  popover="manual"
+  hidden
+  data-lc-card
+  data-no-lc
+  data-lc-index="/link-cards.json"
+  data-lc-prefixes={prefixes}
+  data-w-read={t('article.cardRead')}
+  data-w-open-page={t('article.cardOpen')}
+  data-w-copy={t('article.copy', { name: '{name}' })}
+  data-w-open={t('article.open', { name: '{name}' })}
+>
+  <span class="lc__int" data-lc-int>
+    <span class="lc__media" data-lc-media hidden></span>
+    <span class="lc__text">
+      <span class="lc__tag" data-lc-tag></span>
+      <span class="lc__title" data-lc-title></span>
+      <span class="lc__desc" data-lc-desc></span>
+    </span>
+    <span class="lc__foot">
+      <span class="lc__date" data-lc-date></span>
+      <span class="lc__go" data-lc-go tabindex="-1"><span data-lc-go-text>{t('article.cardRead')}</span><span class="visually-hidden" data-lc-go-name></span><Icon name="arrow-right" size={12} /></span>
+    </span>
+  </span>
+  <span class="lc__ext" data-lc-ext hidden>
+    <span class="lc__tag" data-lc-domain></span>
+    <span class="lc__url">
+      <span class="lc__url-text" data-lc-url></span>
+      <button type="button" class="lc__btn" data-lc-copy aria-label={t('article.copy', { name: '' })}>
+        <span class="lc__i-copy"><Icon name="copy" size={14} /></span><span class="lc__i-done"><Icon name="check" size={14} /></span>
+      </button>
+      <span class="lc__btn" data-lc-open><Icon name="external-link" size={14} /></span>
+    </span>
+  </span>
+</span>
+
+<style>
+  .lc {
+    /* shown in the top layer (popover="manual"): the browser's popover box is reset so only our own look stays */
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    overflow: visible;
+    z-index: 60;
+    display: block;
+    width: min(340px, calc(100vw - 32px));
+    padding: var(--s-4);
+    border: 1px solid var(--glass-edge);
+    border-radius: 12px;
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    /* a 1px link-blue ring and a soft glow: the card is only on screen while its link is hovered or focused */
+    box-shadow:
+      0 0 0 1px var(--link-blue),
+      0 12px 32px -8px color-mix(in srgb, var(--link-blue) 35%, transparent),
+      var(--shadow-float);
+    color: var(--ink-2);
+    font-family: var(--font-sans);
+    font-size: var(--fs-small);
+    font-weight: 400;
+    font-style: normal;
+    line-height: 1.5;
+    text-align: left;
+    text-decoration: none;
+    text-transform: none;
+    letter-spacing: normal;
+    white-space: normal;
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 160ms var(--ease), transform 160ms var(--ease);
+  }
+  .lc[hidden],
+  .lc [hidden] {
+    display: none !important;
+  }
+  .lc:not(.is-shown) {
+    pointer-events: none;
+  }
+  .lc.is-shown {
+    opacity: 1;
+    transform: none;
+  }
+  .lc__int {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--s-3);
+  }
+  .lc__media {
+    grid-column: 2;
+    grid-row: 1;
+    display: block;
+    width: 96px;
+    height: 64px;
+    border: 1px solid var(--line);
+    background: var(--paper-2);
+    overflow: hidden;
+  }
+  .lc__media :global(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    margin: 0;
+    border: 0;
+  }
+  .lc__text {
+    grid-column: 1;
+    grid-row: 1;
+    display: grid;
+    gap: 6px;
+    align-content: start;
+    min-width: 0;
+  }
+  .lc__int:not(:has(.lc__media:not([hidden]))) .lc__text {
+    grid-column: 1 / -1;
+  }
+  .lc__tag {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-sm);
+    letter-spacing: var(--tracking-mono);
+    text-transform: uppercase;
+    color: var(--accent-deep);
+  }
+  .lc__title {
+    display: block;
+    color: var(--ink);
+    font-weight: 500;
+    line-height: 1.35;
+  }
+  .lc__desc {
+    display: block;
+    color: var(--muted);
+    font-size: var(--fs-xs);
+  }
+  .lc__desc:empty {
+    display: none;
+  }
+  .lc__foot {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--s-3);
+    padding-top: var(--s-3);
+    border-top: 1px solid var(--line);
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-sm);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .lc :global(.lc__go) {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+    color: var(--accent-text);
+    text-decoration: none;
+  }
+  .lc :global(.lc__go:hover) {
+    color: var(--accent-ink);
+  }
+  .lc__ext {
+    display: grid;
+    gap: var(--s-2);
+  }
+  .lc__url {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+  .lc__url-text {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .lc :global(.lc__btn) {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .lc :global(.lc__btn:hover),
+  .lc :global(.lc__btn:focus-visible) {
+    background: var(--accent-tint);
+    color: var(--accent-ink);
+  }
+  .lc__i-done {
+    display: none;
+  }
+  .lc :global([data-done]) {
+    color: var(--ok-ink);
+  }
+  .lc :global([data-done] .lc__i-copy) {
+    display: none;
+  }
+  .lc :global([data-done] .lc__i-done) {
+    display: inline-flex;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lc {
+      transition: none;
+      transform: none;
+    }
+  }
+</style>

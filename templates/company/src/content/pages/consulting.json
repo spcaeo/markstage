@@ -1,0 +1,126 @@
+{
+  "uri": "/services/consulting/",
+  "title": "Consulting",
+  "summary": "A focused review of how your team works, and a one-page plan.",
+  "order": 1,
+  "seo": {
+    "title": "Consulting: a plan for how your team works",
+    "description": "A short, focused review of how your team works today and a one-page plan for what to change first. Example Co, a made-up company for the Markstage company template."
+  },
+  "published": "2026-12-07",
+  "cta": {
+    "sticky": {
+      "service": "consulting"
+    }
+  },
+  "sections": [
+    {
+      "discriminant": "hero",
+      "value": {
+        "variant": "stack",
+        "eyebrow": "Consulting",
+        "heading": "A clear plan before you change anything",
+        "lead": "<p>We look at how your team really works and give you a plan you can start on the next day.</p>",
+        "buttons": [
+          {
+            "text": "Book a free call",
+            "href": "/contact/",
+            "dialog": true
+          },
+          {
+            "text": "All services",
+            "href": "/services/"
+          }
+        ],
+        "trust": true
+      }
+    },
+    {
+      "discriminant": "feature",
+      "value": {
+        "variant": "image-left",
+        "eyebrow": "What you get",
+        "heading": "Three things you keep",
+        "items": [
+          {
+            "icon": "scan-search",
+            "title": "A map of the work today",
+            "body": "<p>Who does what, where it waits, and where it gets lost.</p>"
+          },
+          {
+            "icon": "list-checks",
+            "title": "A short list of changes, in order",
+            "body": "<p>What to do first, what can wait and what to leave alone.</p>"
+          },
+          {
+            "icon": "target",
+            "title": "A way to tell it is working",
+            "body": "<p>Two or three simple signs your team can check each week.</p>"
+          }
+        ],
+        "image": {
+          "src": "pages/about-shapes.svg",
+          "alt": "Overlapping shapes in indigo tones"
+        }
+      }
+    },
+    {
+      "discriminant": "timeline",
+      "value": {
+        "eyebrow": "The engagement",
+        "heading": "Two weeks, step by step",
+        "items": [
+          {
+            "title": "Kick-off call",
+            "duration": "Day 1",
+            "body": "<p>We agree what is in scope, who we talk to and what a good result looks like.</p>"
+          },
+          {
+            "title": "Conversations with the team",
+            "duration": "Days 2 to 5",
+            "body": "<p>One short conversation per role. We watch a real piece of work from start to finish.</p>"
+          },
+          {
+            "title": "Reading what you use today",
+            "duration": "Days 6 to 7",
+            "body": "<p>We read your spreadsheets, forms and message threads and note what each one is for.</p>"
+          },
+          {
+            "title": "Draft plan and review",
+            "duration": "Days 8 to 10",
+            "body": "<p>We bring a draft, change it with you and settle on the order of work.</p>"
+          }
+        ]
+      }
+    },
+    {
+      "discriminant": "faq",
+      "value": {
+        "variant": "stack",
+        "eyebrow": "Questions",
+        "heading": "Consulting questions",
+        "faqs": [
+          {
+            "q": "Is it one meeting or several?",
+            "a": "<p>Several short ones: a kick-off, one conversation per role and a review of the draft plan.</p>"
+          },
+          {
+            "q": "Can we use the plan without you?",
+            "a": "<p>Yes. The plan is written so your team can follow it on its own.</p>"
+          },
+          {
+            "q": "Do you recommend a tool?",
+            "a": "<p>Only if it helps. If the tool you have is enough, we say so.</p>"
+          }
+        ]
+      }
+    },
+    {
+      "discriminant": "booking",
+      "value": {
+        "eyebrow": "Talk to us",
+        "heading": "Book a free call about your team"
+      }
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+/* Long-form text: blog posts, legal pages and any HTML kept in a text section. */
+
+.prose {
+  color: var(--ink-2);
+  font-size: var(--fs-body);
+  line-height: 1.7;
+  overflow-wrap: break-word;
+}
+
+.prose > * + *,
+.prose > :where(section) > * + * {
+  margin-top: 1.1em;
+}
+.prose h2,
+.prose h3,
+.prose h4,
+.prose h5 {
+  color: var(--ink);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+.prose h2 {
+  font-size: var(--fs-h2);
+  margin-top: 2.2em;
+}
+.prose h3 {
+  font-size: var(--fs-h3-prose);
+  margin-top: 1.8em;
+  font-weight: 400;
+}
+.prose h4,
+.prose h5 {
+  font-size: var(--fs-h4-prose);
+  margin-top: 1.6em;
+  font-weight: 550;
+}
+.prose h2 + *,
+.prose h3 + *,
+.prose h4 + * {
+  margin-top: 0.6em;
+}
+.prose > :first-child {
+  margin-top: 0;
+}
+
+.prose a,
+.prose a:visited {
+  color: var(--link-blue);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--link-blue) 45%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color var(--dur) var(--ease), color var(--dur) var(--ease), background-color var(--dur) var(--ease);
+}
+.prose a:hover,
+.prose a:focus-visible,
+.prose a[aria-describedby] {
+  color: var(--link-blue-hover);
+  text-decoration-color: var(--link-blue);
+  background-color: var(--accent-tint);
+}
+/* internal text links carry a small boxed + marker: base.css draws it, link-cards.ts opens their preview card */
+
+.prose strong,
+.prose b {
+  color: var(--ink);
+  font-weight: 550;
+}
+
+.prose ul,
+.prose ol {
+  padding-left: 1.3em;
+}
+.prose li + li {
+  margin-top: 0.4em;
+}
+.prose li > ul,
+.prose li > ol {
+  margin-top: 0.4em;
+}
+.prose ul > li::marker {
+  color: var(--accent);
+  content: '■  ';
+  font-size: 0.6em;
+}
+.prose ol > li::marker {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
+.prose hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 2.5em 0;
+}
+
+/* images sit in a hairline frame */
+.prose img {
+  height: auto;
+  max-width: 100%;
+}
+.prose figure,
+.prose p > img:only-child,
+:is(.prose, .prose > :where(section)) > img {
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.prose figure {
+  margin-top: 1.8em;
+  margin-bottom: 1.8em;
+}
+.prose figure img {
+  width: 100%;
+}
+.prose figcaption {
+  padding: var(--s-3) var(--s-4);
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}

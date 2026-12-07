@@ -1,0 +1,132 @@
+---
+// Rows of icon, title and text, beside a picture when there is one. Each row's icon sits in a square accent tile.
+import Icon from '../ui/Icon.astro';
+import Img from '../ui/Img.astro';
+import Button from '../ui/Button.astro';
+import SectionHead from './SectionHead.astro';
+import { siteSettings } from '../../lib/settings';
+import { levels, buttonProps, type SectionProps } from './plan';
+import { isExternal } from '../ui/text';
+import type { SectionOf } from '../../lib/schema/sections';
+
+export interface Props extends SectionProps<SectionOf<'feature'>> {}
+const { section, id, b } = Astro.props;
+const site = await siteSettings();
+const { head, item: Item } = levels(section);
+const left = section.variant === 'image-left';
+---
+<div class:list={['feature', { 'feature--pic': !!section.image, 'feature--left': left }]}>
+  <div class="feature__text">
+    <SectionHead eyebrow={section.eyebrow} heading={section.heading} lead={section.lead} id={id} level={head} b={b} />
+    {section.items.length > 0 && (
+      <ul class="frows" role="list" data-reveal {...b('items', 'list')}>
+        {section.items.map((item, i) => (
+          <li class="frow">
+            <span class="frow__tile" aria-hidden="true"><Icon name={item.icon ?? 'check'} size={26} /></span>
+            <div class="frow__text">
+              <Item class="h3 frow__title" set:html={item.title} {...b(`items.${i}.title`)} />
+              {item.body && <div class="frow__body" set:html={item.body} {...b(`items.${i}.body`, 'rich')} />}
+              {item.link && (
+                <a class="arrow-link frow__link" href={item.link.href} {...b(`items.${i}.link`, 'link')}>
+                  {item.link.text}
+                  {isExternal(item.link.href) && <Icon name="arrow-up-right" size={13} class="arrow" />}
+                </a>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    )}
+    {section.buttons.length > 0 && (
+      <div class="btn-row" {...b('buttons', 'list')}>
+        {section.buttons.map((btn, i) => <Button {...buttonProps(btn, site)} variant={i === 0 ? 'primary' : 'secondary'} field={b.path('buttons', i)}>{btn.text}</Button>)}
+      </div>
+    )}
+  </div>
+  {section.image && (
+    <figure class="frame feature__media" data-reveal>
+      <Img image={section.image} width={560} field={b.path('image')} />
+    </figure>
+  )}
+</div>
+
+<style>
+  .feature__text {
+    display: grid;
+    gap: var(--s-6);
+    align-content: start;
+    min-width: 0;
+  }
+  .feature--pic {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: var(--s-8);
+    align-items: center;
+  }
+  .feature--left .feature__media {
+    order: -1;
+  }
+  .feature__media {
+    overflow: hidden;
+    box-shadow: var(--shadow-pop);
+  }
+  .frows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--s-6);
+  }
+  .frow {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: var(--s-5);
+    align-items: start;
+  }
+  .frow__tile {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    background: var(--accent);
+    background-image: radial-gradient(circle at 30% 25%, var(--on-dark-28), transparent 60%);
+    color: var(--on-accent);
+  }
+  .frow__title {
+    margin-bottom: 6px;
+  }
+  .frow__body {
+    color: var(--ink-2);
+    line-height: 1.6;
+  }
+  .frow__body :global(p + p),
+  .frow__body :global(ul) {
+    margin-top: 0.6em;
+  }
+  .frow__body :global(strong) {
+    color: var(--ink);
+    font-weight: 550;
+  }
+  .frow__link {
+    margin-top: var(--s-3);
+  }
+  @media (max-width: 1000px) {
+    .feature--pic {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s-6);
+    }
+    .feature--left .feature__media {
+      order: 0;
+    }
+  }
+  @media (max-width: 560px) {
+    .frow {
+      grid-template-columns: 44px minmax(0, 1fr);
+      gap: var(--s-4);
+    }
+    .frow__tile {
+      width: 44px;
+      height: 44px;
+    }
+  }
+</style>

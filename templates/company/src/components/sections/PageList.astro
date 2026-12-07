@@ -1,0 +1,184 @@
+---
+// A list of pages as cards. Children (default): the pages one level under this page's address ("/services/" lists
+// "/services/consulting/"), each with its title and its summary. Topic: the posts of one topic, newest first, each with
+// its cover, title, excerpt and date. Drafts, scheduled pages and pages marked noindex are left out. Cards link to the
+// root address; a regional copy re-links them. Cards (default) or a plain list.
+import { getCollection } from 'astro:content';
+import Icon from '../ui/Icon.astro';
+import Img from '../ui/Img.astro';
+import SectionHead from './SectionHead.astro';
+import { isLive } from '../../lib/live';
+import { basePath, localeOfAstro, postPath } from '../../lib/paths';
+import { stripHtml } from '../ui/text';
+import { levels, type SectionProps } from './plan';
+import type { SectionOf } from '../../lib/schema/sections';
+
+export interface Props extends SectionProps<SectionOf<'page-list'>> {}
+const { section, id, b } = Astro.props;
+const { head, item: Item } = levels(section);
+const list = section.variant === 'list';
+const locale = localeOfAstro(Astro.currentLocale);
+const hub = basePath(Astro.url.pathname);
+
+interface Card {
+  href: string;
+  title: string;
+  summary: string;
+  date?: Date;
+  image?: { src: string; alt?: string };
+}
+let cards: Card[] = [];
+if (section.source === 'topic') {
+  if (!section.topic) throw new Error(`page-list on ${hub}: source "topic" needs a topic (an entry of src/content/topics/)`);
+  const [topics, posts] = await Promise.all([getCollection('topics'), getCollection('posts', isLive)]);
+  const topic = topics.find((t) => t.id === section.topic);
+  if (!topic) throw new Error(`page-list on ${hub}: no topic "${section.topic}" in src/content/topics/`);
+  cards = posts
+    .filter((p) => p.data.topic === topic.id)
+    .sort((a, c) => c.data.date.valueOf() - a.data.date.valueOf())
+    .map((p) => ({ href: postPath(topic.data.path, p.data.slug ?? p.id), title: p.data.title, summary: p.data.description, date: p.data.date, image: p.data.cover }));
+} else {
+  const pages = await getCollection('pages', isLive);
+  cards = pages
+    .filter((p) => {
+      const rest = p.data.uri.startsWith(hub) ? p.data.uri.slice(hub.length) : '';
+      return /^[^/]+\/$/.test(rest) && !(p.data.seo.robots ?? []).includes('noindex');
+    })
+    .sort((a, c) => (a.data.order ?? 999) - (c.data.order ?? 999) || a.data.title.localeCompare(c.data.title))
+    .map((p) => ({ href: p.data.uri, title: p.data.title, summary: p.data.summary ?? p.data.seo.description ?? '' }));
+}
+if (section.limit) cards = cards.slice(0, section.limit);
+const when = (d: Date) => d.toLocaleDateString(locale.code, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+---
+<SectionHead eyebrow={section.eyebrow} heading={section.heading} lead={section.lead} id={id} level={head} b={b} />
+{cards.length > 0 && (
+  <ul class:list={['plist', { 'plist--list': list }]} role="list" data-reveal>
+    {cards.map((c) => (
+      <li class="plist__card">
+        {c.image && !list && <figure class="plist__pic"><Img image={{ src: c.image.src, alt: '', decorative: true }} width={400} /></figure>}
+        <div class="plist__text">
+          {c.date && <p class="mono-label plist__date"><time datetime={c.date.toISOString().slice(0, 10)}>{when(c.date)}</time></p>}
+          <Item class="plist__name"><a href={c.href} data-no-lc>{stripHtml(c.title)}</a></Item>
+          {c.summary && <p class="plist__summary">{stripHtml(c.summary)}</p>}
+        </div>
+        <Icon name="arrow-right" size={14} class="plist__arrow" />
+      </li>
+    ))}
+  </ul>
+)}
+
+<style>
+  .plist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-4);
+  }
+  .plist__card {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    gap: var(--s-3) var(--s-3);
+    padding: var(--s-5);
+    border: 1px solid var(--line);
+    background: var(--paper);
+    transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+  }
+  .plist__card:hover {
+    background: var(--paper-2);
+    border-color: var(--line-2);
+  }
+  .plist__pic {
+    grid-column: 1 / -1;
+    margin: calc(var(--s-5) * -1) calc(var(--s-5) * -1) 0;
+    border-bottom: 1px solid var(--line);
+    background: var(--accent-tint);
+    overflow: hidden;
+  }
+  .plist__pic :global(img) {
+    width: 100%;
+    height: auto;
+  }
+  .plist__text {
+    display: grid;
+    gap: 6px;
+    align-content: start;
+    min-width: 0;
+  }
+  .plist__date {
+    color: var(--faint);
+  }
+  .plist__name {
+    margin: 0;
+    font-size: 1.0625rem;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+  /* the whole card is the link's hit area (data-no-lc: the card is a link card already, so no preview marker) */
+  .plist__name a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .plist__name a:focus-visible {
+    outline: none;
+  }
+  .plist__card:has(a:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .plist__card:hover .plist__name a {
+    color: var(--accent-ink);
+  }
+  .plist__summary {
+    margin: 0;
+    font-size: var(--fs-small);
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .plist__card :global(.plist__arrow) {
+    align-self: start;
+    margin-top: 6px;
+    color: var(--faint);
+    transition: transform var(--dur) var(--ease), color var(--dur) var(--ease);
+  }
+  .plist__card:hover :global(.plist__arrow) {
+    color: var(--accent);
+    transform: translateX(2px);
+  }
+  .plist--list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    border-top: 1px solid var(--line);
+  }
+  .plist--list .plist__card {
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    padding: var(--s-4) 0;
+    background: none;
+  }
+  @media (max-width: 1000px) {
+    .plist {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .plist--list {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 640px) {
+    .plist {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .plist__card :global(.plist__arrow) {
+      transition: none;
+    }
+    .plist__card:hover :global(.plist__arrow) {
+      transform: none;
+    }
+  }
+</style>

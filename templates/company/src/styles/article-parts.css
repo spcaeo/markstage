@@ -1,0 +1,416 @@
+/* The article's parts. Each is written in the Markdown body as a plain HTML block and finished at build time by
+   lib/article/enhance.ts (the same classes are drawn on the Markstage canvas by markstage/blocks/canvas.css):
+     <aside class="takeaways">   key takeaways card
+     <div class="callout">       call to action card: icon, heading, text and a button that opens the booking dialog
+     <div class="steps">         numbered timeline around an <ol>
+     <div class="stats">         key-number tiles, each <p class="stat"> with a data-count figure
+     <aside class="sources">     the sources list
+     <blockquote>                a quote; a last line that starts with a dash is the name
+     <figure class="wide">       a picture with a caption, optionally wider than the text
+   The FAQ is in article-faq.css and the video block in article-video.css. */
+
+/* ---------- key takeaways ---------- */
+.prose .takeaways {
+  margin: 0 0 var(--s-7);
+  padding: var(--s-5) var(--s-6);
+  border: 1px solid var(--accent-tint-2);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, var(--accent-tint) 0%, var(--paper) 120%);
+}
+.prose .takeaways > p:first-child {
+  margin: 0 0 var(--s-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  letter-spacing: var(--tracking-mono);
+  text-transform: uppercase;
+  color: var(--accent-deep);
+}
+.prose .takeaways > p:first-child strong {
+  font-weight: 500;
+  color: inherit;
+}
+.prose .takeaways ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.prose .takeaways li {
+  position: relative;
+  margin: 0;
+  padding-left: 26px;
+  font-size: var(--fs-small);
+  line-height: 1.55;
+}
+.prose .takeaways li + li {
+  margin-top: 0;
+}
+.prose .takeaways li::marker {
+  content: none;
+}
+.prose .takeaways li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.3em;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4.5 8.5 2.2 2.2 4.8-5.2' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 12px no-repeat;
+}
+
+/* ---------- callout: a call-to-action card ---------- */
+.prose .callout {
+  position: relative;
+  padding: var(--s-5) var(--s-6);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--accent);
+  background: var(--paper-2);
+}
+.prose .callout.callout--card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--s-7);
+  row-gap: 0;
+  align-items: start;
+  margin: var(--s-7) 0;
+  border: 1px solid var(--accent-tint-2);
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 55%),
+    linear-gradient(180deg, var(--accent-tint) 0, var(--paper) 100%);
+  overflow: hidden;
+  transition:
+    transform var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
+}
+.prose .callout.callout--card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 18px 40px -22px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.prose .callout--card > * + * {
+  margin-top: 0;
+}
+.prose .callout__icon {
+  grid-column: 1;
+  justify-self: start;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: var(--s-3);
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--accent) 80%, transparent);
+}
+.prose .callout--card > p {
+  grid-column: 1;
+  max-width: none;
+  margin: 0;
+}
+.prose .callout-heading {
+  font-size: 1.1875rem;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.prose .callout--card .callout-heading {
+  margin-bottom: 6px;
+}
+.prose .callout-heading strong {
+  font-weight: 500;
+}
+.prose .callout--card > p:not(.callout-heading, .callout-action) {
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+  line-height: 1.6;
+}
+.prose .callout-action {
+  margin-top: var(--s-4);
+}
+.prose .callout--card .callout-action {
+  grid-column: 2;
+  grid-row: 1 / span 4;
+  align-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 0;
+}
+.prose .callout .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--accent) 85%, transparent);
+  transition:
+    background var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+.prose .callout .button:is(:hover, :focus-visible, :visited) {
+  background: var(--accent-hover);
+  color: var(--on-accent);
+}
+.prose .callout .button:hover {
+  transform: translateY(-1px);
+}
+.prose .callout__arrow {
+  display: inline-flex;
+  transition: transform var(--dur) var(--ease);
+}
+.prose .callout .button:hover .callout__arrow {
+  transform: translateX(3px);
+}
+.prose .callout__trust {
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  letter-spacing: var(--tracking-mono);
+  text-transform: uppercase;
+  color: var(--ink-2); /* --muted is 4.2:1 where the card's glow is strongest; the contrast check in test/look.test.mjs found it */
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .prose .callout.callout--card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .prose .callout--card .callout-action {
+    grid-column: 1;
+    grid-row: auto;
+    justify-items: start;
+    margin-top: var(--s-3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prose .callout.callout--card:hover,
+  .prose .callout .button:hover,
+  .prose .callout .button:hover .callout__arrow {
+    transform: none;
+  }
+}
+
+/* ---------- numbered steps: a timeline ---------- */
+.prose .steps {
+  max-width: var(--read-w);
+}
+.prose .steps ol {
+  position: relative;
+  margin: var(--s-6) 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.prose .steps ol::before,
+.prose .steps ol::after {
+  content: '';
+  position: absolute;
+  left: 15px;
+  top: 16px;
+  bottom: 16px;
+  width: 2px;
+  background: var(--line-2);
+}
+.prose .steps ol::after {
+  background: var(--accent);
+  transform-origin: top;
+}
+.prose .steps li {
+  position: relative;
+  margin: 0;
+  padding: 4px 0 var(--s-5) 52px;
+  counter-increment: step;
+}
+.prose .steps li::marker {
+  content: none;
+}
+.prose .steps li:last-child {
+  padding-bottom: 0;
+}
+.prose .steps li::before {
+  content: counter(step);
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--paper);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--accent-deep);
+}
+/* the line draws and the numbers fill as the steps scroll into view, where the browser supports it */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .prose.post__body .steps ol::after {
+      animation: steps-draw linear both;
+      animation-timeline: view();
+      animation-range: entry 40% cover 60%;
+    }
+    .prose.post__body .steps li::before {
+      animation: step-node linear both;
+      animation-timeline: view();
+      animation-range: entry 60% cover 40%;
+    }
+  }
+}
+@keyframes steps-draw {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes step-node {
+  from {
+    background: var(--paper);
+    color: var(--accent-deep);
+  }
+  to {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+}
+
+/* ---------- key numbers: tiles ---------- */
+.prose .stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--s-4);
+  margin: var(--s-6) 0;
+  padding: var(--s-5) var(--s-6);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
+}
+.prose .stat {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  margin: 0;
+}
+.prose .stat__num {
+  font-weight: 400;
+  font-size: clamp(2rem, 1.6rem + 1.4vw, 2.75rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--accent-deep);
+  font-variant-numeric: tabular-nums;
+}
+.prose .stat__label {
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--muted);
+}
+@media (max-width: 720px) {
+  .prose .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: var(--s-5);
+  }
+}
+
+/* ---------- quotes: the name under a quote ---------- */
+.prose blockquote .quote-by {
+  display: block;
+  margin-top: var(--s-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  letter-spacing: var(--tracking-mono);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.prose blockquote > p {
+  margin: 0;
+}
+.prose blockquote > p + p {
+  margin-top: 0.6em;
+}
+
+/* ---------- figures: a picture with its caption ---------- */
+.prose figure {
+  overflow: hidden;
+}
+.prose figure > p {
+  margin: 0;
+}
+.prose figure > p > img,
+.prose figure > img {
+  display: block;
+  width: 100%;
+}
+/* a decorative picture has no caption line */
+.prose figure.decorative figcaption {
+  display: none;
+}
+
+/* ---------- sources ---------- */
+.prose .sources {
+  margin: var(--s-6) 0;
+  padding: var(--s-5) var(--s-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+.prose .sources > p:first-child {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  letter-spacing: var(--tracking-mono);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.prose .sources > p:first-child strong {
+  font-weight: 500;
+  color: inherit;
+}
+.prose .sources ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr));
+  gap: 4px var(--s-5);
+  margin: var(--s-3) 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: src;
+}
+.prose .sources li {
+  position: relative;
+  counter-increment: src;
+  margin: 0;
+  padding: 10px 0 10px 32px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+.prose .sources li + li {
+  margin-top: 0;
+}
+.prose .sources li::before {
+  content: counter(src, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: 10px;
+  font: 500 var(--fs-mono-xs) / 1.9 var(--font-mono);
+  color: var(--muted);
+}
+.prose .sources li::marker {
+  content: none;
+}
+.prose .sources li > a:first-child {
+  font-weight: 500;
+}

@@ -1,0 +1,229 @@
+---
+// The contact form: name, email, phone, the service wanted and a message. With a script it checks the fields, posts
+// them to Markstage's forms route on the site's own host (/markstage/forms/contact; markstage.config.mjs `forms`)
+// and shows the answer in place; if the post fails it says so plainly and keeps what was typed. Without a script it
+// is a normal form post and goes on to the thank-you page. A hidden field that people never see (the honeypot) and the
+// time the form appeared let Markstage keep a bot's message aside as spam. The form has no `novalidate`, so with the
+// script off the browser itself checks the required fields and the email; the script (form.ts) turns the browser's own
+// check off and shows the site's messages instead.
+import Icon from '../ui/Icon.astro';
+import { siteSettings } from '../../lib/settings';
+import { useT } from '../../i18n';
+import { FORM_ENDPOINT } from '../cta/paths';
+
+/** The contact form. It posts to Markstage's forms route on the site's own host and shows the answer in place. */
+export interface Props { /** the service chosen when the page opens (?service=) */ service?: string }
+const { service = '' } = Astro.props;
+const site = await siteSettings();
+const t = useT(Astro.currentLocale);
+// a post made without the script has no start time of its own: this one is the time the page was built, which is long
+// enough ago to pass the "too fast" check and is never sent by a visitor with a script
+const builtAt = String(Date.now());
+---
+<form class="cform" method="post" action={FORM_ENDPOINT} data-contact-form data-cta-band aria-label={t('cta.formLabel')}
+  data-failed={t('cta.formFailed')} data-sent={t('cta.formSent')} data-sending={t('cta.formSending')} data-service={service}>
+  <div class="cform__fields">
+    <div class="cform__row">
+      <div class="field">
+        <label for="cf-name">{t('cta.formName')} <span class="field__req" aria-hidden="true">*</span></label>
+        <input id="cf-name" type="text" name="name" autocomplete="name" data-error={t('cta.formNameError')} required aria-required="true" />
+        <span class="field__err" aria-live="polite"></span>
+      </div>
+      <div class="field">
+        <label for="cf-email">{t('cta.formEmail')} <span class="field__req" aria-hidden="true">*</span></label>
+        <input id="cf-email" type="email" name="email" autocomplete="email" data-error={t('cta.formEmailError')} required aria-required="true" />
+        <span class="field__err" aria-live="polite"></span>
+      </div>
+    </div>
+    <div class="field">
+      <label for="cf-phone">{t('cta.formPhone')}</label>
+      <input id="cf-phone" type="tel" name="phone" autocomplete="tel" inputmode="tel" data-error={t('cta.formPhoneError')} />
+      <span class="field__err" aria-live="polite"></span>
+    </div>
+    {site.services.length > 0 && (
+      <div class="field">
+        <label for="cf-service">{t('cta.formService')}</label>
+        <div class="select">
+          <select id="cf-service" name="service_type" data-service-select>
+            <option value="">{t('cta.formServiceNone')}</option>
+            {site.services.map((s) => <option value={s.label} data-id={s.id} selected={s.id === service}>{s.label}</option>)}
+          </select>
+          <Icon name="chevron-down" size={14} class="select__chev" />
+        </div>
+      </div>
+    )}
+    <div class="field">
+      <label for="cf-message">{t('cta.formMessage')} <span class="field__req" aria-hidden="true">*</span></label>
+      <textarea id="cf-message" name="message" rows="5" data-error={t('cta.formMessageError')} required aria-required="true"></textarea>
+      <span class="field__err" aria-live="polite"></span>
+    </div>
+    <div class="visually-hidden" aria-hidden="true">
+      <label for="cf-hp">{t('cta.formHoneypot')}</label>
+      <input id="cf-hp" type="text" name="hp_website" tabindex="-1" autocomplete="off" />
+    </div>
+    <noscript><input type="hidden" name="started" value={builtAt} /></noscript>
+    <div class="cform__foot">
+      <button type="submit" class="btn btn--primary cform__submit">
+        <span class="btn__icon" aria-hidden="true"><span class="cform__spinner"></span><Icon name="arrow-right" size={16} class="cform__arrow" /></span>
+        <span class="cform__submit-text">{t('cta.formSubmit')}</span>
+      </button>
+      <p class="cform__note">{t('cta.formNote')}</p>
+    </div>
+  </div>
+  <p class="cform__status" role="status" aria-live="polite" data-form-status></p>
+</form>
+
+<script>
+  import { initContactForm } from './form';
+  document.querySelectorAll<HTMLFormElement>('[data-contact-form]').forEach(initContactForm);
+</script>
+
+<style>
+  .cform {
+    display: grid;
+    gap: var(--s-4);
+  }
+  .cform__fields {
+    display: grid;
+    gap: var(--s-4);
+  }
+  .cform__row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s-4);
+  }
+  .field {
+    display: grid;
+    gap: 6px;
+    align-content: start;
+    min-width: 0;
+  }
+  .field label {
+    font-size: var(--fs-xs);
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .field__req {
+    color: var(--muted);
+  }
+  .field input,
+  .field textarea,
+  .field select {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius);
+    background: var(--paper);
+    font-size: var(--fs-small);
+    line-height: 1.4;
+    transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  }
+  .select {
+    position: relative;
+  }
+  .field select {
+    appearance: none;
+    padding-right: 36px;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .select :global(.select__chev) {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .field textarea {
+    resize: vertical;
+    min-height: 120px;
+  }
+  .field input:hover,
+  .field textarea:hover,
+  .field select:hover {
+    border-color: var(--faint);
+  }
+  .field input:focus-visible,
+  .field textarea:focus-visible,
+  .field select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+  .field input.is-invalid,
+  .field textarea.is-invalid {
+    border-color: var(--danger);
+  }
+  .field__err {
+    font-size: var(--fs-xs);
+    color: var(--danger-deep);
+  }
+  .field__err:empty {
+    display: none;
+  }
+  .cform__foot {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--s-3) var(--s-5);
+    margin-top: var(--s-2);
+  }
+  .cform__submit {
+    cursor: pointer;
+  }
+  .cform__submit:disabled {
+    opacity: 0.7;
+    cursor: progress;
+  }
+  .cform__spinner {
+    display: none;
+    width: 14px;
+    height: 14px;
+    border: 1.5px solid var(--on-dark-40);
+    border-top-color: var(--on-accent);
+    border-radius: 50%;
+    animation: cform-spin 700ms linear infinite;
+  }
+  .cform[data-busy] .cform__spinner {
+    display: block;
+  }
+  .cform[data-busy] :global(.cform__arrow) {
+    display: none;
+  }
+  .cform__note {
+    margin: 0;
+    font-size: var(--fs-xs);
+    color: var(--muted);
+  }
+  .cform__status {
+    margin: 0;
+    font-size: var(--fs-small);
+    color: var(--danger-deep);
+  }
+  .cform__status:empty {
+    display: none;
+  }
+  /* sent: the fields give way to the answer */
+  .cform[data-state='sent'] .cform__fields {
+    display: none;
+  }
+  .cform[data-state='sent'] .cform__status {
+    padding: var(--s-5);
+    border: 1px solid var(--line);
+    border-left: 2px solid var(--ok);
+    color: var(--ink);
+    font-size: var(--fs-body);
+  }
+  @keyframes cform-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @media (max-width: 560px) {
+    .cform__row {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

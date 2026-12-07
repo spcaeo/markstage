@@ -1,0 +1,41 @@
+---
+// A post as a card: cover, topic chip, title, excerpt and date. The whole card is one link (so it carries no preview
+// marker: data-no-lc), with the title as its name. `lead` makes it the wide card at the top of a topic.
+import Img from '../ui/Img.astro';
+import Icon from '../ui/Icon.astro';
+import { formatDate, hrefOf, wasUpdated, type Post, type Topic } from '../../lib/article';
+import { localeOfAstro } from '../../lib/paths';
+import { useT } from '../../i18n';
+
+interface Props {
+  post: Post;
+  topics: Map<string, Topic>;
+  lead?: boolean;
+  /** how many cards come before this one: sets the reveal delay */
+  index?: number;
+}
+const { post, topics, lead = false, index = 0 } = Astro.props;
+const t = useT(Astro.currentLocale);
+const locale = localeOfAstro(Astro.currentLocale).code;
+const d = post.data;
+const topic = topics.get(d.topic);
+const shown = wasUpdated(post) ? d.modified! : d.date;
+---
+<li class:list={['pcard', { 'pcard--lead': lead }]} data-reveal style={`--i:${index}`}>
+  <a href={hrefOf(post, topics)} data-no-lc>
+    <span class="pcard__cover">
+      {d.cover ? <Img image={{ ...d.cover, alt: '', decorative: true }} width={lead ? 640 : 360} /> : <span class="pcard__blank" aria-hidden="true"><Icon name="file-text" size={28} /></span>}
+    </span>
+    <span class="pcard__body">
+      {topic && <span class="pcard__topic mono-label">{topic.data.title}</span>}
+      <span class="pcard__title">{d.title}</span>
+      {d.description && <span class="pcard__excerpt">{d.description}</span>}
+      <span class="pcard__foot">
+        <span class="pcard__meta mono-label">
+          {wasUpdated(post) ? `${t('article.updated')} ` : ''}<time datetime={shown.toISOString()}>{formatDate(shown, locale)}</time>
+        </span>
+        <span class="pcard__go" aria-hidden="true"><Icon name="arrow-right" size={16} /></span>
+      </span>
+    </span>
+  </a>
+</li>

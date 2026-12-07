@@ -1,0 +1,80 @@
+---
+// A landing page: its sections one after another inside the base layout. Full frame (default): each section is a band
+// across the window and the first section's heading is the page's h1. Plain and reading frames: the sections run in one
+// column under the page's title (a legal page, a thank-you page). A page with no hero gets its title as the h1.
+// The questions of every faq section go to the search tags as one FAQPage object (seo.jsonLd).
+import type { CollectionEntry } from 'astro:content';
+import BaseLayout from './BaseLayout.astro';
+import Sections from '../components/sections/Sections.astro';
+import PlainSections from '../components/sections/PlainSections.astro';
+import { stripHtml } from '../components/ui/text';
+import { siteSettings } from '../lib/settings';
+import { describeSections } from '../lib/seo/describe.mjs';
+import { currentPage } from '../lib/locale/current';
+import { spellerFor } from '../lib/locale/spelling';
+import { respellHtml } from '../lib/locale/text.mjs';
+import { resolveCta } from '../components/cta/resolve';
+import { planIds } from '../components/sections/plan';
+import type { TocItem } from '../components/rail/Toc.astro';
+
+export interface Props {
+  page: CollectionEntry<'pages'>;
+}
+const { page } = Astro.props;
+const d = page.data;
+const site = await siteSettings();
+const frame = d.frame ?? 'full';
+const hasHero = d.sections.some((s) => s.kind === 'hero');
+
+// the FAQ's text is respelled for a regional copy before its tags are taken out, so a part marked translate="no" keeps
+// its spelling; `_respelled` tells Seo.astro not to do it a second time
+const spell = spellerFor(currentPage(Astro).copy);
+const plain = (html: string) => stripHtml(respellHtml(html, spell));
+const faqs = d.sections.flatMap((s) => (s.kind === 'faq' ? s.faqs : []));
+const jsonLd = faqs.length
+  ? [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        _respelled: true,
+        mainEntity: faqs.map((f) => ({ '@type': 'Question', name: plain(f.q), acceptedAnswer: { '@type': 'Answer', text: plain(f.a) } })),
+      },
+    ]
+  : undefined;
+
+// "On this page" (reading frame): the headings of the sections
+const ids = planIds(d.sections);
+const toc: TocItem[] = frame === 'reading' ? d.sections.flatMap((s, i) => (s.heading && ids[i] ? [{ id: ids[i]!, text: stripHtml(s.heading) }] : [])) : [];
+
+const seo = {
+  title: d.seo.title ?? d.title,
+  // no description: the page's first lead or block of text
+  description: d.seo.description || describeSections(d.sections),
+  ogTitle: d.seo.ogTitle,
+  ogDescription: d.seo.ogDescription,
+  canonical: d.seo.canonical,
+  robots: d.seo.robots,
+  image: d.seo.ogImage,
+  breadcrumbTitle: d.seo.breadcrumbTitle ?? d.title,
+  published: d.published,
+  modified: d.modified,
+  jsonLd,
+};
+---
+<BaseLayout seo={seo} frame={frame} toc={toc} cta={resolveCta(site, d.cta)}>
+  {frame === 'full' ? (
+    <>
+      {!hasHero && (
+        <section class="band band--flush" data-kind="title" data-surface="plain">
+          <div class="wrap band__inner"><h1 class="display page-title">{d.title}</h1></div>
+        </section>
+      )}
+      <Sections sections={d.sections} />
+    </>
+  ) : (
+    <>
+      {!hasHero && <h1 class="display page-title">{d.title}</h1>}
+      <PlainSections sections={d.sections} />
+    </>
+  )}
+</BaseLayout>

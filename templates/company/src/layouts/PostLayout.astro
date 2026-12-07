@@ -1,0 +1,106 @@
+---
+// An article in the reading frame: "N min left" and "On this page" in the side column, then the header (disclosure,
+// title, byline, cover), the body with its finished parts, the closing call to action, the author box and "Read next".
+// FAQPage and VideoObject data go to the page's head through `seo.jsonLd`.
+import { render, type CollectionEntry } from 'astro:content';
+import BaseLayout from './BaseLayout.astro';
+import Enhance from '../components/article/Enhance.astro';
+import PostHeader from '../components/article/PostHeader.astro';
+import AuthorBox from '../components/article/AuthorBox.astro';
+import PostCards from '../components/blog/PostCards.astro';
+import ClosingCard from '../components/cta/ClosingCard.astro';
+import { resolveCta } from '../components/cta/resolve';
+import { siteSettings } from '../lib/settings';
+import { absoluteUrl, blogPath } from '../lib/paths';
+import { authorMap, livePosts, readNext, slugOf, topicMap } from '../lib/article';
+import { readParts } from '../lib/article/enhance';
+import { faqJsonLd, videoJsonLd } from '../lib/article/jsonld';
+import { readingMinutes } from '../lib/article/reading-time';
+import { stripHtml } from '../lib/article/text';
+import { describeHtml } from '../lib/seo/describe.mjs';
+import { upload } from '../lib/article/uploads';
+import { isPlaceholderVideo } from '../components/article/video-placeholder';
+import { currentPage } from '../lib/locale/current';
+import { spellerFor } from '../lib/locale/spelling';
+import { respellHtml } from '../lib/locale/text.mjs';
+import { useT } from '../i18n';
+import '../styles/article.css';
+import '../styles/article-parts.css';
+import '../styles/article-faq.css';
+import '../styles/article-video.css';
+import '../styles/article-blog.css';
+
+interface Props {
+  post: CollectionEntry<'posts'>;
+  topic: CollectionEntry<'topics'>;
+}
+const { post, topic } = Astro.props;
+const d = post.data;
+const t = useT(Astro.currentLocale);
+const site = await siteSettings();
+const [{ Content, headings }, posts, topics, authors] = await Promise.all([render(post), livePosts(), topicMap(), authorMap()]);
+const author = authors.get(d.author);
+const pageUrl = absoluteUrl(Astro.url.pathname);
+
+// the FAQ and the videos are read from the rendered Markdown, with the same code that builds them in the body
+const html = post.rendered?.html ?? '';
+const parts = readParts(html);
+const minutes = readingMinutes(html);
+// the FAQ's text takes a regional copy's spelling before its tags are taken out, so a part marked translate="no" keeps
+// its own; a video block that still holds the placeholder address gets no data of its own
+const spell = spellerFor(currentPage(Astro).copy);
+const jsonLd = [
+  faqJsonLd(parts.faq, (html) => stripHtml(respellHtml(html, spell))),
+  ...parts.videos.filter((v) => !isPlaceholderVideo(v.id)).map((v) => videoJsonLd(v, pageUrl, upload(v.poster) ? absoluteUrl(upload(v.poster)!.src) : undefined)),
+].filter((x): x is object => !!x);
+
+const toc = d.toc ? headings.filter((h) => h.depth === 2).map((h) => ({ id: h.slug, text: stripHtml(h.text) })) : [];
+const next = readNext(post, posts, 3);
+const authorCount = author ? posts.filter((p) => p.data.author === d.author).length : undefined;
+---
+<BaseLayout
+  seo={{
+    title: d.seo.title ?? d.title,
+    // no description anywhere: the start of the article's own text
+    description: d.seo.description || d.description || describeHtml(html),
+    ogTitle: d.seo.ogTitle,
+    ogDescription: d.seo.ogDescription,
+    canonical: d.seo.canonical,
+    robots: d.seo.robots,
+    breadcrumbTitle: d.seo.breadcrumbTitle,
+    image: d.seo.ogImage ?? d.cover?.src,
+    type: 'article',
+    published: d.date,
+    modified: d.modified,
+    author: d.author,
+    jsonLd,
+  }}
+  frame={d.frame ?? 'reading'}
+  toc={toc}
+  cta={resolveCta(site, d.cta, topic.data.cta)}
+  section="blog"
+  mainClass="read__main--wide"
+>
+  <p class="read-left" slot="side" data-read-left data-minutes={minutes} data-template={t('article.minLeft')} data-done={t('article.finished')}>
+    <span class="read-left__dot" aria-hidden="true"></span><span data-read-left-text>{t('article.minLeft', { n: minutes })}</span>
+  </p>
+  <div class="read-progress" data-read-progress aria-hidden="true"></div>
+  <article class="post">
+    <PostHeader post={post} author={author} topic={topic} minutes={minutes} />
+    <Enhance slug={slugOf(post)} pageUrl={pageUrl}><Content /></Enhance>
+    <section class="post__end" data-post-end>
+      <ClosingCard cta={resolveCta(site, d.cta, topic.data.cta)} source={`closing:${slugOf(post)}`} />
+      {author && <div class="post__author-box"><AuthorBox author={author} count={authorCount} /></div>}
+    </section>
+    {next.length > 0 && (
+      <section class="post__related" aria-labelledby="read-next" data-read-next>
+        <h2 class="h2" id="read-next">{t('article.readNext')}</h2>
+        <PostCards posts={next} topics={topics} />
+        <p class="post__related-links">
+          <a class="arrow-link" href={topic.data.path}>{t('article.allIn', { topic: topic.data.title })}</a>
+          <a class="arrow-link" href={blogPath()}>{t('article.allPosts')}</a>
+        </p>
+      </section>
+    )}
+  </article>
+</BaseLayout>

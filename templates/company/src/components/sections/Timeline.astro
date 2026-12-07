@@ -1,0 +1,201 @@
+---
+// Steps in order along a line that fills as the reader scrolls past each step; a step's dot lights when it is reached.
+// Each step shows its title and duration; its text opens in place. The step the address names (#hash) is open.
+// The scroll script is in client.ts; without it every dot is lit and the first step is open.
+import Icon from '../ui/Icon.astro';
+import SectionHead from './SectionHead.astro';
+import { useT } from '../../i18n';
+import { slugify } from '../ui/text';
+import { levels, type SectionProps } from './plan';
+import type { SectionOf } from '../../lib/schema/sections';
+
+export interface Props extends SectionProps<SectionOf<'timeline'>> {}
+const { section, id, b } = Astro.props;
+const t = useT(Astro.currentLocale);
+const { head } = levels(section);
+const base = id ?? 'steps';
+---
+<SectionHead eyebrow={section.eyebrow} heading={section.heading} lead={section.lead} id={id} level={head} b={b} />
+{section.items.length > 0 && (
+  <div class="tl" data-tl data-reveal>
+    <span class="tl__rail" aria-hidden="true"><span class="tl__fill" data-tl-fill></span></span>
+    <ol class="tl__steps" role="list" {...b('items', 'list')}>
+      {section.items.map((item, i) => (
+        <li class="tl__step" data-tl-step>
+          <span class="tl__dot" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+          <details class="tl__fold" id={`${base}-${slugify(item.title) || i + 1}`} open={i === 0}>
+            <summary class="tl__sum">
+              <span class="tl__head">
+                <span class="tl__title" set:html={item.title} {...b(`items.${i}.title`)} />
+                {item.duration && <span class="tl__dur mono-label" {...b(`items.${i}.duration`)}>{item.duration}</span>}
+              </span>
+              <span class="tl__toggle mono-label"><span class="tl__open">{t('sections.stepDetails')}</span><Icon name="chevron-down" size={14} /></span>
+            </summary>
+            {item.body && <div class="tl__body" set:html={item.body} {...b(`items.${i}.body`, 'rich')} />}
+          </details>
+        </li>
+      ))}
+    </ol>
+  </div>
+)}
+
+<style>
+  .tl {
+    position: relative;
+    max-width: 56rem;
+  }
+  .tl__rail {
+    position: absolute;
+    left: 21px;
+    top: 22px;
+    bottom: 22px;
+    width: 2px;
+    background: var(--line);
+  }
+  .tl__fill {
+    display: block;
+    height: 100%;
+    background: linear-gradient(to bottom, var(--accent), var(--accent-deep));
+    transform-origin: 50% 0;
+  }
+  .tl.is-live .tl__fill {
+    transform: scaleY(0);
+  }
+  .tl__steps {
+    display: grid;
+    gap: var(--s-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tl__step {
+    position: relative;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: var(--s-4);
+    align-items: start;
+  }
+  .tl__dot {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--line-2);
+    border-radius: 50%;
+    background: var(--paper);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono);
+    transition: background-color 360ms var(--ease), border-color 360ms var(--ease), color 360ms var(--ease), transform 360ms cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  .tl__step.is-reached .tl__dot,
+  .tl:not(.is-live) .tl__dot {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .tl.is-live .tl__step.is-reached .tl__dot {
+    transform: scale(1.06);
+  }
+  .tl__fold {
+    border: 1px solid var(--line);
+    background: var(--paper);
+    transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  }
+  .tl__fold[open] {
+    border-color: var(--accent-tint-2);
+    box-shadow: var(--shadow-card);
+  }
+  .tl__sum {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px var(--s-4);
+    min-height: 44px;
+    padding: var(--s-3) var(--s-4);
+    cursor: pointer;
+    list-style: none;
+  }
+  .tl__sum::-webkit-details-marker {
+    display: none;
+  }
+  .tl__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+  }
+  .tl__title {
+    font-size: 1.0625rem;
+    font-weight: 550;
+    color: var(--ink);
+  }
+  .tl__dur {
+    color: var(--accent-deep);
+  }
+  .tl__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--faint);
+  }
+  .tl__toggle :global(svg) {
+    transition: transform 240ms var(--ease);
+  }
+  .tl__fold[open] .tl__toggle :global(svg) {
+    transform: rotate(180deg);
+  }
+  .tl__body {
+    padding: 0 var(--s-4) var(--s-4);
+    color: var(--ink-2);
+    font-size: var(--fs-small);
+    line-height: 1.6;
+    animation: tl-in 300ms var(--ease);
+  }
+  .tl__body :global(p + p),
+  .tl__body :global(ul) {
+    margin-top: 0.6em;
+  }
+  .tl__body :global(ul) {
+    padding-left: 1.1em;
+  }
+  @keyframes tl-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+  @media (max-width: 700px) {
+    .tl__toggle .tl__open {
+      display: none;
+    }
+    .tl__sum {
+      flex-wrap: nowrap;
+    }
+    .tl__head {
+      flex: 1;
+      min-width: 0;
+    }
+    .tl__step {
+      grid-template-columns: 36px minmax(0, 1fr);
+      gap: var(--s-3);
+    }
+    .tl__dot {
+      width: 36px;
+      height: 36px;
+    }
+    .tl__rail {
+      left: 17px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tl *,
+    .tl__fill {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+</style>

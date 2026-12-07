@@ -1,0 +1,89 @@
+---
+// THE shared copy component: every copy and open control of the site comes from here or from copy-html.mjs, and
+// copy-open.ts is the only code that talks to the clipboard. Use it for a value someone may paste elsewhere (an email,
+// a phone number, an address) and for any URL or site path shown on screen.
+// The copy icon shows on hover or focus and turns into a green tick for 1.5 s after a copy; it is always visible on a
+// touch screen. With `open`, the value is an address or a path and gets a second icon that opens it in a new tab; the
+// full address is what is copied. A path is made whole from the site's own address. Never on a form field or a secret.
+import Icon from './Icon.astro';
+import Tick from './Tick.astro';
+import { useT } from '../../i18n';
+import { absoluteUrl, localeOfAstro, localize } from '../../lib/paths';
+import type { Binding } from '../../lib/markstage/bind';
+
+export interface Props {
+  /** the text shown, and copied when there is no `open` */
+  value: string;
+  /** a link for the text itself (tel:, mailto:, https:) */
+  href?: string;
+  /** names the value for screen readers ("email address") */
+  label?: string;
+  /** a site path ("/services/") or a full address: the value is opened in a new tab and the full address is copied */
+  open?: string;
+  class?: string;
+  /** Markstage binding of the shown value (empty outside editor mode) */
+  bind?: Binding;
+}
+const { value, href, label, open, class: className, bind } = Astro.props;
+const t = useT(Astro.currentLocale);
+const locale = localeOfAstro(Astro.currentLocale);
+const full = open ? (/^https?:\/\//.test(open) ? open : absoluteUrl(localize(open, locale.code))) : undefined;
+const name = label ?? value;
+---
+<span class:list={['copyval', className]}>
+  {href ? <a href={href} class="copyval__text" {...(bind ?? {})}>{value}</a> : <span class="copyval__text" {...(bind ?? {})}>{value}</span>}
+  <button type="button" class="copyval__btn" data-copy={full ?? value} aria-label={t('chrome.copy', { name })}>
+    <span class="i-copy"><Icon name="copy" size={13} /></span>
+    <span class="i-check"><Tick size={13} /></span>
+  </button>
+  {full && (
+    <a class="copyval__btn copyval__open" href={full} target="_blank" rel="noopener" aria-label={t('chrome.openNewTab', { name })}>
+      <Icon name="arrow-up-right" size={13} />
+    </a>
+  )}
+</span>
+
+<style>
+  .copyval {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .copyval__text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .copyval__btn {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    --tick: var(--ok-ink);
+    opacity: 0;
+    transition: opacity var(--dur) var(--ease), color var(--dur) var(--ease);
+  }
+  .copyval:hover .copyval__btn,
+  .copyval:focus-within .copyval__btn,
+  .copyval__btn[data-done] {
+    opacity: 1;
+  }
+  .copyval__btn:hover {
+    color: var(--ink);
+  }
+  /* the open icon steps aside while the tick shows */
+  .copyval:has([data-done]) .copyval__open {
+    opacity: 0;
+  }
+  @media (hover: none) {
+    .copyval__btn {
+      opacity: 1;
+    }
+  }
+</style>

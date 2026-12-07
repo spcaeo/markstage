@@ -1,0 +1,99 @@
+---
+// The strip under a list of questions and answers: "A question we did not answer?" with a button that opens the
+// booking dialog. A dark band in both themes. Its words default to the dictionary and can be set where it is used.
+import Icon from '../ui/Icon.astro';
+import { siteSettings } from '../../lib/settings';
+import { useT } from '../../i18n';
+import { contactHref } from './paths';
+
+/** The strip under a FAQ: 'A question we did not answer?' with a button that opens the booking dialog. */
+export interface Props { title?: string; text?: string; button?: string }
+const t = useT(Astro.currentLocale);
+const site = await siteSettings();
+const { title = t('cta.faqTitle'), text = t('cta.faqText'), button = t('cta.faqButton') } = Astro.props;
+---
+<div class="faq-ask" data-cta-band data-reveal>
+  <span class="faq-ask__icon" aria-hidden="true"><Icon name="message-circle-question" size={22} /></span>
+  <div class="faq-ask__body">
+    <p class="faq-ask__title">{title}</p>
+    {text && <p class="faq-ask__text">{text}</p>}
+  </div>
+  <a class="faq-ask__btn" href={contactHref(site)} data-cta data-cta-source="faq-ask" data-no-lc>{button}<Icon name="arrow-right" size={14} /></a>
+</div>
+
+<style>
+  .faq-ask {
+    --on: var(--on-dark);
+    display: flex;
+    align-items: center;
+    gap: var(--s-5);
+    margin: var(--s-4) 0 var(--s-7);
+    padding: var(--s-5) var(--s-6);
+    border-radius: var(--radius-cta);
+    background:
+      radial-gradient(80% 140% at 100% 0%, color-mix(in srgb, var(--accent) 35%, transparent), transparent 60%),
+      var(--dark);
+    color: var(--on-dark-80);
+  }
+  .faq-ask__icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--on-dark-10);
+    color: var(--on);
+  }
+  .faq-ask__body {
+    flex: 1;
+    min-width: 0;
+  }
+  .faq-ask p {
+    max-width: none;
+    margin: 0;
+  }
+  .faq-ask__title {
+    color: var(--on);
+    font-size: 1.125rem;
+    font-weight: 500;
+  }
+  .faq-ask__text {
+    margin-top: 4px !important;
+    font-size: var(--fs-small);
+    line-height: 1.55;
+  }
+  /* the button is white with dark text whatever the surrounding styles do to links (hover, visited, link cards) */
+  .faq-ask .faq-ask__btn,
+  .faq-ask .faq-ask__btn:is(:hover, :focus-visible, :visited, [aria-describedby]) {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: var(--radius-pill);
+    background: var(--on);
+    color: var(--on-white-ink);
+    font-size: var(--fs-small);
+    font-weight: 500;
+    text-decoration: none;
+    transition: transform var(--dur) var(--ease);
+  }
+  .faq-ask .faq-ask__btn:hover {
+    transform: translateY(-1px);
+  }
+  .faq-ask .faq-ask__btn:focus-visible {
+    outline: 2px solid var(--on);
+    outline-offset: 3px;
+  }
+  @media (max-width: 560px) {
+    .faq-ask {
+      flex-wrap: wrap;
+    }
+    .faq-ask .faq-ask__btn {
+      flex: 1 1 100%;
+      justify-content: center;
+    }
+  }
+</style>

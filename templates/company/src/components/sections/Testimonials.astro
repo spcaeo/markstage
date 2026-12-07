@@ -1,0 +1,137 @@
+---
+// Customer quotes. Featured (default): the first quote large with an accent rule, the rest in a two-column grid.
+// Grid: every quote in the grid. A person without a photo gets their initials in a round tile.
+import Avatar from '../ui/Avatar.astro';
+import Icon from '../ui/Icon.astro';
+import SectionHead from './SectionHead.astro';
+import { useT } from '../../i18n';
+import { levels, type SectionProps } from './plan';
+import type { SectionOf } from '../../lib/schema/sections';
+
+export interface Props extends SectionProps<SectionOf<'testimonials'>> {}
+const { section, id, b } = Astro.props;
+const t = useT(Astro.currentLocale);
+const { head } = levels(section);
+const featured = (section.variant ?? 'featured') === 'featured';
+const [first, ...rest] = featured ? section.quotes : [undefined, ...section.quotes];
+const hasPlace = (q: (typeof section.quotes)[number]) => Boolean(q.role || q.company);
+// each quote's place in `quotes`, for the editor
+const at = (q: (typeof section.quotes)[number]) => section.quotes.indexOf(q);
+---
+<SectionHead eyebrow={section.eyebrow} heading={section.heading} lead={section.lead} id={id} level={head} b={b} />
+{first && (
+  <figure class="pull" data-reveal>
+    <blockquote class="pull__quote" set:html={first.quote} {...b(`quotes.${at(first)}.quote`, 'rich')} />
+    <figcaption class="pull__by">
+      <Avatar src={first.avatar} name={first.name} size={40} class="pull__avatar" />
+      <span>
+        <span class="pull__name" translate="no" {...b(`quotes.${at(first)}.name`)}>{first.name}</span>
+        {hasPlace(first) && <span class="pull__role">{first.role}{first.role && first.company ? ', ' : ''}<span translate="no">{first.company}</span></span>}
+      </span>
+      {first.rating && (
+        <span class="stars" role="img" aria-label={t('sections.rated', { rating: first.rating })}>
+          {Array.from({ length: Math.round(first.rating) }, () => <Icon name="star" size={13} />)}
+        </span>
+      )}
+    </figcaption>
+  </figure>
+)}
+{rest.length > 0 && (
+  <ul class="quotes" role="list" data-reveal>
+    {rest.map((q) => (
+      <li class="quote">
+        <blockquote class="quote__text" set:html={q.quote} {...b(`quotes.${at(q)}.quote`, 'rich')} />
+        <p class="quote__by">
+          <Avatar src={q.avatar} name={q.name} size={32} class="pull__avatar" />
+          <span>
+            <span class="pull__name" translate="no" {...b(`quotes.${at(q)}.name`)}>{q.name}</span>
+            {hasPlace(q) && <span class="pull__role">{q.role}{q.role && q.company ? ', ' : ''}<span translate="no">{q.company}</span></span>}
+          </span>
+        </p>
+      </li>
+    ))}
+  </ul>
+)}
+
+<style>
+  .pull {
+    padding-left: var(--s-5);
+    border-left: 2px solid var(--accent);
+  }
+  .pull__quote {
+    font-size: 1.25rem;
+    line-height: 1.5;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+  }
+  .pull__quote :global(p + p) {
+    margin-top: 0.7em;
+  }
+  .pull__by,
+  .quote__by {
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    margin-top: var(--s-4);
+    font-family: var(--font-mono);
+    font-size: var(--fs-mono-sm);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .pull__by > span,
+  .quote__by > span {
+    display: grid;
+    gap: 2px;
+  }
+  .pull__name {
+    color: var(--ink);
+  }
+  .pull :global(.pull__avatar),
+  .quote :global(.pull__avatar) {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex: none;
+  }
+  .quote :global(.pull__avatar) {
+    width: 32px;
+    height: 32px;
+  }
+  .stars {
+    display: inline-flex;
+    gap: 2px;
+    margin-left: auto;
+    color: var(--star-ink);
+  }
+  .stars :global(svg) {
+    fill: var(--star-fill);
+  }
+  .quotes {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-4);
+  }
+  .quote {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: var(--s-5);
+    border: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .quote__text {
+    color: var(--ink-2);
+    font-size: var(--fs-small);
+    line-height: 1.6;
+  }
+  @media (max-width: 720px) {
+    .quotes {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

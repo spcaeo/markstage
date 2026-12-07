@@ -1,0 +1,38 @@
+---
+// Every address that is content: a landing page (its `uri`), a topic's hub (its `path`) and a post (its topic's path
+// then its slug). A page wins over a topic at the same address, so a topic's hub can be a hand-made landing page.
+// Each kind is drawn by its own layout, owned by its area.
+import { getCollection } from 'astro:content';
+import PageLayout from '../layouts/PageLayout.astro';
+import PostLayout from '../layouts/PostLayout.astro';
+import TopicLayout from '../layouts/TopicLayout.astro';
+import { isLive } from '../lib/live';
+import { postPath, slugParam } from '../lib/paths';
+
+export async function getStaticPaths() {
+  const [pages, posts, topics] = await Promise.all([getCollection('pages', isLive), getCollection('posts', isLive), getCollection('topics')]);
+  const topicOf = new Map(topics.map((t) => [t.id, t]));
+  const taken = new Set(pages.map((p) => p.data.uri));
+  pages.splice(0, pages.length, ...pages.filter((p) => p.data.uri !== '/'));
+  const routes = [
+    ...pages.map((entry) => ({ params: { slug: slugParam(entry.data.uri) }, props: { kind: 'page' as const, entry } })),
+    ...topics.filter((t) => !taken.has(t.data.path)).map((entry) => ({ params: { slug: slugParam(entry.data.path) }, props: { kind: 'topic' as const, entry } })),
+    ...posts.map((entry) => {
+      const topic = topicOf.get(entry.data.topic);
+      if (!topic) throw new Error(`Post "${entry.id}" names the topic "${entry.data.topic}", which src/content/topics/ does not have`);
+      return { params: { slug: slugParam(postPath(topic.data.path, entry.data.slug ?? entry.id)) }, props: { kind: 'post' as const, entry, topic } };
+    }),
+  ];
+  const seen = new Map<string, string>();
+  for (const r of routes) {
+    const key = r.params.slug ?? '/';
+    if (seen.has(key)) throw new Error(`Two entries share the address /${key === '/' ? '' : `${key}/`}: ${seen.get(key)} and ${r.props.kind} "${r.props.entry.id}"`);
+    seen.set(key, `${r.props.kind} "${r.props.entry.id}"`);
+  }
+  return routes;
+}
+const props = Astro.props;
+---
+{props.kind === 'page' && <PageLayout page={props.entry} />}
+{props.kind === 'topic' && <TopicLayout topic={props.entry} />}
+{props.kind === 'post' && <PostLayout post={props.entry} topic={props.topic} />}

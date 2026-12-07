@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="640" viewBox="0 0 800 640" role="img" aria-label="Overlapping shapes in indigo tones">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d1220"/><stop offset="1" stop-color="#2d2ea8"/></linearGradient></defs>
+<rect width="800" height="640" fill="url(#bg)"/>
+<circle cx="260" cy="300" r="170" fill="#6161ff" fill-opacity="0.85"/>
+<circle cx="470" cy="340" r="170" fill="#a9a9ff" fill-opacity="0.55"/>
+<rect x="330" y="150" width="260" height="260" rx="18" fill="#ffffff" fill-opacity="0.9" transform="rotate(8 460 280)"/>
+<rect x="368" y="198" width="140" height="12" rx="6" fill="#0b1015" fill-opacity="0.85" transform="rotate(8 460 280)"/>
+<rect x="368" y="228" width="180" height="9" rx="4.5" fill="#0b1015" fill-opacity="0.3" transform="rotate(8 460 280)"/>
+<rect x="368" y="250" width="150" height="9" rx="4.5" fill="#0b1015" fill-opacity="0.3" transform="rotate(8 460 280)"/>
+<rect x="368" y="290" width="104" height="36" rx="8" fill="#6161ff" transform="rotate(8 460 280)"/>
+</svg>
