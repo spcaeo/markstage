@@ -10,6 +10,14 @@ Like Markstage itself, the templates are **source-available under the Elastic Li
 | --- | --- |
 | [`company/`](company/) | A company site: landing pages built from sections, a blog in topics, calls to action that open one booking dialog, an exit popup, animations, and a copy of every page per country or language |
 
+### The company template
+
+| | | |
+| --- | --- | --- |
+| <img src="company/screenshots/home.jpg" alt="The demo home page: a headline, two buttons, trust lines, a drawn picture of a work board and a row of made-up client names." width="100%"><br>The home page | <img src="company/screenshots/article.jpg" alt="An article page with a list of its sections in a side column, the author, the date, the reading time and a cover picture." width="100%"><br>An article | <img src="company/screenshots/editor-page.jpg" alt="The Markstage editor on the home page: its sections listed by name on the left, the real page on the right." width="100%"><br>The same page in Markstage |
+
+More pictures, and what is in it: [company/README.md](company/README.md).
+
 ## Start a site from a template
 
 From a clone of Markstage:

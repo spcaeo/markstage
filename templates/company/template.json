@@ -1,5 +1,10 @@
 {
   "label": "Company site",
   "summary": "Landing pages made of sections, a blog in topics, calls to action, a booking dialog, an exit popup, a copy per country",
-  "leaveOut": ["DESIGN.md", "FREEZE-LIST.md", "test/leak.test.mjs"]
+  "leaveOut": [
+    "DESIGN.md",
+    "FREEZE-LIST.md",
+    "test/leak.test.mjs",
+    "screenshots"
+  ]
 }
