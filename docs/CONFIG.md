@@ -108,7 +108,7 @@ GG, IM, JE) and keeps it there in capitals; with none posted it reads the countr
 has it (`+91` is IN; `+1` is shared, so it stays empty). The flag picker itself is the site's own code (docs/API-INBOX.md
 "The browser script" shows how to plug one in).
 
-A file field is `{label, type: 'file', accept: ['pdf', 'docx', …], maxBytes, required}`: `accept` picks from `pdf`, `docx`, `xlsx`, `pptx`, `png`, `jpg`, `webp`, `gif`, `txt` (default: all but `gif`; archives and old Office files, `zip`, `doc`, `xls` and `ppt`, are planned for a later release and refused for now), checked from the file's bytes, never its name; `maxBytes` is at most 26214400 (25 MB), 5 MB by default; at most 5 file fields a form. Never SVG, HTML, scripts, programs or macro Office files.
+A file field is `{label, type: 'file', accept: ['pdf', 'docx', …], maxBytes, required}`: `accept` picks from `pdf`, `docx`, `xlsx`, `pptx`, `png`, `jpg`, `webp`, `gif`, `txt` (default: all but `gif`), and, only when named, `zip`, `doc` and `xls` (a zip of those kinds, checked file by file; old Word and Excel files; old PowerPoint files, `ppt`, are planned and refused for now), checked from the file's bytes, never its name; `maxBytes` is at most 26214400 (25 MB), 5 MB by default; at most 5 file fields a form. Never SVG, HTML, scripts, programs or macro Office files.
 
 | Key | Type | Default | What it does |
 |---|---|---|---|

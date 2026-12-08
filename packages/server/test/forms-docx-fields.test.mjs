@@ -222,3 +222,23 @@ describe('round 6: an instruction is plain text', () => {
     assert.equal(one(' PAGE ').type, 'docx', 'a plain instruction');
   });
 });
+
+describe('many pictures that pack well', () => {
+  test('a Word file with 800 plain white pictures is a plain Word file, and 4,990 packed parts are still looked at fast', () => {
+    const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    const doc = Buffer.from(`<?xml version="1.0"?><w:document xmlns:w="${W}"><w:body><w:p/></w:body></w:document>`);
+    const bmp = Buffer.concat([Buffer.from('BM'), Buffer.alloc(300_000, 0xff)]);
+    const parts = { '[Content_Types].xml': xml, 'word/document.xml': doc };
+    for (let i = 0; i < 800; i++) parts[`word/media/image${i}.bmp`] = bmp;
+    let t0 = Date.now();
+    assert.equal(sniffFile(makeZip(parts)).type, 'docx');
+    assert.ok(Date.now() - t0 < 3000, `800 pictures: ${Date.now() - t0} ms`);
+    const bombs = { '[Content_Types].xml': xml, 'word/document.xml': doc };
+    const bomb = Buffer.alloc(200_000, 0x20);
+    for (let i = 0; i < 4990; i++) bombs[`word/x${i}`] = bomb;
+    const z = makeZip(bombs);
+    t0 = Date.now();
+    sniffFile(z);
+    assert.ok(Date.now() - t0 < 1500, `4,990 bombs: ${Date.now() - t0} ms`);
+  });
+});

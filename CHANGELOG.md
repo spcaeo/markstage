@@ -4,6 +4,45 @@ What changed in each Markstage release, in plain words. The newest is first. Ver
 [semantic versioning](https://semver.org); while Markstage is 0.x, a minor version may change how things work.
 docs/RELEASES.md says how a release is made.
 
+## 0.9.0 (8 December 2026)
+
+### Added
+
+- A form's file field can take zips and old Word and Excel files (`accept: ['zip', 'doc', 'xls', …]`; never by
+  default), after their own security review (docs/API-INBOX.md "File upload"). A zip must be laid out plainly: the
+  first entry at the start, entries back to back, each local header saying what the directory says (a Mac's sizes
+  written after the data are read and checked), packed data ending exactly at its size, each file matching its CRC,
+  then the directory and its end record to the end of the file; so no file can hide from the check between entries,
+  inside another, or around the zip, where one unzipper would unpack it and another not. Only the extra fields that
+  keep times and owners are taken (no second name, link or other sizes); a Mac's `__MACOSX/._name` only for a file the
+  zip holds; names are also checked in their compatibility form (a full-width slash or `ＣＯＮ`) and folded as a disk
+  folds them (`ſ` and `s` are one name). A Mac's metadata is read whole and holds only what a download or a copy
+  leaves (where it came from, its quarantine, tags): an "open with", a type and creator or a resource fork is refused,
+  and so is a file marked as a program that can run. Zips made by a Mac's Compress, the `zip` command, bsdtar and
+  Python pass. Old PowerPoint files (`ppt`) are still planned.
+- Lists sorted by a date of your choice: `listItems` takes `dateField`, the data key the date sort reads (`'pubDate'`).
+  A collection whose `fields.date` maps to the day a page last changed, for the head's dates, can still list its
+  articles by the day they were published. Without it the date sort reads `fields.date` as before (docs/SECTIONS.md).
+- More path options for lists: `includePrefix: true` lists the page at `pathPrefix` itself (a hub) first, whatever the
+  sort; `notUnder` leaves out a path and every page under it, `contains` keeps only paths that hold a piece of text,
+  and `exclude` leaves out exact paths (docs/SECTIONS.md).
+- One base line in a tokens file: `markstage check tokens` takes a trailing `/* markstage:base */` comment as "this line
+  is a base token", so a theme with a single `:root` can keep a raw value inside a section of component tokens
+  (docs/DESIGN-TOKENS.md).
+- A service's audience as a ready node: `serviceNode`'s `audience` written as a schema.org node (an object with
+  `@type`, such as a `BusinessAudience` with a `name`) is passed through as it is, and an `{ '@id' }` reference is kept
+  too. The text form still writes an `Audience` with `audienceType` (docs/HEAD-KIT.md).
+
+### Fixed
+
+- `markstage check tokens` no longer calls a shadow token a colour. `--menu-shadow: var(--shadow-menu)` was flagged
+  "not a semantic colour" because the shadow's value holds an `rgb()`. A `var()` chain now counts as a colour only
+  while each step is one colour; a shadow or gradient that holds colours is not one. A primitive colour used inside a
+  shadow is still flagged (docs/DESIGN-TOKENS.md).
+- A Word file with hundreds of pictures that pack very well (plain BMP or EMF) was refused as "more text than
+  Markstage reads": the looks at each part's first bytes now have their own budget, apart from the text read, and
+  start smaller. 800 plain white pictures pass; thousands of packed parts are still looked at in a fraction of a second.
+
 ## 0.8.1 (8 December 2026)
 
 0.8.0 with one fix, so its public checks pass. 0.8.0 itself was not published.

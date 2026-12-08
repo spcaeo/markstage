@@ -17,8 +17,8 @@ const write = (rel, text) => {
 };
 const fm = (o) => `---\n${Object.entries(o).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join('\n')}\n---\n\nBody.\n`;
 
-write('src/content/posts/first.md', fm({ title: 'First post', date: '2026-01-05', author: 'ada', tags: ['news', 'guides'], excerpt: 'One', topic: 'guides' }));
-write('src/content/posts/second.md', fm({ title: 'Second post', date: '2026-03-01', author: 'bo', tags: ['news'], excerpt: 'Two', topic: 'news', cover: '/img/b.png' }));
+write('src/content/posts/first.md', fm({ title: 'First post', date: '2026-01-05', author: 'ada', tags: ['news', 'guides'], excerpt: 'One', topic: 'guides', published: '2026-06-01' }));
+write('src/content/posts/second.md', fm({ title: 'Second post', date: '2026-03-01', author: 'bo', tags: ['news'], excerpt: 'Two', topic: 'news', cover: '/img/b.png', published: '2026-02-01' }));
 write('src/content/posts/draft.md', fm({ title: 'A draft', date: '2026-04-01', author: 'ada', draft: true }));
 write('src/content/posts/later.md', fm({ title: 'Later', date: '2026-05-01', author: 'ada', publishAt: '2999-01-01T00:00:00Z' }));
 write('src/content/posts/hidden.md', fm({ title: 'Hidden', date: '2026-02-01', author: 'bo', seo: { robots: 'noindex' } }));
@@ -63,6 +63,34 @@ describe('the list section: the query', () => {
     assert.deepEqual(pick({ collection: 'pages', pathPrefix: '{here}', sort: 'title' }, { here: '/services/' }), ['audits', 'consulting', 'deep']);
     assert.deepEqual(pick({ collection: 'pages', sort: 'title', direction: 'desc', limit: 2 }), ['services', 'deep']);
     assert.throws(() => pick({ pathPrefix: '{here}' }), /needs the page the list is on/);
+  });
+
+  test('dateField: the date sort reads this data key in place of the collection’s date; newest first still', () => {
+    assert.deepEqual(pick({ collection: 'posts' }), ['second', 'first'], 'by default: the collection’s fields.date');
+    assert.deepEqual(pick({ collection: 'posts', dateField: 'published' }), ['first', 'second']);
+    assert.deepEqual(pick({ collection: 'posts', dateField: 'published', direction: 'asc' }), ['second', 'first']);
+    assert.deepEqual(pick({ collection: 'posts', noindex: true, dateField: 'published' }), ['first', 'second', 'hidden'], 'an entry without it goes last');
+    assert.throws(() => queryOf({ dateField: 'a b' }), /dateField must be a key/);
+    assert.throws(() => queryOf({ dateField: 'published', sort: 'title' }), /dateField is for the date sort/);
+  });
+
+  test('includePrefix: the page at the prefix comes first, whatever the sort; on its own page too', () => {
+    assert.deepEqual(pick({ collection: 'pages', pathPrefix: '/services/', includePrefix: true, sort: 'title' }), ['services', 'audits', 'consulting', 'deep']);
+    assert.deepEqual(pick({ collection: 'pages', pathPrefix: '/services', includePrefix: true, depth: 1, sort: 'title', direction: 'desc' }), ['services', 'consulting', 'audits']);
+    assert.deepEqual(pick({ collection: 'pages', pathPrefix: '{here}', includePrefix: true, sort: 'order', limit: 2 }, { here: '/services/' }), ['services', 'audits']);
+    assert.deepEqual(pick({ collection: 'pages', pathPrefix: '{here}', sort: 'title' }, { here: '/services/' }), ['audits', 'consulting', 'deep'], 'without it: as before');
+    assert.throws(() => queryOf({ includePrefix: true }), /includePrefix needs a pathPrefix/);
+  });
+
+  test('path filters: notUnder (that page and the pages under it), contains (a piece of the path), exclude (exact paths)', () => {
+    assert.deepEqual(pick({ collection: 'pages', notUnder: '/services/audits/', sort: 'title' }), ['consulting', 'services']);
+    assert.deepEqual(pick({ collection: 'pages', notUnder: ['/services/audits', '/services/consulting/'], sort: 'title' }), ['services']);
+    assert.deepEqual(pick({ collection: 'pages', contains: 'audit', sort: 'title' }), ['audits', 'deep']);
+    assert.deepEqual(pick({ collection: 'pages', contains: ['/consulting/', '/deep/'], sort: 'title' }), ['consulting', 'deep'], 'a list is any of');
+    assert.deepEqual(pick({ collection: 'pages', exclude: ['/services', '/services/consulting/?x=1'], sort: 'title' }), ['audits', 'deep'], 'the last slash, a query and a hash do not matter');
+    assert.deepEqual(pick({ collection: 'pages', pathPrefix: '/services/', includePrefix: true, exclude: '/services/', sort: 'title' }), ['audits', 'consulting', 'deep'], 'exclude wins over includePrefix');
+    assert.throws(() => queryOf({ notUnder: 'blog' }), /notUnder must be a site path/);
+    assert.throws(() => queryOf({ exclude: ['/a/', 'b'] }), /exclude must be site paths/);
   });
 
   test('the query is checked in plain words', () => {

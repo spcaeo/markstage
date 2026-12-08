@@ -132,12 +132,15 @@ export function areaNode(v) {
   return one(list);
 }
 
-/** Who a service is for: a text ("Small businesses") or `{audienceType, type}` (type: Audience, BusinessAudience …), or a node. */
+/**
+ * Who a service is for: a text ("Small businesses"), `{audienceType, type}` (type: Audience, BusinessAudience …), a ready
+ * schema.org node (an object with `@type`, kept as it is: `{'@type': 'BusinessAudience', name}`) or an `{'@id'}`; or a list.
+ */
 export function audienceNode(v) {
   const list = listOf(v)
     .map((a) => {
       if (isObj(a)) {
-        if (a['@type']) return a;
+        if (a['@type'] || a['@id']) return a; // a ready node, or a reference to one: as it is
         const t = text(a.audienceType ?? a.name);
         return t ? { '@type': TYPE.test(a.type ?? '') ? a.type : 'Audience', audienceType: t } : null;
       }

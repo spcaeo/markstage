@@ -272,3 +272,40 @@ export function siteMultipart(port, p, { fields = {}, files = [], headers = {}, 
     req.end(payload);
   });
 }
+
+/**
+ * An AppleDouble file as a Mac zip keeps it beside a file (`__MACOSX/._name`): Finder info (type, creator, flags), its
+ * extended attributes by name, and a resource fork of `fork` bytes. Laid out as ditto writes it.
+ */
+export function appleDouble({ type = '\0\0\0\0', creator = '\0\0\0\0', flags = 0, attrs = ['com.apple.provenance'], fork = 0 } = {}) {
+  const entries = [];
+  let p = 36 + 36;
+  for (const name of attrs) {
+    const n = Buffer.from(`${name}\0`, 'latin1');
+    const e = Buffer.alloc((11 + n.length + 3) & ~3);
+    e.writeUInt32BE(0, 0);
+    e.writeUInt32BE(1, 4);
+    e[10] = n.length;
+    n.copy(e, 11);
+    entries.push(e);
+    p += e.length;
+  }
+  const attrHead = Buffer.alloc(36);
+  attrHead.write('ATTR', 0, 'latin1');
+  attrHead.writeUInt16BE(attrs.length, 34);
+  const finder = Buffer.alloc(32);
+  finder.write(type, 0, 'latin1');
+  finder.write(creator, 4, 'latin1');
+  finder.writeUInt16BE(flags, 8);
+  const info = Buffer.concat([finder, Buffer.alloc(2), attrHead, ...entries, Buffer.from([1])]);
+  const head = Buffer.alloc(50);
+  Buffer.from([0x00, 0x05, 0x16, 0x07, 0x00, 0x02, 0x00, 0x00]).copy(head, 0);
+  head.writeUInt16BE(2, 24);
+  head.writeUInt32BE(9, 26);
+  head.writeUInt32BE(50, 30);
+  head.writeUInt32BE(info.length, 34);
+  head.writeUInt32BE(2, 38);
+  head.writeUInt32BE(50 + info.length, 42);
+  head.writeUInt32BE(fork, 46);
+  return Buffer.concat([head, info, Buffer.alloc(fork, 0x41)]);
+}

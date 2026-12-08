@@ -554,8 +554,11 @@ a part that already has an <code>@type</code> is passed through as it is). They 
 const service = serviceNode({ id: `${url}#service`, name: 'SEO', serviceType: 'SEO', provider: orgId(site),
   areaServed: ['CA', 'US'], offers: [{ name: 'Basic', price: 500, priceCurrency: 'CAD' }] }, { absolute });</code></pre>
 <p><code>serviceNode</code> also takes:</p>
-<ul><li><code>alternateName</code>: another name the service goes by, or a list (the name itself is not repeated).</li><li><code>audience</code>: who it is for: a text (<code>'Small businesses'</code>, an <code>Audience</code>), <code>{ audienceType, type: 'BusinessAudience' }</code>,
-a node, or a list (<code>audienceNode</code>).</li><li>a price range as its offer: <code>offers: { lowPrice: 499, highPrice: 2500, priceCurrency: 'CAD', offerCount: 3 }</code> is an
+<ul><li><code>alternateName</code>: another name the service goes by, or a list (the name itself is not repeated).</li><li><code>audience</code>: who it is for: a text (<code>'Small businesses'</code>, an <code>Audience</code> with that <code>audienceType</code>),
+<code>{ audienceType, type: 'BusinessAudience' }</code>, or a list (<code>audienceNode</code>). A ready schema.org node, an object with
+<code>@type</code>, is written as it is, so a site whose earlier markup described its audience its own way keeps it:
+<code>audience: { '@type': 'BusinessAudience', name: 'Small businesses', numberOfEmployees: { '@type': 'QuantitativeValue', maxValue: 50 } }</code>.
+An <code>{ '@id': '…' }</code> that points at a node elsewhere in the page's graph is kept too.</li><li>a price range as its offer: <code>offers: { lowPrice: 499, highPrice: 2500, priceCurrency: 'CAD', offerCount: 3 }</code> is an
 <code>AggregateOffer</code> (<code>aggregateOfferNode</code>; <code>offerNode</code> gives one whenever an offer has <code>lowPrice</code>, <code>highPrice</code> or
 <code>offerCount</code>). The prices are read like an offer's; a high price under the low one, and a count that is not a whole
 number, are left out.</li><li><code>availableChannel</code>: how the service is reached, a <code>ServiceChannel</code>: <code>{ name, url, phone, email, availableLanguage }</code>,

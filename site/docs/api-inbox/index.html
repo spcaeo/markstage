@@ -196,9 +196,18 @@ Threats, each with a test (<code>test/forms-human.test.mjs</code>, <code>test/fo
 form as <code>multipart/form-data</code>. A form's body may then be 64 KB of text plus each file field's <code>maxBytes</code> (5 MB by
 default, 25 MB at most); a form with no file field keeps its 64 KB. Each file field takes one file, whose kind is
 told <strong>from its bytes</strong> (never its name or the Content-Type the browser sent) and must be one of the field's
-<code>accept</code> kinds: <code>pdf</code>, <code>docx</code>, <code>xlsx</code>, <code>pptx</code>, <code>png</code>, <code>jpg</code>, <code>webp</code>, <code>gif</code>, <code>txt</code>. Archives (<code>zip</code>) and old Office
-files (<code>doc</code>, <code>xls</code>, <code>ppt</code>) are planned for a later release, after their own security review: a form that names one
-is refused when the site starts (&quot;not available yet&quot;), and such a file sent to any form is refused before it is
+<code>accept</code> kinds: <code>pdf</code>, <code>docx</code>, <code>xlsx</code>, <code>pptx</code>, <code>png</code>, <code>jpg</code>, <code>webp</code>, <code>gif</code>, <code>txt</code>, and, only when a field names them
+(never by default), <code>zip</code>, <code>doc</code> and <code>xls</code>. A zip is taken only when every file in it is a kind the field takes,
+told from its own bytes and named as that kind (a PDF called <code>x.pdf</code>, never <code>x.hta</code>), with no archive inside, no
+link, no hidden entry (the zip must be laid out plainly: its entries back to back, each local header saying what the
+directory says, each file matching its CRC), no unsafe name (<code>..</code>, a device name, a full-width slash, two names that
+are one on a Mac or Windows disk), at most 1000 files and 100 MB unpacked, and no zip bomb. A Mac's <code>__MACOSX</code>
+metadata passes only for files the zip holds. An old Word or Excel file (<code>doc</code>, <code>xls</code>) is refused with macros,
+embedded or linked objects, a remote template, or fields that run a command or fetch another address. Spreadsheet
+formulas (in <code>xls</code> and <code>xlsx</code> alike) are not read: a formula that fetches an address, such as <code>WEBSERVICE</code>, is not
+refused, and runs only when the file is edited outside Excel's Protected View. Old
+PowerPoint files (<code>ppt</code>) are planned for a later release: a form that names <code>ppt</code> is refused when the site starts
+(&quot;not available yet&quot;). A zip or old Office file sent to a field that does not name its kind is refused before it is
 opened. Anything else (SVG, HTML, scripts,
 programs, other archives, Office files with macros, ActiveX or programs inside) is answered <code>400 {fields: {&lt;name&gt;:
 &quot;…: this kind of file is not accepted. Send PDF, Word, …&quot;}}</code> and nothing is kept. A file is kept as

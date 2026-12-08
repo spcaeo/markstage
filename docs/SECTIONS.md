@@ -34,17 +34,33 @@ Every filter takes one value or a list of values (any of them). Filters given to
 | `collection` | Only entries of these collections (their ids in the site config). |
 | `pageType` | Only entries of these page types (docs/API-PAGE-TYPES.md). |
 | `pathPrefix` | Only pages whose address starts with this path (`/blog/`), or `'{here}'` for the page the list is on. |
+| `includePrefix` | With `pathPrefix`: `true` also lists the page at the prefix itself (the hub), first, whatever the sort. It is listed even on its own page. |
 | `depth` | With `pathPrefix`: at most this many levels below it. `1` lists only the pages directly under it (a hub's children). |
+| `notUnder` | Leaves out the page at this path and every page under it (`'/blog/archive/'`), or under any of a list of paths. |
+| `contains` | Only pages whose path holds this piece of text (`'pricing'`), or one of a list of them. |
+| `exclude` | Leaves out the pages at these exact paths (`['/about/', '/contact/']`). The last slash does not matter. It wins over `includePrefix`. |
 | `author` | Only entries by these authors (their slugs; co-authors count). |
 | `section` | Only entries in these groups (what a collection's `group` says, the name the editor's search uses). |
 | `tag` | Only entries with one of these tags. |
 | `where` | `{<data key>: value or [values]}`: any key of the entries' data, dotted for one inside another (`{ 'topic': 'guides' }`). All must hold. |
 | `sort` | `'date'` (the default), `'title'`, or a key of the entries' data (`'order'`). |
+| `dateField` | With the date sort: the key of the entries' data that holds the date to sort by (`'pubDate'`). By default the date sort reads the collection's `fields.date`. An entry without the key goes last. |
 | `direction` | `'desc'` (the default for dates: newest first) or `'asc'` (the default for everything else). |
 | `limit` | At most this many, from 1 to 1000. |
 | `noindex` | `true` also lists pages marked noindex. They are left out by default. |
 
 A query that is not right (a collection that does not exist, a limit of 0) stops the build with a plain message.
+
+Two common cases:
+
+```js
+// the hub page first, then the pages directly under it, in the order the pages say
+await listItems({ pathPrefix: '/services/', includePrefix: true, depth: 1, sort: 'order' });
+
+// articles newest first by the day they were published, when the collection's `fields.date` maps to the day they
+// were last changed (for the head's dates)
+await listItems({ collection: 'posts', dateField: 'pubDate' });
+```
 
 ### What is never listed
 
@@ -121,7 +137,9 @@ export default defineConfig({
 In a section of those kinds, the fields named `collection`, `pageType`, `author`, `section` and `tag` become dropdowns
 of what the content really has: the collections with a page of their own, the page types, the authors, the groups and
 the tags in use. "Any" comes first and leaves the filter out. The other fields of the section (a heading, a limit) stay
-as they are. The section's component reads its fields and calls `listItems` with them:
+as they are, the path options (`pathPrefix`, `includePrefix`, `notUnder`, `contains`, `exclude`) and `dateField` too:
+a text field or a checkbox of the section's own. The section's component reads its fields and calls `listItems` with
+them:
 
 ```astro
 ---

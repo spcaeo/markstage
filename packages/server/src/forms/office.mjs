@@ -59,9 +59,11 @@ export function listZip(buf) {
     if (csize === 0xffffffff || usize === 0xffffffff || at + 46 + nameLen > buf.length) return null;
     const name = buf.subarray(at + 46, at + 46 + nameLen).toString(flags & 0x800 ? 'utf8' : 'latin1');
     if (at + 46 + nameLen + extraLen > cdAt + cdSize) return null;
-    out.push({ name, flags, method, csize, usize, local, madeBy: buf.readUInt16LE(at + 4), attrs: buf.readUInt32LE(at + 38), extraAt: at + 46 + nameLen, extraLen });
+    out.push({ name, flags, method, csize, usize, local, crc: buf.readUInt32LE(at + 16), madeBy: buf.readUInt16LE(at + 4), attrs: buf.readUInt32LE(at + 38), extraAt: at + 46 + nameLen, extraLen });
     at += 46 + nameLen + extraLen + commentLen;
   }
+  // where the directory and the end record are, for a reader that checks the whole file is laid out plainly (forms/zip.mjs)
+  out.layout = { cdAt, cdSize, cdEnd: at, eocdAt: end, commentLen: buf.readUInt16LE(end + 20), disk: buf.readUInt16LE(end + 4), cdDisk: buf.readUInt16LE(end + 6), onDisk: buf.readUInt16LE(end + 8), count };
   return out;
 }
 
@@ -396,15 +398,17 @@ function mayBeXml(buf, e, budget) {
       // (each look is counted against the file's budget, so many entries over one packed stream cost no more than reading)
       // (16 packed bytes unpack to at most about 16 KB, so most looks cost little; a look that would unpack more than
       // PEEK_MAX stops there and is counted in full)
-      for (const k of [16, 64, 256, 1024, 4096]) {
-        if (budget.words < 0) return true;
+      // (looks have their own budget, apart from the text read: a file of many pictures that pack well, which unpack
+      // tens of KB from a few bytes, is a real file and must not use up the reading budget)
+      for (const k of [16, 24, 32, 48, 64, 256, 1024, 4096]) {
+        if (budget.peek < 0) return true;
         try {
           head = zlib.inflateRawSync(data.subarray(0, k), { finishFlush: zlib.constants.Z_SYNC_FLUSH, maxOutputLength: PEEK_MAX });
         } catch (err) {
-          budget.words -= PEEK_MAX;
+          budget.peek -= PEEK_MAX;
           throw err;
         }
-        budget.words -= head.length;
+        budget.peek -= head.length;
         if (head.length >= 64 || k >= data.length) break;
       }
     }
@@ -425,11 +429,13 @@ function mayBeXml(buf, e, budget) {
 
 // the most a look at a part's first bytes unpacks
 const PEEK_MAX = 64 * 1024;
+// the most all looks at first bytes unpack for one file (about a tenth of a second at worst)
+const MAX_PEEK_TOTAL = 128 * 1024 * 1024;
 
 const MAIN_PART = { docx: 'word/document.xml', xlsx: 'xl/workbook.xml', pptx: 'ppt/presentation.xml' };
 
 /** The most XML read to check one Office file: its relationship parts, and its Word parts (DDE). */
-export const officeBudget = () => ({ rels: MAX_REL_TOTAL, words: MAX_WORD_TOTAL });
+export const officeBudget = () => ({ rels: MAX_REL_TOTAL, words: MAX_WORD_TOTAL, peek: MAX_PEEK_TOTAL });
 
 /**
  * {type: 'docx' | 'xlsx' | 'pptx'} for a plain Office document, or {type: null, why} in words (what it holds or does);
@@ -485,7 +491,7 @@ export function officeOf(buf, budget = officeBudget()) {
     if (x.name.endsWith('/') || /\.rels$/i.test(x.name) || x.name === '[Content_Types].xml') return false;
     return /\.xml$/i.test(x.name) || mayBeXml(buf, x, budget);
   });
-  if (budget.words < 0) return { type: null, why: 'its text is more than Markstage reads to check a file' };
+  if (budget.peek < 0) return { type: null, why: 'it has more parts than Markstage reads to check a file' };
   for (const e of wordParts) {
     if (e.usize > budget.words) return { type: null, why: 'its text is more than Markstage reads to check a file' };
     const data = bytesOf(buf, e, Math.min(16 * 1024 * 1024, budget.words));

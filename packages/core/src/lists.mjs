@@ -11,8 +11,11 @@
 // (the name the editor's search groups the entry under); `pageType` is its page type's id; `data` is the entry's own
 // data, for whatever the card needs besides.
 // A query is
-//   { collection, pageType, pathPrefix, depth, author, section, tag, where, sort, direction, limit, noindex }
+//   { collection, pageType, pathPrefix, includePrefix, depth, notUnder, contains, exclude, author, section, tag, where,
+//     sort, dateField, direction, limit, noindex }
 // every filter takes one value or a list of them (any of); `pathPrefix` may be "{here}" (the page the list sits on);
+// `includePrefix` lists the page at the prefix too, first; `notUnder`, `contains` and `exclude` leave pages out by their
+// path; `dateField` is the data key the date sort reads (by default the collection's `fields.date`);
 // `where` is {<data key>: value or [values]}, each key a dotted key of the entries' data (all of them must hold).
 // The site config's `lists: {kinds: ['list']}` names the section kinds of its JSON pages that are list sections, so the
 // editor fills their filter fields with the real choices (withListChoices).
@@ -72,6 +75,9 @@ export function itemOf(c, id, data, site) {
 
 const noindexed = (v) => /(^|[\s,])(noindex|none)([\s,]|$)/i.test(Array.isArray(v) ? v.join(',') : str(v));
 
+const SITE_PATH = /^\/[^\s]*$/;
+const DATA_KEY = /^[A-Za-z_][\w-]{0,62}(?:\.[A-Za-z_][\w-]{0,62}){0,4}$/;
+
 const asList = (v) => (v === undefined || v === null || v === '' ? [] : (Array.isArray(v) ? v : [v]).map(str).filter(Boolean));
 
 /**
@@ -85,12 +91,22 @@ export function queryOf(raw, { collections = [] } = {}) {
   for (const k of FILTERS) out[k] = asList(q[k]);
   for (const id of out.collection) if (collections.length && !collections.includes(id)) throw new Error(`list: there is no collection "${id}" (the site has ${collections.join(', ') || 'none'}).`);
   out.pathPrefix = str(q.pathPrefix);
-  if (out.pathPrefix && !/^(\{here\}|\/[^\s]*)$/.test(out.pathPrefix)) throw new Error(`list: pathPrefix must be a site path such as "/blog/", or "{here}" (got "${out.pathPrefix}").`);
+  if (out.pathPrefix && out.pathPrefix !== '{here}' && !SITE_PATH.test(out.pathPrefix)) throw new Error(`list: pathPrefix must be a site path such as "/blog/", or "{here}" (got "${out.pathPrefix}").`);
   const depth = q.depth === undefined || q.depth === null || q.depth === '' ? null : Number(q.depth);
   if (depth !== null && !(Number.isInteger(depth) && depth >= 1)) throw new Error('list: depth must be a whole number, 1 or more (1 is the pages directly under the path).');
   out.depth = depth;
+  out.includePrefix = q.includePrefix === true;
+  if (out.includePrefix && !out.pathPrefix) throw new Error('list: includePrefix needs a pathPrefix (the page at that path is the one it adds).');
+  out.notUnder = asList(q.notUnder);
+  if (out.notUnder.some((p) => !SITE_PATH.test(p))) throw new Error(`list: notUnder must be a site path such as "/blog/old/", or a list of them (got "${out.notUnder.find((p) => !SITE_PATH.test(p))}").`);
+  out.contains = asList(q.contains);
+  out.exclude = asList(q.exclude);
+  if (out.exclude.some((p) => !SITE_PATH.test(p))) throw new Error(`list: exclude must be site paths such as "/about/" (got "${out.exclude.find((p) => !SITE_PATH.test(p))}").`);
   out.sort = str(q.sort) || 'date';
   if (!/^[A-Za-z_][\w.-]*$/.test(out.sort)) throw new Error(`list: sort must be "date", "title" or a key of the entries' data (got "${out.sort}").`);
+  out.dateField = str(q.dateField) || null;
+  if (out.dateField && !DATA_KEY.test(out.dateField)) throw new Error(`list: dateField must be a key of the entries' data, such as "pubDate" (got "${out.dateField}").`);
+  if (out.dateField && out.sort !== 'date') throw new Error(`list: dateField is for the date sort; with sort "${out.sort}" it does nothing, so leave it out.`);
   const dir = str(q.direction).toLowerCase();
   if (dir && dir !== 'asc' && dir !== 'desc') throw new Error('list: direction must be "asc" or "desc".');
   out.direction = dir || (out.sort === 'date' ? 'desc' : 'asc');
@@ -102,7 +118,7 @@ export function queryOf(raw, { collections = [] } = {}) {
   if (q.where !== undefined && q.where !== null && q.where !== '') {
     if (!plain(q.where)) throw new Error('list: where must be {<data key>: value}, for example {"topic": "guides"}.');
     for (const [k, v] of Object.entries(q.where)) {
-      if (!/^[A-Za-z_][\w-]{0,62}(?:\.[A-Za-z_][\w-]{0,62}){0,4}$/.test(k)) throw new Error(`list: "${k}" in where is not a data key (letters, digits, _ and -, dotted for a key inside another).`);
+      if (!DATA_KEY.test(k)) throw new Error(`list: "${k}" in where is not a data key (letters, digits, _ and -, dotted for a key inside another).`);
       const values = asList(v);
       if (values.length) out.where.push([k, values]);
     }
@@ -122,6 +138,8 @@ export function listsConfigOf(raw, fail) {
 }
 
 const withSlash = (p) => (p.endsWith('/') ? p : `${p}/`);
+/** A site path made comparable: no query or hash, one slash at the end. */
+const pathKey = (p) => withSlash(String(p).split(/[?#]/)[0]);
 
 /** True when `url` is under `prefix` (never the prefix page itself); `depth`: at most that many path levels below it. */
 export function underPath(url, prefix, depth = null) {
@@ -138,8 +156,8 @@ const dateKey = (v) => {
 };
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
-function sortValue(item, by) {
-  if (by === 'date') return dateKey(item.date);
+function sortValue(item, by, dateField) {
+  if (by === 'date') return dateKey(dateField ? iso(get(item.data, dateField)) : item.date);
   if (by === 'title') return item.title;
   const v = get(item.data, by);
   return typeof v === 'number' || typeof v === 'string' ? v : v instanceof Date ? v.getTime() : null;
@@ -154,13 +172,20 @@ export function selectItems(items, rawQuery, { here = null, live = () => true, c
   const q = queryOf(rawQuery, { collections });
   const prefix = q.pathPrefix === '{here}' ? here : q.pathPrefix;
   if (q.pathPrefix === '{here}' && !here) throw new Error('list: pathPrefix "{here}" needs the page the list is on (pass { here }).');
-  const self = here ? withSlash(here) : null;
+  // includePrefix: the page at the prefix is listed (first), even when it is the page the list is on
+  const hub = prefix && q.includePrefix ? pathKey(prefix) : null;
+  const self = here && pathKey(here) !== hub ? pathKey(here) : null;
+  const leftOut = new Set(q.exclude.map(pathKey));
+  const notUnder = q.notUnder.map(pathKey);
   const any = (want, have) => !want.length || want.some((w) => have.some((h) => key(h) === key(w)));
   const picked = items.filter(
     (i) =>
       live(i.data, i) &&
       (q.noindex || !i.noindex) &&
-      (!self || withSlash(i.url) !== self) &&
+      (!self || pathKey(i.url) !== self) &&
+      !leftOut.has(pathKey(i.url)) &&
+      !notUnder.some((p) => pathKey(i.url).startsWith(p)) &&
+      (!q.contains.length || q.contains.some((c) => i.url.split(/[?#]/)[0].includes(c))) &&
       any(q.collection, [i.collection]) &&
       any(q.pageType, i.pageType ? [i.pageType] : []) &&
       any(q.author, i.authors) &&
@@ -170,11 +195,12 @@ export function selectItems(items, rawQuery, { here = null, live = () => true, c
         const v = get(i.data, k);
         return any(want, (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]).map(str));
       }) &&
-      (!prefix || underPath(i.url, prefix, q.depth)),
+      (!prefix || (hub && pathKey(i.url) === hub) || underPath(i.url, prefix, q.depth)),
   );
   const sign = q.direction === 'desc' ? -1 : 1;
   picked.sort((a, b) => {
-    const [x, y] = [sortValue(a, q.sort), sortValue(b, q.sort)];
+    if (hub && (pathKey(a.url) === hub) !== (pathKey(b.url) === hub)) return pathKey(a.url) === hub ? -1 : 1;
+    const [x, y] = [sortValue(a, q.sort, q.dateField), sortValue(b, q.sort, q.dateField)];
     // an entry without the value goes last, whichever way the list runs
     if ((x === null) !== (y === null)) return x === null ? 1 : -1;
     const c = x === null ? 0 : typeof x === 'number' && typeof y === 'number' ? x - y : collator.compare(String(x), String(y));

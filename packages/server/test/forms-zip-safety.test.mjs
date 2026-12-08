@@ -7,8 +7,7 @@ import { FILE_TYPES, sniffFile as sniffAny } from '../src/forms/files.mjs';
 import { ZIP_LIMITS } from '../src/forms/zip.mjs';
 import { SAMPLES, makeCompound, makeDoc, makeZip, record } from './forms-files-support.mjs';
 
-// (the readers are not reachable from a form yet, forms/files.mjs PLANNED_KINDS: these tests open them directly, by
-// naming every kind, the archive and old Office kinds too)
+// (the readers are reached only when a field names their kinds: these tests open them by naming every kind)
 const sniffFile = (b, o = {}) => sniffAny(b, { accept: Object.keys(FILE_TYPES), ...o });
 
 const refused = (zip, pattern, opts) => {

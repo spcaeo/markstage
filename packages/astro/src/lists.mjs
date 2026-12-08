@@ -19,8 +19,8 @@ const basePathOf = (p) => {
 };
 
 /**
- * The items of a query ({collection, pageType, pathPrefix, depth, author, section, tag, where, sort, direction, limit,
- * noindex}), in order: [{collection, id, title, url, date, modified, excerpt, image, author, authors, tags, section,
+ * The items of a query ({collection, pageType, pathPrefix, includePrefix, depth, notUnder, contains, exclude, author,
+ * section, tag, where, sort, dateField, direction, limit, noindex}), in order: [{collection, id, title, url, date, modified, excerpt, image, author, authors, tags, section,
  * pageType, data}]. `here`: the page the list is on (for pathPrefix "{here}"; that page is never in its own list).
  * `config`: the site config (tests); by default the project's.
  */

@@ -249,6 +249,55 @@ test('base blocks: finding them is linear on hostile input', () => {
   assert.ok(Date.now() - t < 3000, `${Date.now() - t} ms`);
 });
 
+test('base lines: a trailing markstage:base comment keeps one declaration out of a component-tokens section', () => {
+  const css = [
+    ':root {',
+    '  --blue: #2457f5;',
+    '  --color-a: var(--blue);',
+    '  /* markstage:component-tokens */',
+    '  --card-edge: #abcdef;',
+    '  --card-ink: #111; /* markstage:base */',
+    '  --card-line: var(--blue);/*markstage: base*/',
+    '  --card-raw: red; /* markstage:base-tokens later */',
+    '  --tile-edge: var(--blue);',
+    '}',
+    '',
+  ].join('\n');
+  withSite({ 'src/styles/tokens.css': css }, { include: [] }, (r) => assert.deepEqual(by(r), ['src/styles/tokens.css:5 semantic', 'src/styles/tokens.css:8 semantic', 'src/styles/tokens.css:9 semantic']));
+  // the line marker wins over a componentTokens prefix too, and marks only its own line
+  withSite({ 'src/styles/tokens.css': css.replace('/* markstage:component-tokens */', '/* note */') }, { include: [], componentTokens: ['--card-'] }, (r) => assert.deepEqual(by(r), ['src/styles/tokens.css:5 semantic', 'src/styles/tokens.css:8 semantic']));
+  // without the markers, every line of the section is judged (as before)
+  withSite({ 'src/styles/tokens.css': css.replace(/\/\*\s*markstage: ?base\s*\*\//g, '') }, { include: [] }, (r) => assert.equal(r.problems.length, 5));
+});
+
+test('semantic: a shadow or gradient token that holds a colour is not a colour; a colour used inside a shadow still is', () => {
+  const tokens = `:root {
+  --black-50: rgb(0 0 0 / 0.5);
+  --color-ink: #111;
+  --shadow-menu: 0 4px 12px rgb(0 0 0 / 0.1);
+  --shadow-soft: var(--shadow-menu);
+  --gradient-hero: linear-gradient(#fff, #000);
+  --shadow-ink: 0 1px 2px var(--color-ink);
+}
+`;
+  const comp = `.menu {
+  --menu-shadow: var(--shadow-menu);
+  --menu-soft: var(--shadow-soft);
+  --menu-hero: var(--gradient-hero);
+  --menu-ring: 0 0 0 1px var(--black-50);
+  --menu-ink: var(--shadow-ink);
+  --menu-fg: var(--black-50);
+  box-shadow: var(--menu-shadow);
+}
+`;
+  withSite({ 'src/styles/tokens.css': tokens, 'src/a.css': comp }, {}, (r) => {
+    assert.deepEqual(r.problems.map((p) => `${p.line} ${p.rule}`), ['5 semantic', '7 semantic']);
+    assert.match(r.problems[0].message, /--menu-ring points at --black-50, which is not a semantic colour/);
+  });
+  assert.equal(followChain('--shadow-menu', new Map([['--shadow-menu', '0 4px 12px rgb(0 0 0 / 0.1)']]), '--color-'), null);
+  assert.equal(followChain('--x', new Map([['--x', 'rgb(0 0 0 / 0.1) !important']]), '--color-').kind, 'end');
+});
+
 test('sizes: a per-property setting checks typography, spacing, radius and shadows by default, and not layout', () => {
   const t = sizeTest(undefined);
   for (const p of ['font-size', 'line-height', 'letter-spacing', 'margin', 'margin-top', 'padding-inline', 'gap', 'border-radius', 'box-shadow', '--card-pad']) assert.equal(t(p), true, p);

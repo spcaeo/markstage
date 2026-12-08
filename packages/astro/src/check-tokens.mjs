@@ -10,7 +10,8 @@
 // The files are read as text: the <style> blocks and style="" attributes of .astro, .vue and .svelte files, and every
 // .css and .scss file. The tokens files themselves are where the values live, so a base token there may hold a raw value;
 // only the component tokens in them (named by `componentTokens`, or placed under a `markstage:component-tokens` comment)
-// are judged like a component's. A semantic colour is found by following var() chains (--a: var(--b): var(--color-x)).
+// are judged like a component's. A semantic colour is found by following var() chains (--a: var(--b): var(--color-x));
+// a chain stops at a token that is not one colour (a shadow or a gradient that holds colours is not a colour).
 // Which lengths are checked is a per-property setting (`sizes`). Pure of any Astro: the bin calls it.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,6 +27,9 @@ export const SECTION_MARK = /\/\*\s*markstage:\s*(component|base)[- ]tokens\s*\*
 // A comment "markstage:base-block" marks one block as base tokens inside such a section: the next block to open after it
 // (or, when its own block closes first, the block it sits in); the section goes on after it (a theme's dark colours).
 export const BASE_BLOCK = /^\s*markstage:\s*base[- ]block\s*$/i;
+// A comment "markstage:base" at the end of a line marks the declarations on that line as base tokens, in a section of
+// component tokens or under a componentTokens prefix: one base line in a theme with a single :root.
+export const BASE_LINE = /^\s*markstage:\s*base\s*$/i;
 /** How many var() hops a chain may take before the check gives up on it. */
 export const MAX_CHAIN = 8;
 
@@ -175,6 +179,30 @@ export function rawSizes(value, allow) {
   return [...v.matchAll(LENGTH)].map((m) => m[0]).filter((l) => !allow.includes(l) && !/^[-+]?0*\.?0+(px|rem|em|vw|vh|pt|ch|ex|cm|mm|in|pc|vmin|vmax)$/i.test(l));
 }
 
+const COLOUR_TERM = /^(#[0-9a-f]{3,8}|(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark|var)\(\)|transparent|currentcolor)$/i;
+
+/**
+ * Is a value one colour: a literal, a colour function, color-mix(), light-dark(), a colour name or a var()? A shadow
+ * (`0 4px 12px rgb(0 0 0 / .1)`), a gradient or a border shorthand holds colours among other parts and is not one.
+ * One pass: what is inside brackets is dropped, so only the top-level terms count.
+ */
+export function oneColour(value) {
+  const v = withoutQuotes(value).replace(/!\s*important\s*$/i, '');
+  let top = '';
+  let depth = 0;
+  for (const c of v) {
+    if (c === '(') {
+      if (depth === 0) top += '(';
+      depth++;
+    } else if (c === ')') {
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) top += ')';
+    } else if (depth === 0) top += c;
+  }
+  const terms = top.trim().split(/[\s,]+/).filter(Boolean);
+  return terms.length === 1 && (COLOUR_TERM.test(terms[0]) || COLOUR_NAMES.has(terms[0].toLowerCase()));
+}
+
 const refsOf = (value) => [...value.matchAll(/var\(\s*(--[\w-]+)\s*(,)?/g)].map((m) => ({ name: m[1], fallback: Boolean(m[2]) }));
 
 function walk(root, dir, excluded, out) {
@@ -237,12 +265,14 @@ function componentSections(text) {
 }
 
 /**
- * The blocks of a tokens file marked "markstage:base-block": [[openLine, closeLine]] (1-based). One pass over the text:
- * comments and strings are skipped, braces counted, so a "{" in a string or comment does not open a block.
+ * The base marks of a tokens file: {blocks: [[openLine, closeLine]] marked "markstage:base-block", lines: Set of the lines
+ * that end in a "markstage:base" comment} (1-based). One pass over the text: comments and strings are skipped, braces
+ * counted, so a "{" in a string or comment does not open a block.
  */
-function baseBlocks(text) {
+function baseMarks(text) {
   const lineOf = lineIndex(text);
   const out = [];
+  const lines = new Set();
   const stack = []; // the open blocks: {line, base}
   let pending = false; // a marker seen: the next block to open is base (or, if its own block closes first, that one)
   for (let i = 0; i < text.length; i++) {
@@ -250,7 +280,9 @@ function baseBlocks(text) {
     if (c === '/' && text[i + 1] === '*') {
       const end = text.indexOf('*/', i + 2);
       if (end === -1) break;
-      if (end - i < 80 && BASE_BLOCK.test(text.slice(i + 2, end))) pending = true;
+      const body = end - i < 80 ? text.slice(i + 2, end) : '';
+      if (BASE_BLOCK.test(body)) pending = true;
+      else if (BASE_LINE.test(body)) lines.add(lineOf(i));
       i = end + 1;
     } else if (c === '"' || c === "'") {
       let j = i + 1;
@@ -267,7 +299,7 @@ function baseBlocks(text) {
       if (b.base) out.push([b.line, lineOf(i)]);
     }
   }
-  return out;
+  return { blocks: out, lines };
 }
 
 /**
@@ -281,6 +313,7 @@ export function followChain(name, defs, prefix, path = []) {
   if (path.length >= MAX_CHAIN) return { kind: 'deep', chain: [...path, name] };
   const value = defs.get(name);
   if (value === undefined) return null; // not defined: the `unknown` rule says so
+  if (!oneColour(value)) return null; // a shadow or a gradient that holds colours is not itself a colour
   const chain = [...path, name];
   const raw = rawColours('color', value);
   if (raw.length) return { kind: 'end', chain, value: raw.join(', ') };
@@ -342,7 +375,8 @@ export function checkTokens({ root, tokens, options = {} }) {
       continue;
     }
     const text = read(rel);
-    sections.set(rel, { component: componentSections(text), base: baseBlocks(text) });
+    const marks = baseMarks(text);
+    sections.set(rel, { component: componentSections(text), base: marks.blocks, baseLines: marks.lines });
     for (const d of declsOf(rel, text)) if (d.prop.startsWith('--') && !tokenDefs.has(d.prop)) tokenDefs.set(d.prop, d.value);
   }
 
@@ -417,7 +451,8 @@ export function checkTokens({ root, tokens, options = {} }) {
     for (const d of declsOf(rel, texts.get(rel))) {
       if (!d.prop.startsWith('--')) continue;
       const named = o.componentTokens.some((x) => d.prop.startsWith(x));
-      const { component, base } = sections.get(rel);
+      const { component, base, baseLines } = sections.get(rel);
+      if (baseLines.has(d.line)) continue; // a line marked "markstage:base"
       const placed = component.some(([a, b]) => d.line > a && d.line < b) && !base.some(([a, b]) => d.line >= a && d.line <= b);
       if (named || placed) judge(rel, d);
     }

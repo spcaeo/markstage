@@ -740,8 +740,11 @@ const service = serviceNode({ id: `${url}#service`, name: 'SEO', serviceType: 'S
 `serviceNode` also takes:
 
 - `alternateName`: another name the service goes by, or a list (the name itself is not repeated).
-- `audience`: who it is for: a text (`'Small businesses'`, an `Audience`), `{ audienceType, type: 'BusinessAudience' }`,
-  a node, or a list (`audienceNode`).
+- `audience`: who it is for: a text (`'Small businesses'`, an `Audience` with that `audienceType`),
+  `{ audienceType, type: 'BusinessAudience' }`, or a list (`audienceNode`). A ready schema.org node, an object with
+  `@type`, is written as it is, so a site whose earlier markup described its audience its own way keeps it:
+  `audience: { '@type': 'BusinessAudience', name: 'Small businesses', numberOfEmployees: { '@type': 'QuantitativeValue', maxValue: 50 } }`.
+  An `{ '@id': '…' }` that points at a node elsewhere in the page's graph is kept too.
 - a price range as its offer: `offers: { lowPrice: 499, highPrice: 2500, priceCurrency: 'CAD', offerCount: 3 }` is an
   `AggregateOffer` (`aggregateOfferNode`; `offerNode` gives one whenever an offer has `lowPrice`, `highPrice` or
   `offerCount`). The prices are read like an offer's; a high price under the low one, and a count that is not a whole

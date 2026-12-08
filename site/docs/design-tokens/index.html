@@ -147,7 +147,11 @@ a primitive (<code>--blue-500</code>) is flagged, because the colour picker chan
 follow. The check <strong>follows <code>var()</code> chains</strong> and judges where the chain ends: <code>--tech-bg: var(--tone-grey)</code> is fine
 when <code>--tone-grey</code> is <code>var(--color-surface-grey)</code>. A chain that ends at a raw colour is named with its steps
 (<code>--tone-mid → --tone-raw</code>). A chain may be 8 steps long; a longer one, or one that loops back on itself, is reported.
-A <code>color-mix()</code> is judged for each token it mixes.</li></ul>
+A <code>color-mix()</code> is judged for each token it mixes.</li><li><strong>A chain is a colour only while each step is one colour</strong>: a literal, a colour function, <code>color-mix()</code>,
+<code>light-dark()</code>, a colour name or a <code>var()</code>. A shadow (<code>--shadow-menu: 0 4px 12px rgb(0 0 0 / 0.1)</code>), a gradient or a
+border shorthand holds a colour among other parts, so it is not a colour and the chain stops there:
+<code>--menu-shadow: var(--shadow-menu)</code> is fine. A token used where a colour goes is still judged, inside a shadow too:
+<code>--menu-ring: 0 0 0 1px var(--black-50)</code> is flagged when <code>--black-50</code> is a primitive colour.</li></ul>
 <h2 id="settings">Settings</h2>
 <p>All optional, under <code>design.check</code>:</p>
 <pre data-lang="js"><code class="language-js">design: {
@@ -198,7 +202,16 @@ block is base; the section goes on after it:</p>
 }</code></pre>
 <p>The comment marks the next block that opens after it; written inside a block with no block after it, it marks the block
 it sits in. A block marked this way contains no component tokens even inside a section (a name in <code>componentTokens</code> is
-still judged wherever it is). Files without the comment are checked as before. A component token gets the same rules as a component: a raw colour, a
+still judged wherever it is). Files without the comment are checked as before.</p>
+<p>A theme with a single <code>:root</code> has no block to mark. End a base line with the comment <code>markstage:base</code> instead, and the
+declarations on that line are base tokens, inside a section and under a <code>componentTokens</code> prefix alike:</p>
+<pre data-lang="css"><code class="language-css">:root {
+  /* markstage:component-tokens */
+  --card-edge: var(--color-line);
+  --card-ink: #111111; /* markstage:base */   /* base: may be raw */
+  --tile-glow: var(--color-line);
+}</code></pre>
+<p>The comment must be on the same line as the declaration (its first line, for a value that runs over several). A component token gets the same rules as a component: a raw colour, a
 primitive, or a chain that does not end at a semantic colour is flagged, and so is a raw length in a property the size
 setting checks.</p>
 <h3 id="which-sizes-are-checked">Which sizes are checked</h3>

@@ -110,6 +110,17 @@ test('serviceNode: another name, who it is for, a price range and how it is reac
   assert.equal(serviceNode({ name: 'X', alternateName: 'Y', audience: 'Teams' }).alternateName, 'Y', 'one stays one');
 });
 
+test('serviceNode: an audience given as a ready node (with @type) is passed through as it is; the text form is unchanged', () => {
+  const ready = { '@type': 'BusinessAudience', name: 'Small firms', numberOfEmployees: { '@type': 'QuantitativeValue', maxValue: 50 } };
+  const copy = structuredClone(ready);
+  assert.deepEqual(serviceNode({ name: 'Audit', audience: ready }).audience, copy, 'name stays name: no audienceType is written');
+  assert.deepEqual(ready, copy, 'the node given is not changed');
+  assert.deepEqual(serviceNode({ name: 'Audit', audience: [ready, 'Teams'] }).audience, [copy, { '@type': 'Audience', audienceType: 'Teams' }]);
+  assert.deepEqual(serviceNode({ name: 'Audit', audience: { '@id': 'https://www.example.com/#smb' } }).audience, { '@id': 'https://www.example.com/#smb' }, 'a reference by @id too');
+  assert.deepEqual(serviceNode({ name: 'Audit', audience: 'Teams' }).audience, { '@type': 'Audience', audienceType: 'Teams' });
+  assert.deepEqual(audienceNode({ type: 'BusinessAudience', audienceType: 'Shops' }), { '@type': 'BusinessAudience', audienceType: 'Shops' });
+});
+
 test('a price range: a high price under the low one, a count that is not a whole number and a bare currency are left out', () => {
   assert.deepEqual(aggregateOfferNode({ lowPrice: 500, highPrice: 100, priceCurrency: 'USD', offerCount: 2.5 }), { '@type': 'AggregateOffer', lowPrice: '500', priceCurrency: 'USD' });
   assert.equal(aggregateOfferNode({ priceCurrency: 'USD' }), null);

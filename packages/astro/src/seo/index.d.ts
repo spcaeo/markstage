@@ -81,7 +81,7 @@ export function indexable(robots: string[]): boolean;
 export function offerNode(offer: Record<string, unknown>, opts?: { absolute?: (src: string) => string }): Record<string, unknown> | null;
 /** A price range: {lowPrice, highPrice, priceCurrency, offerCount, name, url, availability}; null with neither price nor count. */
 export function aggregateOfferNode(offer: Record<string, unknown>, opts?: { absolute?: (src: string) => string }): Record<string, unknown> | null;
-/** Who a service is for: a text, {audienceType, type}, a node or a list. */
+/** Who a service is for: a text, {audienceType, type}, a ready node (with @type, kept as it is), an {@id}, or a list. */
 export function audienceNode(audience: unknown): Record<string, unknown> | Record<string, unknown>[] | undefined;
 /** How a service is reached (ServiceChannel): {name, url, phone, email, availableLanguage}, a node or a list. */
 export function channelNode(channel: unknown, opts?: { absolute?: (src: string) => string }): Record<string, unknown> | Record<string, unknown>[] | undefined;

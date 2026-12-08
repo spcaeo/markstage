@@ -1,6 +1,4 @@
-// NOT REACHABLE FROM A FORM until the archive review is done: a form's config refuses the kinds `zip`, `doc`, `xls` and
-// `ppt` (forms/files.mjs PLANNED_KINDS), and sniffFile opens a file with this reader only when the field's list names
-// one of them. Kept, with its unit tests, for the release that switches it on after its own security review.
+// Reached only when a form's file field names `doc` or `xls` in its accept list (sniffFile opens nothing else with it).
 // Is this old binary Office file (a Word .doc or an Excel .xls, Microsoft's "compound file") a plain document? (forms/files.mjs,
 // kinds `doc` and `xls`, docs/API-INBOX.md "File upload")
 // A compound file is a small file system of its own: storages (folders) and streams (files), found through sector

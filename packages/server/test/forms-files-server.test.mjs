@@ -36,6 +36,7 @@ const CONFIG = `export default {
     tracked: { label: 'Tracked', fields: { name: { required: true }, email: { type: 'email', required: true } }, perDay: 500, perHour: 10, leads: { kind: 'skald', url: 'http://127.0.0.1:9/lead', env: 'TRACKED', vid: 'visitor_id' }, message: 'Stored' },
     share: { label: 'Share', fields: { name: { required: true }, email: { type: 'email', required: true }, deck: { type: 'file', accept: ['pdf'], maxBytes: 700000 } }, perDay: 500, perHour: 5000, fileDayMB: 10, message: 'Stored' },
     capped: { label: 'Capped', fields: { name: { required: true }, email: { type: 'email', required: true }, doc: { type: 'file', accept: ['pdf'] } }, perDay: 1, message: 'Stored' },
+    bundle: { label: 'Bundle', fields: { name: { required: true }, email: { type: 'email', required: true }, files: { type: 'file', accept: ['pdf', 'txt', 'zip', 'doc'], maxBytes: 700000 } }, perDay: 500, perHour: 5000, message: 'Stored' },
     keep: { label: 'Keep', fields: { name: { required: true }, email: { type: 'email', required: true }, doc: { type: 'file', accept: ['pdf'] } }, perDay: 500, keepDays: 1, message: 'Stored' },
   },
 };
@@ -490,4 +491,25 @@ describe('file upload on a site form', () => {
     const all = JSON.stringify(srv.app.db.prepare("SELECT * FROM audit WHERE action LIKE 'inbox.%' OR action LIKE 'forms.%'").all());
     assert.ok(!/\.pdf|Q4 brief|cron/.test(all));
   });
+
+  test('a form that names zip takes a plain zip of its kinds, and refuses one with a file hidden from its directory', async () => {
+    const ok = await send('bundle', { files: [brief(makeZip({ 'docs/a.pdf': SAMPLES.pdf(), 'notes.txt': Buffer.from('hi') }), 'docs.zip', 'files')] });
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    assert.equal(fileRows().at(-1).type, 'zip');
+    const before = [rows().length, onDisk().length];
+    // a local entry at the start that the directory does not list: a Mac unzipper unpacks it
+    const z = makeZip({ 'evil.cmd': Buffer.from('calc'), 'notes.txt': Buffer.from('hi') });
+    const cd = z.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+    const len = 46 + z.readUInt16LE(cd + 28) + z.readUInt16LE(cd + 30) + z.readUInt16LE(cd + 32);
+    const hidden = Buffer.concat([z.subarray(0, cd), z.subarray(cd + len)]);
+    const end = hidden.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+    hidden.writeUInt16LE(1, end + 8);
+    hidden.writeUInt16LE(1, end + 10);
+    hidden.writeUInt32LE(hidden.readUInt32LE(end + 12) - len, end + 12);
+    const bad = await send('bundle', { files: [brief(hidden, 'notes.zip', 'files')] });
+    assert.equal(bad.status, 400);
+    assert.match(bad.json.fields.files, /this kind of file is not accepted/, 'the visitor is told plainly; the reason stays on the server');
+    assert.deepEqual([rows().length, onDisk().length], before, 'nothing kept');
+  });
 });
+

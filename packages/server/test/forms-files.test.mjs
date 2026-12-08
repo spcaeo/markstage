@@ -37,7 +37,7 @@ describe('the kind of a file, from its bytes', () => {
   });
 
   test('threat: an archive is not a document; a document with macros, ActiveX or a program inside is refused with a reason', () => {
-    // a plain zip is not a document; zips are not available to a form yet (forms/files.mjs PLANNED_KINDS)
+    // a plain zip is not a document; a form takes zips only when its field names `zip` (forms/files.mjs)
     assert.deepEqual(sniffFile(makeZip({ 'a.txt': Buffer.from('hi'), 'b.txt': Buffer.from('there') })), { type: null, why: 'it is an archive, not a document' }, 'a plain zip');
     assert.ok(!DEFAULT_ACCEPT.includes('zip'));
     assert.equal(sniffFile(makeZip({ '[Content_Types].xml': xml, 'x/y.xml': xml })).type, null, 'office-looking, but no document');

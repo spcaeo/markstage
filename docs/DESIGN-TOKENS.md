@@ -51,6 +51,11 @@ itself is where the values live, so a base token in it may be raw; only its comp
   when `--tone-grey` is `var(--color-surface-grey)`. A chain that ends at a raw colour is named with its steps
   (`--tone-mid → --tone-raw`). A chain may be 8 steps long; a longer one, or one that loops back on itself, is reported.
   A `color-mix()` is judged for each token it mixes.
+- **A chain is a colour only while each step is one colour**: a literal, a colour function, `color-mix()`,
+  `light-dark()`, a colour name or a `var()`. A shadow (`--shadow-menu: 0 4px 12px rgb(0 0 0 / 0.1)`), a gradient or a
+  border shorthand holds a colour among other parts, so it is not a colour and the chain stops there:
+  `--menu-shadow: var(--shadow-menu)` is fine. A token used where a colour goes is still judged, inside a shadow too:
+  `--menu-ring: 0 0 0 1px var(--black-50)` is flagged when `--black-50` is a primitive colour.
 
 ## Settings
 
@@ -118,7 +123,21 @@ block is base; the section goes on after it:
 
 The comment marks the next block that opens after it; written inside a block with no block after it, it marks the block
 it sits in. A block marked this way contains no component tokens even inside a section (a name in `componentTokens` is
-still judged wherever it is). Files without the comment are checked as before. A component token gets the same rules as a component: a raw colour, a
+still judged wherever it is). Files without the comment are checked as before.
+
+A theme with a single `:root` has no block to mark. End a base line with the comment `markstage:base` instead, and the
+declarations on that line are base tokens, inside a section and under a `componentTokens` prefix alike:
+
+```css
+:root {
+  /* markstage:component-tokens */
+  --card-edge: var(--color-line);
+  --card-ink: #111111; /* markstage:base */   /* base: may be raw */
+  --tile-glow: var(--color-line);
+}
+```
+
+The comment must be on the same line as the declaration (its first line, for a value that runs over several). A component token gets the same rules as a component: a raw colour, a
 primitive, or a chain that does not end at a semantic colour is flagged, and so is a raw length in a property the size
 setting checks.
 

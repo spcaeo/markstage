@@ -198,7 +198,7 @@ function fileFieldOf(key, f, where, fail) {
   for (const k of ['min', 'max', 'options']) if (f[k] !== undefined) fail(`${where}.${key}.${k} does not apply to a file field (use accept and maxBytes).`);
   const accept = f.accept ?? DEFAULT_ACCEPT;
   const planned = Array.isArray(accept) ? accept.find((a) => PLANNED_KINDS.includes(a)) : undefined;
-  if (planned) fail(`${where}.${key}.accept: “${planned}” is not available yet: archives and old Office files come in a later release. Use ${AVAILABLE_KINDS.join(', ')}.`);
+  if (planned) fail(`${where}.${key}.accept: “${planned}” is not available yet: old PowerPoint files (.ppt) come in a later release. Use ${AVAILABLE_KINDS.join(', ')}.`);
   if (!Array.isArray(accept) || !accept.length || accept.some((a) => !AVAILABLE_KINDS.includes(a))) fail(`${where}.${key}.accept must be a list of the kinds allowed: ${AVAILABLE_KINDS.join(', ')}. Markstage can check only these (never SVG, HTML or programs).`);
   const maxBytes = f.maxBytes ?? DEFAULT_FILE_BYTES;
   if (!Number.isInteger(maxBytes) || maxBytes < 1 || maxBytes > MAX_FILE_BYTES) fail(`${where}.${key}.maxBytes must be a size in bytes from 1 to ${MAX_FILE_BYTES} (25 MB).`);

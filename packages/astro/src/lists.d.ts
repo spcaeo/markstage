@@ -31,8 +31,16 @@ export interface ListQuery {
   pageType?: OneOrMany;
   /** a site path ("/blog/"), or "{here}" for the page the list is on */
   pathPrefix?: string;
+  /** with pathPrefix: also list the page at the prefix itself (a hub), first, whatever the sort */
+  includePrefix?: boolean;
   /** with pathPrefix: at most this many levels below it (1: the pages directly under it) */
   depth?: number;
+  /** leave out the page at this path and every page under it (a site path, or a list of them) */
+  notUnder?: OneOrMany;
+  /** only pages whose path holds this piece of text (or one of these) */
+  contains?: OneOrMany;
+  /** leave out the pages at these exact paths ("/about/"; the last slash does not matter) */
+  exclude?: OneOrMany;
   author?: OneOrMany;
   section?: OneOrMany;
   tag?: OneOrMany;
@@ -40,6 +48,8 @@ export interface ListQuery {
   where?: Record<string, OneOrMany>;
   /** "date" (the default, newest first), "title", or a key of the entries' data */
   sort?: string;
+  /** with the date sort: the data key that holds the date to sort by ("pubDate"), in place of the collection's fields.date */
+  dateField?: string;
   direction?: 'asc' | 'desc';
   /** at most this many (1 to 1000) */
   limit?: number;

@@ -105,9 +105,18 @@ limit and the mail. Messages are kept in the data dir, never in the content repo
   form as `multipart/form-data`. A form's body may then be 64 KB of text plus each file field's `maxBytes` (5 MB by
   default, 25 MB at most); a form with no file field keeps its 64 KB. Each file field takes one file, whose kind is
   told **from its bytes** (never its name or the Content-Type the browser sent) and must be one of the field's
-  `accept` kinds: `pdf`, `docx`, `xlsx`, `pptx`, `png`, `jpg`, `webp`, `gif`, `txt`. Archives (`zip`) and old Office
-  files (`doc`, `xls`, `ppt`) are planned for a later release, after their own security review: a form that names one
-  is refused when the site starts ("not available yet"), and such a file sent to any form is refused before it is
+  `accept` kinds: `pdf`, `docx`, `xlsx`, `pptx`, `png`, `jpg`, `webp`, `gif`, `txt`, and, only when a field names them
+  (never by default), `zip`, `doc` and `xls`. A zip is taken only when every file in it is a kind the field takes,
+  told from its own bytes and named as that kind (a PDF called `x.pdf`, never `x.hta`), with no archive inside, no
+  link, no hidden entry (the zip must be laid out plainly: its entries back to back, each local header saying what the
+  directory says, each file matching its CRC), no unsafe name (`..`, a device name, a full-width slash, two names that
+  are one on a Mac or Windows disk), at most 1000 files and 100 MB unpacked, and no zip bomb. A Mac's `__MACOSX`
+  metadata passes only for files the zip holds. An old Word or Excel file (`doc`, `xls`) is refused with macros,
+  embedded or linked objects, a remote template, or fields that run a command or fetch another address. Spreadsheet
+  formulas (in `xls` and `xlsx` alike) are not read: a formula that fetches an address, such as `WEBSERVICE`, is not
+  refused, and runs only when the file is edited outside Excel's Protected View. Old
+  PowerPoint files (`ppt`) are planned for a later release: a form that names `ppt` is refused when the site starts
+  ("not available yet"). A zip or old Office file sent to a field that does not name its kind is refused before it is
   opened. Anything else (SVG, HTML, scripts,
   programs, other archives, Office files with macros, ActiveX or programs inside) is answered `400 {fields: {<name>:
   "…: this kind of file is not accepted. Send PDF, Word, …"}}` and nothing is kept. A file is kept as
