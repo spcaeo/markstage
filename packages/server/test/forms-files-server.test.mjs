@@ -8,6 +8,7 @@ import { after, before, describe, test } from 'node:test';
 import { as, client, makeFixture, startServer } from './helpers.mjs';
 import { readMessage, smtpSink } from './smtp-sink.mjs';
 import { FILE_LIMITS } from '../src/forms/submit.mjs';
+import { inTx } from '../src/db.mjs';
 import { SITE, sitePost } from './forms-support.mjs';
 import { SAMPLES, makeZip, siteMultipart } from './forms-files-support.mjs';
 
@@ -347,11 +348,11 @@ describe('file upload on a site form', () => {
     const seen = { write: null, record: null };
     const { write, record } = f;
     f.write = function (...a) {
-      seen.write = srv.app.db.isTransaction;
+      seen.write = inTx(srv.app.db);
       return write.apply(this, a);
     };
     f.record = function (...a) {
-      seen.record = srv.app.db.isTransaction;
+      seen.record = inTx(srv.app.db);
       return record.apply(this, a);
     };
     try {

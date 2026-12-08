@@ -775,6 +775,9 @@ const txDepth = new WeakMap();
  * lock first, so what fn reads cannot change under it from another server process before it writes. Inside another
  * tx it is a savepoint: an error undoes fn's part only, and the outer transaction decides.
  */
+/** Is a tx() running on this database now? (node:sqlite's own isTransaction is not in Node 22.13.) */
+export const inTx = (db) => (txDepth.get(db) ?? 0) > 0;
+
 export function tx(db, fn) {
   const depth = txDepth.get(db) ?? 0;
   const [begin, commit, undo] = depth ? [`SAVEPOINT tx${depth}`, `RELEASE tx${depth}`, `ROLLBACK TO tx${depth}; RELEASE tx${depth}`] : ['BEGIN IMMEDIATE', 'COMMIT', 'ROLLBACK'];

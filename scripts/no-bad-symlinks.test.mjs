@@ -35,7 +35,7 @@ test('no tracked file is a symlink to an absolute path or to somewhere outside t
 });
 
 test('the check itself: absolute and escaping links are refused, links inside the repo are not', () => {
-  assert.match(badLink({ file: 'packages/editor/node_modules', target: '/Users/someone/Projects/markstage/packages/editor/node_modules' }), /absolute path/);
+  assert.match(badLink({ file: 'packages/editor/node_modules', target: '/srv/someone/markstage/packages/editor/node_modules' }), /absolute path/);
   assert.match(badLink({ file: 'a/b', target: '../../../outside' }), /out of the repository/);
   assert.match(badLink({ file: 'a', target: 'C:\\Users\\x' }), /absolute path/);
   assert.equal(badLink({ file: 'a/b', target: '../c/d' }), null);

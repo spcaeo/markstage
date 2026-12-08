@@ -4,6 +4,16 @@ What changed in each Markstage release, in plain words. The newest is first. Ver
 [semantic versioning](https://semver.org); while Markstage is 0.x, a minor version may change how things work.
 docs/RELEASES.md says how a release is made.
 
+## 0.7.1 (8 December 2026)
+
+0.7.0 with two test fixes, so its public checks pass. 0.7.0 itself was not published.
+
+### Fixed
+
+- A forms test read node:sqlite's `isTransaction`, which Node 22.13 (the oldest Node Markstage runs on) does not have:
+  it now asks the server's own transaction helper. Markstage itself never used it.
+- The symlink guard's test sample is a neutral path, so the public copy carries no machine's folder name.
+
 ## 0.7.0 (8 December 2026)
 
 ### Fixed
