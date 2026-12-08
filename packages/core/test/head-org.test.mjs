@@ -105,7 +105,7 @@ test('contact points: a type and a phone or an email; languages and areas are li
   const bad = org({ contactPoint: [{ contactType: 'sales' }, { telephone: '+1 555 010 0101' }, { contactType: 'x', email: 'nope' }, { contactType: 'x', phone: '1' }, 'text'] });
   const by = bad.issues.map((i) => i.path);
   assert.deepEqual(by.sort(), ['organization.contactPoint.0', 'organization.contactPoint.1.contactType', 'organization.contactPoint.2.email', 'organization.contactPoint.2', 'organization.contactPoint.3.phone', 'organization.contactPoint.3', 'organization.contactPoint.4'].sort());
-  assert.match(bad.issues.find((i) => i.path === 'organization.contactPoint.0').message, /phone number or an email/);
+  assert.match(bad.issues.find((i) => i.path === 'organization.contactPoint.0').message, /phone number, an email or a page/);
   assert.deepEqual(bad.head.organization.contactPoint, []);
   assert.equal(org({ contactPoint: 'x' }).issues[0].path, 'organization.contactPoint');
   assert.equal(org({ contactPoint: Array.from({ length: 11 }, () => ({ contactType: 'a', email: 'a@example.com' })) }).issues[0].message, 'At most 10 contact points.');
@@ -137,4 +137,14 @@ test('the offer catalog: items with a name, a kind, a price and a currency', () 
 test('every setting has its words for the editor, and every list row part too', () => {
   for (const k of Object.keys(ORG_DEFAULTS)) assert.ok(ORG_FIELDS[k]?.label && ORG_FIELDS[k]?.hint, k);
   for (const k of ['contactPoint.contactType', 'location.postalCode', 'hasOfferCatalog.items.price', 'addressLocality', 'postalCode']) assert.ok(ORG_FIELDS[k]?.label, k);
+});
+
+test('a phone at the organization’s own address, and a contact point’s page: read and checked', () => {
+  const { head, issues } = org({ address: { streetAddress: '1 Main Street', telephone: '+1 555 010 0177' }, contactPoint: [{ contactType: 'sales', url: '/contact/' }, { contactType: 'support', email: 'help@example.com', url: 'https://help.example.com/' }] });
+  assert.deepEqual(issues, []);
+  assert.deepEqual(head.organization.address, { streetAddress: '1 Main Street', telephone: '+1 555 010 0177' });
+  assert.deepEqual(head.organization.contactPoint.map((c) => c.url), ['/contact/', 'https://help.example.com/']);
+  const wrong = org({ address: { streetAddress: '1 Main', telephone: 'call us' }, contactPoint: [{ contactType: 'sales', url: 'javascript:alert(1)' }] });
+  assert.deepEqual(wrong.issues.map((i) => i.path), ['organization.address.telephone', 'organization.contactPoint.0.url', 'organization.contactPoint.0']);
+  for (const k of ['addressTelephone', 'contactPoint.url']) assert.ok(ORG_FIELDS[k]?.label && ORG_FIELDS[k]?.hint, k);
 });

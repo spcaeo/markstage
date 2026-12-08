@@ -11,7 +11,8 @@
 // is opt-in: with `editButton` in markstage.config, a build adds the "Edit this page" check (@markstage/core
 // edit-button.mjs) to every page as one small inline script. With author files (`authors`) a build also checks that
 // every entry names authors the site has (it stops with the list when one does not), and the site's own pages can
-// read them through @markstage/astro/authors; neither adds anything to the built pages. The same editor for a
+// read them through @markstage/astro/authors; neither adds anything to the built pages. With `editorOnly` (or
+// `settings.editorOnly`) a build takes the named pages out of the output folder (head/editor-only.mjs). The same editor for a
 // Markstage server is built by `markstage build-editor` (build-editor.mjs) into the server's `editorDir`.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +23,7 @@ import { entryAuthorProblems } from './authors-files.mjs';
 import { CONFIG_KEY } from './authors.mjs';
 import { V, optimizeDepsFor, virtualPlugin } from './client.mjs';
 import { editButtonScript, loadConfig, normalizeConfig } from './config.mjs';
+import { keepsEditorPages, removeEditorOnly } from './head/editor-only.mjs';
 import { buildHead } from './head/index.mjs';
 import { buildRedirects } from './head/redirects.mjs';
 
@@ -115,6 +117,13 @@ export default function markstage(options = {}) {
           },
         });
         logger.info(`Markstage editor: ${cfg.basePath}/ (dev only, this machine only)`);
+      },
+      // pages marked `editorOnly` (docs/SETTINGS-PAGE.md) are for the editor and the preview: a production build leaves
+      // them out. This runs when Astro has written the pages and before every other integration reads the folder
+      'astro:build:generated': async ({ dir, logger }) => {
+        if (!builtConfig?.editorOnly?.length || options.editorOnly === false || keepsEditorPages()) return;
+        const removed = await removeEditorOnly(fileURLToPath(dir), builtConfig.editorOnly);
+        if (removed.length) logger.info(`Markstage: ${removed.length === 1 ? 'an editor-only page' : `${removed.length} editor-only pages`} left out of this build: ${removed.join(', ')}`);
       },
       // the head kit (docs/HEAD-KIT.md): Markdown copies, the OKF bundle, llms.txt, feeds and the tracking loader,
       // written over the built pages; only with `head` in markstage.config

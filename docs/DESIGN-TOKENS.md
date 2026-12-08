@@ -96,8 +96,29 @@ component, only easier to miss. The check finds them in one of two ways:
 ```
 
 `componentTokens` is a list of name prefixes. A comment `markstage:component-tokens` starts a section of component
-tokens in the file and `markstage:base-tokens` ends it (with no end comment, the section runs to the end of the file).
-With neither, the tokens file is not judged. A component token gets the same rules as a component: a raw colour, a
+tokens in the file and `markstage:base-tokens` ends it (with no end comment, the section runs to the end of the file; a
+later `markstage:component-tokens` starts another section).
+With neither, the tokens file is not judged.
+
+A theme often puts base tokens in later blocks too: the dark colours in `[data-theme="dark"]` or a
+`prefers-color-scheme` query, after the component tokens. Mark such a block with `markstage:base-block` and only that
+block is base; the section goes on after it:
+
+```css
+/* markstage:component-tokens */
+.card { --card-edge: var(--color-line); }
+/* markstage:base-block */
+[data-theme="dark"] { --color-line: #2a2a2a; }        /* base: may be raw */
+@media (prefers-color-scheme: dark) {
+  /* markstage:base-block */
+  :root { --color-line: #2a2a2a; }                    /* base */
+  .tile { --tile-glow: var(--color-line); }           /* still a component token */
+}
+```
+
+The comment marks the next block that opens after it; written inside a block with no block after it, it marks the block
+it sits in. A block marked this way contains no component tokens even inside a section (a name in `componentTokens` is
+still judged wherever it is). Files without the comment are checked as before. A component token gets the same rules as a component: a raw colour, a
 primitive, or a chain that does not end at a semantic colour is flagged, and so is a raw length in a property the size
 setting checks.
 

@@ -34,6 +34,8 @@ export function parseHtml(html) {
     if (i > 0) stack.length = i;
   };
   // a tag runs to the next `>` and never past a `<`, so a tag that is never closed costs one scan (no backtracking)
+  let lower = null;
+  const unclosed = new Set();
   const re = /<!--[\s\S]*?(?:-->|$)|<![^<>]*>|<\/([a-zA-Z][a-zA-Z0-9-]*)\s*>|<([a-zA-Z][a-zA-Z0-9-]*)((?:[\s/][^<>]*)?)>|[^<]+|</g;
   for (let m = re.exec(html); m; m = re.exec(html)) {
     const [all, closing, opening, attrs] = m;
@@ -45,8 +47,11 @@ export function parseHtml(html) {
     if (opening) {
       const tag = opening.toLowerCase();
       if (RAW.has(tag)) {
-        // their text is not HTML: skip to the closing tag
-        const end = html.toLowerCase().indexOf(`</${tag}`, re.lastIndex);
+        // their text is not HTML: skip to the closing tag (the text lower-cased once, and a tag with no closing tag
+        // looked for once, so a page of unclosed <script>s is read in one pass, not once per tag)
+        lower ??= html.replace(/[A-Z]+/g, (m) => m.toLowerCase());
+        const end = unclosed.has(tag) ? -1 : lower.indexOf(`</${tag}`, re.lastIndex);
+        if (end < 0) unclosed.add(tag);
         re.lastIndex = end < 0 ? html.length : end;
         continue;
       }

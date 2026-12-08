@@ -1,0 +1,5 @@
+{
+  "markdown": { "pages": true, "okf": true, "llms": true },
+  "sitemap": { "enabled": true },
+  "robots": { "enabled": true }
+}

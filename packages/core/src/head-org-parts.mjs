@@ -11,12 +11,12 @@ const COUNTRY = /^[A-Za-z]{2}$/;
 const CURRENCY = /^[A-Za-z]{3}$/;
 
 /** The parts of a postal address and the longest each may be. */
-export const ADDRESS_PARTS = Object.freeze({ streetAddress: 200, addressLocality: 100, addressRegion: 100, postalCode: 20, addressCountry: 2 });
+export const ADDRESS_PARTS = Object.freeze({ streetAddress: 200, addressLocality: 100, addressRegion: 100, postalCode: 20, addressCountry: 2, telephone: 30 });
 
-const ADDRESS_LABELS = { streetAddress: 'The street', addressLocality: 'The city', addressRegion: 'The region', postalCode: 'The postal code', addressCountry: 'The country' };
+const ADDRESS_LABELS = { streetAddress: 'The street', addressLocality: 'The city', addressRegion: 'The region', postalCode: 'The postal code', addressCountry: 'The country', telephone: 'The phone number at this address' };
 
 /** The keys a contact point may have. */
-export const CONTACT_KEYS = Object.freeze(['contactType', 'telephone', 'email', 'areaServed', 'availableLanguage']);
+export const CONTACT_KEYS = Object.freeze(['contactType', 'telephone', 'email', 'url', 'areaServed', 'availableLanguage']);
 export const OFFER_KEYS = Object.freeze(['name', 'description', 'url', 'type', 'price', 'priceCurrency']);
 
 /** A text value trimmed, '' when it is not text. */
@@ -74,6 +74,7 @@ export function readAddress(v, at, bad, { asText = false } = {}) {
     const t = text(v[k], `${at}.${k}`, ADDRESS_LABELS[k], k === 'addressCountry' ? 40 : max, bad);
     if (!t) continue;
     if (k === 'addressCountry' && !COUNTRY.test(t)) bad(`${at}.${k}`, 'The country is its two-letter code, such as CA or US.');
+    else if (k === 'telephone' && !PHONE.test(t)) bad(`${at}.${k}`, 'The phone number may hold digits, spaces, + ( ) . and - only.');
     else out[k] = k === 'addressCountry' ? t.toUpperCase() : t;
   }
   return Object.keys(out).length ? out : undefined;
@@ -105,12 +106,19 @@ export function readContactPoints(raw, bad) {
     const contactType = text(c.contactType, `${at}.contactType`, 'The contact type', 60, bad);
     const telephone = contact(c.telephone, `${at}.telephone`, 'phone', bad);
     const email = contact(c.email, `${at}.email`, 'email', bad);
+    // the page to reach this contact on (a contact form, a booking page): a path on the site or a full https address
+    let url = text(c.url, `${at}.url`, 'The page', 500, bad);
+    if (url && !isAddress(url)) {
+      bad(`${at}.url`, 'The page must be a path on your site that starts with / or a full address that starts with https://.');
+      url = '';
+    }
     if (!contactType) return bad(`${at}.contactType`, 'A contact point needs a type, such as “customer support” or “sales”.');
-    if (!telephone && !email) return bad(at, 'A contact point needs a phone number or an email.');
+    if (!telephone && !email && !url) return bad(at, 'A contact point needs a phone number, an email or a page.');
     out.push({
       contactType,
       ...(telephone ? { telephone } : {}),
       ...(email ? { email } : {}),
+      ...(url ? { url } : {}),
       areaServed: textList(c.areaServed, `${at}.areaServed`, 'The area served', { max: 60 }, bad),
       availableLanguage: textList(c.availableLanguage, `${at}.availableLanguage`, 'The language', { max: 40 }, bad),
     });

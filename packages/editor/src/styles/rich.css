@@ -1,0 +1,75 @@
+/* The small rich-text box of the settings panel (rich-field.ts): a toolbar and a few lines of formatted text. Tokens only,
+   so both themes apply; the site's CSS does not reach it (ms- classes). */
+.ms-rich__box {
+  border: 1px solid var(--ms-line-2);
+  border-radius: 7px;
+  background: var(--ms-paper);
+  transition: border-color var(--ms-dur) var(--ms-ease), box-shadow var(--ms-dur) var(--ms-ease);
+}
+.ms-rich__box:focus-within {
+  border-color: var(--ms-accent);
+  box-shadow: 0 0 0 3px rgb(97 97 255 / 0.16);
+}
+.ms-rich__bar {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-bottom: 1px solid var(--ms-line);
+}
+.ms-rich__tool.is-on {
+  background: var(--ms-accent-tint);
+  color: var(--ms-accent-deep);
+}
+.ms-rich__link {
+  padding: 6px;
+  border-bottom: 1px solid var(--ms-line);
+}
+.ms-rich__link[hidden] {
+  display: none;
+}
+.ms-rich__host .ProseMirror {
+  min-height: 64px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 8px 10px;
+  color: var(--ms-text);
+  font: 13px/1.5 var(--ms-sans);
+  outline: none;
+  caret-color: var(--ms-accent);
+}
+.ms-rich__host .ProseMirror > * + * {
+  margin-top: 0.6em;
+}
+.ms-rich__host .ProseMirror p {
+  margin: 0;
+}
+.ms-rich__host .ProseMirror :is(ul, ol) {
+  margin: 0;
+  padding-left: 1.4em;
+}
+.ms-rich__host .ProseMirror a {
+  color: var(--ms-accent-text);
+  text-decoration: underline;
+}
+.ms-rich__host .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0;
+  font-size: 1em;
+  font-weight: 600;
+}
+.ms-rich__host .ProseMirror blockquote {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--ms-line-2);
+  color: var(--ms-muted);
+}
+.ms-rich__host .ProseMirror code {
+  font: 12px/1.4 var(--ms-mono);
+}
+.ms-rich__host .ProseMirror p.is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--ms-placeholder);
+  opacity: 0.7;
+  pointer-events: none;
+}

@@ -1,6 +1,6 @@
 // The page agent: runs inside the real page (the preview origin, or the dev server's page in a same-origin frame)
 // and makes its bound fields editable where they are drawn. The site marks them (packages/astro bind.mjs):
-// data-ms-field="sections.3.value.heading", data-ms-kind="text|rich|image|link|list", data-ms-format, and
+// data-ms-field="sections.3.value.heading", data-ms-kind="text|rich|markdown|image|link|list", data-ms-format, and
 // data-ms-section="3" on each section's outer element.
 //
 //   editor -> page  { markstage: 'page:hello' }                           the frame said ready or rendered
@@ -14,7 +14,9 @@
 //   editor -> page  { markstage: 'page:scroll', by }                      scroll by this many pixels (near an edge)
 //   page -> editor  { markstage: 'page:rects', rects, height }            where each section is drawn: after track on,
 //                                                                         and after each scroll or resize while on
-//   page -> editor  { markstage: 'page:edit', path, value }               typed in place (the stored form of the value)
+//   page -> editor  { markstage: 'page:edit', path, value, drawn? }       typed in place (the stored form of the value;
+//                                                                         `drawn`: a markdown field's markup as drawn,
+//                                                                         which the editor writes back as Markdown)
 //   page -> editor  { markstage: 'page:pick', path, kind }                clicked a field the panel edits
 //   page -> editor  { markstage: 'page:section', index }                  clicked elsewhere in a section
 //   page -> editor  { markstage: 'page:editing', on }                     typing in place started / ended
@@ -23,14 +25,15 @@
 //   page -> editor  { markstage: 'page:stale' }                           the site changed (dev): draw the page again
 //
 // A click on text or rich text shows the stored value in place of the drawn one (the site may respell or reformat
-// what it draws) and edits that. Links do not navigate while editing. Messages go through the preview agent's hub
+// what it draws) and edits that. A markdown field (a value kept as Markdown, drawn as HTML) is edited as drawn. Links do not navigate while editing. Messages go through the preview agent's hub
 // (device/agent.ts): only from the page's parent, only from one of the editor's origins, and only back to it.
 import { onRequest, post } from '../device/agent';
+import { looksLikeHtml } from '../looks-html';
 import type { BoundField, SectionRect, ToPage } from './types';
 
 const STYLE = `
 [data-ms-field].ms-hover{outline:2px solid #6161ff!important;outline-offset:2px;cursor:pointer}
-[data-ms-field][data-ms-kind=text].ms-hover,[data-ms-field][data-ms-kind=rich].ms-hover{cursor:text}
+[data-ms-field][data-ms-kind=text].ms-hover,[data-ms-field][data-ms-kind=rich].ms-hover,[data-ms-field][data-ms-kind=markdown].ms-hover{cursor:text}
 [data-ms-field].ms-locked.ms-hover{outline-style:dashed!important;cursor:default!important}
 [data-ms-field].ms-editing{outline:2px solid #6161ff!important;outline-offset:2px;background:rgba(97,97,255,.06)}
 [data-ms-section].ms-hover-section{outline:1px dashed rgba(97,97,255,.6)!important;outline-offset:-1px}
@@ -88,7 +91,7 @@ export function install(win: Window, send: (msg: object) => void): Agent {
   let on = false;
   let locked = new Set<string>();
   // shown: what the page drew; start: the stored value as the element reads it back; original: the stored value
-  let editing: { el: HTMLElement; path: string; shown: string; start: string; original: unknown; html: boolean } | null = null;
+  let editing: { el: HTMLElement; path: string; shown: string; start: string; original: unknown; html: boolean; drawn: boolean; sent: string } | null = null;
   let hover: HTMLElement | null = null;
   let hoverSection: HTMLElement | null = null;
   // the frame's own Element class, not the editor's: duck-typed, since a same-origin frame is another realm
@@ -96,7 +99,7 @@ export function install(win: Window, send: (msg: object) => void): Agent {
   const fieldOf = (t: EventTarget | null) => asEl(t)?.closest<HTMLElement>('[data-ms-field]') ?? null;
   const sectionOf = (t: EventTarget | null) => asEl(t)?.closest<HTMLElement>('[data-ms-section]') ?? null;
   const kindOf = (el: HTMLElement) => (el.dataset.msKind ?? 'text') as BoundField['kind'];
-  const inline = (el: HTMLElement) => (kindOf(el) === 'text' || kindOf(el) === 'rich') && !el.dataset.msFormat && !locked.has(el.dataset.msField ?? '');
+  const inline = (el: HTMLElement) => ['text', 'rich', 'markdown'].includes(kindOf(el)) && !el.dataset.msFormat && !locked.has(el.dataset.msField ?? '');
 
   const style = doc.createElement('style');
   style.textContent = STYLE;
@@ -115,7 +118,7 @@ export function install(win: Window, send: (msg: object) => void): Agent {
   }
 
   /** The stored value as markup: text with markup in it is edited as markup, so nothing in it is lost. */
-  const asHtml = (el: HTMLElement, v: unknown) => kindOf(el) === 'rich' || /<\/?[a-z][^>]*>|&[a-z#0-9]+;/i.test(String(v ?? ''));
+  const asHtml = (el: HTMLElement, v: unknown) => kindOf(el) === 'rich' || kindOf(el) === 'markdown' || looksLikeHtml(String(v ?? ''));
 
   function startEdit(el: HTMLElement): void {
     if (editing?.el === el) return;
@@ -124,7 +127,9 @@ export function install(win: Window, send: (msg: object) => void): Agent {
     const stored = values[path];
     const shown = el.innerHTML;
     const html = asHtml(el, stored);
-    if (typeof stored === 'string') {
+    // a markdown field's stored text is not markup: the drawn markup is what is edited
+    const drawn = kindOf(el) === 'markdown';
+    if (typeof stored === 'string' && !drawn) {
       if (html) el.innerHTML = stored;
       else el.textContent = stored;
     }
@@ -133,7 +138,7 @@ export function install(win: Window, send: (msg: object) => void): Agent {
     if (!html && el.contentEditable !== 'plaintext-only') el.contentEditable = 'true';
     el.classList.add('ms-editing');
     el.spellcheck = true;
-    editing = { el, path, shown, start: read(el, html), original: stored, html };
+    editing = { el, path, shown, start: read(el, html), original: stored, html, drawn, sent: read(el, html) };
     send({ markstage: 'page:editing', on: true });
     el.focus();
     const sel = win.getSelection();
@@ -151,6 +156,13 @@ export function install(win: Window, send: (msg: object) => void): Agent {
 
   function emitEdit(): void {
     if (!editing) return;
+    if (editing.drawn) {
+      const markup = read(editing.el, true);
+      if (markup === editing.sent) return;
+      editing.sent = markup;
+      send({ markstage: 'page:edit', path: editing.path, value: markup, drawn: true });
+      return;
+    }
     const now = splice(typeof editing.original === 'string' ? editing.original : editing.start, editing.start, read(editing.el, editing.html));
     if (now === values[editing.path]) return;
     values[editing.path] = now;
@@ -159,9 +171,9 @@ export function install(win: Window, send: (msg: object) => void): Agent {
 
   function finishEdit(cancel = false): void {
     if (!editing) return;
-    const { el, path, shown, original } = editing;
+    const { el, path, shown, original, drawn, start, sent } = editing;
     if (cancel) {
-      if (values[path] !== original) send({ markstage: 'page:edit', path, value: original });
+      if (drawn ? sent !== start : values[path] !== original) send({ markstage: 'page:edit', path, value: original });
       values[path] = original;
       el.innerHTML = shown;
     }

@@ -8,6 +8,7 @@ import { activeBox } from './decorations';
 import { lockField } from './field-access';
 import { ic } from './icons';
 import { h, panelCtx, type PanelCtx } from './panel-form';
+import { sweepRich } from './rich-field';
 import { blockUI, boxLabel } from './runtime';
 
 /** Redraw key by default: the lengths of the box's array attributes (rows added or removed). */
@@ -111,6 +112,7 @@ export class Panel {
     const focused = (document.activeElement as Element | null)?.closest<HTMLElement>('.ms-order__row');
     const was = focused && this.body.contains(focused) ? [...this.body.querySelectorAll('.ms-order__row')].indexOf(focused) : -1;
     this.body.replaceChildren();
+    sweepRich();
     this.title.textContent = `${boxLabel(box.node.type.name)} settings`;
     ui.panel!(panelCtx(editor, box.pos, this.body, this.syncs, this.entryUrl, this.altAi ?? undefined));
     // a text the person may not change: its blocks' settings are shown greyed out (body-lock.ts keeps the document)

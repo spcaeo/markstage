@@ -275,7 +275,7 @@ describe('Site settings → Search & AI and Tracking', { skip }, () => {
     const before = onDisk();
     const section = page.locator('section[data-part="organization"]');
     await section.getByRole('heading', { name: 'Organization' }).waitFor();
-    assert.deepEqual(await section.locator('.ms-hk__field > label').allTextContents(), ['Name', 'Legal name', 'Slogan', 'One-line description', 'Logo', 'Picture of the company', 'Email', 'Phone', 'Street address', 'City', 'Province or state', 'Postal code', 'Country', 'Year founded', 'Number of people', 'Founders', 'Where you work', 'Profile links', 'Catalog name']);
+    assert.deepEqual(await section.locator('.ms-hk__field > label').allTextContents(), ['Name', 'Legal name', 'Slogan', 'One-line description', 'Logo', 'Picture of the company', 'Email', 'Phone', 'Street address', 'City', 'Province or state', 'Postal code', 'Country', 'Phone at this address', 'Year founded', 'Number of people', 'Founders', 'Where you work', 'Profile links', 'Catalog name']);
     await section.getByLabel('Email', { exact: true }).fill('nobody');
     await section.getByLabel('Profile links').fill('https://x.com/exampleco\nlinkedin.com/company/example');
     await saveBtn('Save the settings').click();
@@ -318,6 +318,7 @@ describe('Site settings → Search & AI and Tracking', { skip }, () => {
     await contact.locator('.ms-hk__msg', { hasText: /The email is not an address/ }).waitFor();
     assert.deepEqual(onDisk(), before, 'nothing was written');
     await contact.getByLabel('Email').fill('sales@example.com');
+    await contact.getByLabel('Page').fill('/contact/');
     await contact.getByLabel('Where').fill('CA, US');
     await contact.getByLabel('Languages').fill('English, French');
     // an office
@@ -343,7 +344,7 @@ describe('Site settings → Search & AI and Tracking', { skip }, () => {
     assert.deepEqual(onDisk(), {
       ...before,
       organization: {
-        contactPoint: [{ contactType: 'sales', email: 'sales@example.com', areaServed: ['CA', 'US'], availableLanguage: ['English', 'French'] }],
+        contactPoint: [{ contactType: 'sales', email: 'sales@example.com', url: '/contact/', areaServed: ['CA', 'US'], availableLanguage: ['English', 'French'] }],
         location: [{ name: 'Toronto office', address: { streetAddress: '1 Main Street', addressLocality: 'Toronto', addressCountry: 'CA' } }],
         hasOfferCatalog: { name: 'Our services', items: [{ name: 'SEO audit', type: 'Product', price: '499', priceCurrency: 'cad' }] },
       },
@@ -416,7 +417,7 @@ describe('Site settings → Search & AI and Tracking', { skip }, () => {
     assert.equal(page.url().includes('#/settings/tracking'), true);
     await page.getByLabel('Google Tag Manager').waitFor();
     const labels = await page.locator('.ms-hk__field > label').allTextContents();
-    assert.deepEqual(labels, ['Google Tag Manager', 'Google Analytics 4', 'Ahrefs Web Analytics', 'Skald Analytics', 'Plausible Analytics']);
+    assert.deepEqual(labels, ['Google Tag Manager', 'Google Analytics 4', 'Google Ads', 'Ahrefs Web Analytics', 'Skald Analytics', 'Plausible Analytics', 'Conversion label', 'Pages it counts on']);
     const gtm = page.getByLabel('Google Tag Manager');
     assert.equal(await gtm.getAttribute('placeholder'), 'GTM-ABC1234');
     // a hint under every field
@@ -431,23 +432,32 @@ describe('Site settings → Search & AI and Tracking', { skip }, () => {
     await gtm.fill('GTM-ABC1234');
     assert.equal(await page.locator('.ms-hk__msg', { hasText: /is not a Google Tag Manager ID/ }).count(), 0);
     await page.getByLabel('Plausible Analytics').fill('example.com');
+    // the Google Ads conversion: a page that is not a path is named as it is typed, and Save waits
+    await page.getByLabel('Google Ads').fill('AW-123456789');
+    await page.getByLabel('Conversion label').fill('AbC-D_efG-h12');
+    await page.getByLabel('Pages it counts on').fill('/thank-you/, thank-you');
+    await page.locator('.ms-hk__msg', { hasText: '“thank-you” is not a page of the site: a path that starts with /.' }).waitFor();
+    assert.equal(await saveBtn('Save the tracking').isDisabled(), true);
+    await page.getByLabel('Pages it counts on').fill('/thank-you/, /booked/');
     await page.getByLabel('At once').check();
     assert.equal(await saveBtn('Save the tracking').isEnabled(), true);
     await shot('6-tracking');
     await saveBtn('Save the tracking').click();
     await page.getByText(/The tracking is saved/).waitFor();
-    assert.deepEqual(onDisk(), { ...before, tracking: { gtm: 'GTM-ABC1234', plausible: 'example.com', gtmLoad: 'at-once' } }, 'only the tracking changed');
+    assert.deepEqual(onDisk(), { ...before, tracking: { gtm: 'GTM-ABC1234', ads: 'AW-123456789', plausible: 'example.com', adsLabel: 'AbC-D_efG-h12', adsPages: ['/thank-you/', '/booked/'], gtmLoad: 'at-once' } }, 'only the tracking changed');
     assert.match(fx.git('log', '-1', '--format=%s', '--', FILE).trim(), /^Site settings: tracking$/);
     await app.jobs.idle();
     await page.reload();
     await page.getByRole('heading', { name: 'Tracking', level: 2 }).waitFor();
     assert.equal(await page.getByLabel('Google Tag Manager').inputValue(), 'GTM-ABC1234');
     assert.equal(await page.getByLabel('Plausible Analytics').inputValue(), 'example.com');
+    assert.equal(await page.getByLabel('Pages it counts on').inputValue(), '/thank-you/, /booked/');
     assert.equal(await page.getByLabel('At once').isChecked(), true);
     await shot('7-tracking-saved', { phone: true });
     // emptying every tool and the default load takes the tracking out of the file
     await page.getByLabel('Google Tag Manager').fill('');
     await page.getByLabel('Plausible Analytics').fill('');
+    for (const l of ['Google Ads', 'Conversion label', 'Pages it counts on']) await page.getByLabel(l).fill('');
     await page.getByLabel('On the first click, key or scroll (faster pages)').check();
     await saveBtn('Save the tracking').click();
     await page.getByText(/The tracking is saved/).waitFor();

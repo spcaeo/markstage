@@ -12,8 +12,9 @@ const fail = (m) => {
 };
 
 describe('the kind of a file, from its bytes', () => {
-  test('every accepted kind is recognised', () => {
-    for (const [type, make] of Object.entries(SAMPLES)) assert.equal(sniffFile(make()).type, type, type);
+  test('every accepted kind is recognised (the planned archive and old Office kinds only when a list names them)', () => {
+    for (const [type, make] of Object.entries(SAMPLES)) assert.equal(sniffFile(make(), { accept: Object.keys(FILE_TYPES) }).type, type, type);
+    for (const type of ['zip', 'doc', 'xls']) assert.equal(sniffFile(SAMPLES[type]()).type, null, `${type} is not available to a form`);
     assert.deepEqual(Object.keys(SAMPLES).sort(), Object.keys(FILE_TYPES).sort(), 'a sample for every kind');
   });
 
@@ -25,7 +26,7 @@ describe('the kind of a file, from its bytes', () => {
       'a Linux program': Buffer.concat([Buffer.from([0x7f, 0x45, 0x4c, 0x46]), Buffer.alloc(100)]),
       'a shell script with a control character': Buffer.from('#!/bin/sh\x1b[31m\nrm -rf /\n'),
       'bytes that are not text': Buffer.from([0x80, 0x81, 0x82, 0xfe, 0xff, 0x00, 0x01]),
-      'an old Word file (OLE)': Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]), Buffer.alloc(100)]),
+      'a damaged old Word file (OLE)': Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]), Buffer.alloc(100)]),
       empty: Buffer.alloc(0),
     };
     for (const [what, buf] of Object.entries(refused)) assert.equal(sniffFile(buf).type, null, what);
@@ -36,7 +37,9 @@ describe('the kind of a file, from its bytes', () => {
   });
 
   test('threat: an archive is not a document; a document with macros, ActiveX or a program inside is refused with a reason', () => {
-    assert.equal(sniffFile(makeZip({ 'a.txt': Buffer.from('hi'), 'b.txt': Buffer.from('there') })).type, null, 'a plain zip');
+    // a plain zip is not a document; zips are not available to a form yet (forms/files.mjs PLANNED_KINDS)
+    assert.deepEqual(sniffFile(makeZip({ 'a.txt': Buffer.from('hi'), 'b.txt': Buffer.from('there') })), { type: null, why: 'it is an archive, not a document' }, 'a plain zip');
+    assert.ok(!DEFAULT_ACCEPT.includes('zip'));
     assert.equal(sniffFile(makeZip({ '[Content_Types].xml': xml, 'x/y.xml': xml })).type, null, 'office-looking, but no document');
     const macro = sniffFile(makeZip({ '[Content_Types].xml': xml, 'word/document.xml': xml, 'word/vbaProject.bin': Buffer.from('macro') }));
     assert.deepEqual([macro.type, /macros/.test(macro.why)], [null, true]);
@@ -97,14 +100,14 @@ describe('the kind of a file, from its bytes', () => {
     assert.equal(sniffFile(docx(wrap(`<Relationship Id="r1" Type="${T}/hyperlink" Target="https://example.com/" TargetMode="External"/><Relationship Id="r2" Type="${T}/image" Target="media/i.png"/>`))).type, 'docx');
     assert.equal(sniffFile(docx(utf16(wrap(`<Relationship Id="r1" Type="${T}/hyperlink" Target="https://example.com/" TargetMode="External"/>`)))).type, 'docx');
     // a DDE field in the document
-    const field = (instr) => Buffer.from(`<w:document xmlns:w="w"><w:body><w:p><w:r><w:instrText xml:space="preserve">${instr}</w:instrText></w:r></w:p></w:body></w:document>`);
+    const field = (instr) => Buffer.from(`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:instrText xml:space="preserve">${instr}</w:instrText></w:r></w:p></w:body></w:document>`);
     for (const instr of [' DDEAUTO c:\\windows\\system32\\cmd.exe "/k calc.exe" ', ' DDE "cmd" "/c calc" ']) assert.equal(sniffFile(docx(wrap(''), { 'word/document.xml': field(instr) })).type, null, instr);
     assert.equal(sniffFile(docx(wrap(''), { 'word/document.xml': field(' PAGE ') })).type, 'docx');
     assert.match(sniffFile(docx(wrap(''), { 'word/document.xml': field(' DDEAUTO x ') })).why, /DDE field/);
   });
 
   test('threat: a DDE field is found however it is written: split across runs, as character references, in a simple field, in any case', () => {
-    const doc = (body) => Buffer.from(`<?xml version="1.0"?><w:document xmlns:w="w"><w:body>${body}</w:body></w:document>`);
+    const doc = (body) => Buffer.from(`<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`);
     const T = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
     const make = (document) => makeZip({ '[Content_Types].xml': xml, 'word/document.xml': document, 'word/_rels/document.xml.rels': Buffer.from(`<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r" Type="${T}/hyperlink" Target="x" TargetMode="External"/></Relationships>`) });
     const run = (t) => `<w:r><w:instrText xml:space="preserve">${t}</w:instrText></w:r>`;
@@ -229,7 +232,7 @@ describe('config: a file field', () => {
   });
 
   test('threat: only kinds Markstage can check; SVG, HTML, programs and "anything" are refused; sizes are bounded', () => {
-    for (const bad of [['svg'], ['html'], ['exe'], ['*'], ['pdf', 'zip'], 'pdf', [], ['application/pdf']]) assert.throws(() => formsOf(form({ type: 'file', accept: bad }), fail), /accept/, JSON.stringify(bad));
+    for (const bad of [['svg'], ['html'], ['exe'], ['*'], ['pdf', 'rar'], 'pdf', [], ['application/pdf']]) assert.throws(() => formsOf(form({ type: 'file', accept: bad }), fail), /accept/, JSON.stringify(bad));
     for (const bad of [0, -1, 1.5, 26 * 1024 * 1024, '5MB']) assert.throws(() => formsOf(form({ type: 'file', maxBytes: bad }), fail), /maxBytes/, String(bad));
     assert.equal(formsOf(form({ type: 'file', maxBytes: 25 * 1024 * 1024 }), fail).c.fields[2].maxBytes, 25 * 1024 * 1024);
     for (const bad of [0, 'x', 100001]) assert.throws(() => formsOf(form({ type: 'file' }, { fileDayMB: bad }), fail), /fileDayMB/);

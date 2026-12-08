@@ -1,0 +1,18 @@
+---
+// The blog index: every live post, newest first, as cards with tag chips and "Load more" after two.
+import List from '@markstage/astro/List.astro';
+import { listItems } from '@markstage/astro/lists';
+
+const items = await listItems({ collection: 'posts' }, { here: Astro.url.pathname });
+const news = await listItems({ tag: 'news', limit: 1 });
+---
+<html lang="en">
+  <head><title>Blog</title></head>
+  <body>
+    <main>
+      <h1>Blog</h1>
+      <List items={items} chips pageSize={2} />
+      <section id="sitemap"><List items={news} look="links" /></section>
+    </main>
+  </body>
+</html>

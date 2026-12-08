@@ -25,13 +25,14 @@ export const HEAD_DEFAULTS = Object.freeze({
   organization: ORG_DEFAULTS,
   sitemap: SITEMAP_DEFAULTS,
   robots: ROBOTS_DEFAULTS,
-  tracking: { gtm: '', ga4: '', ahrefs: '', skald: '', plausible: '', gtmLoad: 'first-interaction' },
+  tracking: { gtm: '', ga4: '', ads: '', ahrefs: '', skald: '', plausible: '', gtmLoad: 'first-interaction', adsLabel: '', adsPages: [] },
 });
 
 /** The tracking tools, the shape of their ID, and words for the editor (label, hint, example). */
 export const TRACKERS = Object.freeze({
   gtm: { label: 'Google Tag Manager', pattern: /^GTM-[A-Z0-9]{4,12}$/, example: 'GTM-ABC1234', hint: 'The container ID from tagmanager.google.com, starting with GTM-. Google Analytics and other tags you add inside it load with it.' },
   ga4: { label: 'Google Analytics 4', pattern: /^G-[A-Z0-9]{4,15}$/, example: 'G-ABC123DEF4', hint: 'The measurement ID, starting with G-. Leave it empty when Google Analytics already runs inside your Tag Manager container, or each visit counts twice.' },
+  ads: { label: 'Google Ads', pattern: /^AW-[0-9]{6,12}$/, example: 'AW-123456789', hint: 'The Google tag ID of your Ads account, starting with AW-. With a conversion label and its pages below, a visit to one of those pages counts as a conversion.' },
   ahrefs: { label: 'Ahrefs Web Analytics', pattern: /^[A-Za-z0-9+/=]{10,64}$/, example: 'a1B2c3D4e5F6g7H8i9J0kL', hint: 'The data-key from the snippet Ahrefs gives you (Web Analytics → your site → Install).' },
   skald: { label: 'Skald Analytics', pattern: /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, example: 'www.example.com', hint: 'Your site as Skald names it (the data-site value), such as www.example.com.' },
   // Plausible takes one domain, or several separated by commas (a roll-up of sites into one dashboard)
@@ -39,6 +40,10 @@ export const TRACKERS = Object.freeze({
 });
 
 export const GTM_LOADS = Object.freeze(['first-interaction', 'at-once']);
+/** A Google Ads conversion's label (the part after the slash in send_to: AW-123456789/AbC-D_efG-h12). */
+export const ADS_LABEL = /^[A-Za-z0-9_-]{4,40}$/;
+/** A page a conversion fires on: a site path, no query or anchor. */
+export const ADS_PAGE = /^\/[^\s?#<>"'\\]{0,300}$/;
 
 const FEED_KEYS = ['id', 'title', 'description', 'path', 'collections', 'limit'];
 const FEED_PATH = /^\/(?:[a-z0-9][a-z0-9-]*\/)*[a-z0-9][a-z0-9-]*\.xml$/;
@@ -139,7 +144,29 @@ export function readHead(raw, { collections = [] } = {}) {
         if (GTM_LOADS.includes(raw.tracking.gtmLoad)) head.tracking.gtmLoad = raw.tracking.gtmLoad;
         else bad('tracking.gtmLoad', `gtmLoad is one of ${GTM_LOADS.join(', ')}.`);
       }
-      for (const k of Object.keys(raw.tracking)) if (!(k in TRACKERS) && k !== 'gtmLoad') bad(`tracking.${k}`, `“${k}” is not a tracking tool Markstage knows (${Object.keys(TRACKERS).join(', ')}).`);
+      // the Google Ads conversion: its label and the pages it fires on (a thank-you page), with the Ads ID
+      const label = str(raw.tracking.adsLabel);
+      if (raw.tracking.adsLabel !== undefined && raw.tracking.adsLabel !== null && typeof raw.tracking.adsLabel !== 'string') bad('tracking.adsLabel', 'The conversion label must be text, such as AbC-D_efG-h12.');
+      else if (label && !ADS_LABEL.test(label)) bad('tracking.adsLabel', `“${label}” is not a conversion label (letters, digits, - and _, such as AbC-D_efG-h12).`);
+      else if (label) head.tracking.adsLabel = label;
+      if (raw.tracking.adsPages !== undefined) {
+        if (!Array.isArray(raw.tracking.adsPages)) bad('tracking.adsPages', 'adsPages must be a list of pages, such as ["/thank-you/"].');
+        else {
+          const pages = [];
+          raw.tracking.adsPages.forEach((p, i) => {
+            const t = str(p);
+            if (!t) return;
+            if (!ADS_PAGE.test(t)) bad(`tracking.adsPages.${i}`, `“${t}” is not a page of the site: a path that starts with /, such as /thank-you/.`);
+            else if (!pages.includes(t)) pages.push(t);
+          });
+          if (pages.length > 20) bad('tracking.adsPages', 'At most 20 pages.');
+          else head.tracking.adsPages = pages;
+        }
+      }
+      if ((head.tracking.adsLabel || head.tracking.adsPages.length) && !head.tracking.ads) bad('tracking.ads', 'A conversion needs the Google Ads ID (AW-…) it belongs to.');
+      if (head.tracking.adsLabel && !head.tracking.adsPages.length) bad('tracking.adsPages', 'Name the pages the conversion fires on, such as /thank-you/.');
+      if (head.tracking.adsPages.length && !head.tracking.adsLabel) bad('tracking.adsLabel', 'The pages need the conversion label they count for.');
+      for (const k of Object.keys(raw.tracking)) if (!(k in TRACKERS) && !['gtmLoad', 'adsLabel', 'adsPages'].includes(k)) bad(`tracking.${k}`, `“${k}” is not a tracking tool Markstage knows (${Object.keys(TRACKERS).join(', ')}).`);
     }
   }
   return { head, issues };

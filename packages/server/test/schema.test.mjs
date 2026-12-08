@@ -163,3 +163,30 @@ describe('without a schema', () => {
     await assert.rejects(startServer(fx, { overrides: { collections: [] } }), /schema\.keystatic: \.\.\/outside\.mjs is not a file in the site repo/);
   });
 });
+
+describe('list sections: the filters as dropdowns of the real choices (docs/SECTIONS.md)', () => {
+  test('a list kind’s collection, author and tag fields are menus of what the content has, "Any" first; the rest stay', async () => {
+    const fx = makeFixture({ checks: false });
+    const withList = KEYSTATIC.replace("select('Kind', ['hero', 'prose'], 'prose')", "select('Kind', ['hero', 'prose', 'list'], 'prose')").replace(
+      "prose: object({ html: text('HTML') }),",
+      "prose: object({ html: text('HTML') }),\n              list: object({ heading: text('Heading'), collection: text('Collection'), author: text('Author'), tag: text('Tag') }),",
+    );
+    fs.writeFileSync(path.join(fx.site, 'keystatic.config.mjs'), withList);
+    fs.writeFileSync(path.join(fx.site, 'markstage.config.mjs'), SITE_CONFIG.replace('export default {', "export default {\n  lists: { kinds: ['list'] },"));
+    const srv = await startServer(fx, { overrides: { collections: [] }, core: await loadCore() });
+    try {
+      const ed = await as(srv, 'editor');
+      const entry = (await ed.get('/collections/pages/schema')).json.entry;
+      const list = entry.fields.sections.item.values.list.fields;
+      assert.equal(list.heading.type, 'text');
+      assert.equal(list.collection.type, 'select');
+      assert.deepEqual(list.collection.options.map((o) => o.value), ['', 'posts'], 'only collections with a page');
+      assert.deepEqual(list.author.options.map((o) => o.value), ['', 'alice', 'bob', 'carol']);
+      assert.ok(list.tag.options.some((o) => o.value === 'news'));
+      assert.equal(list.tag.options[0].label, 'Any');
+      assert.equal(entry.fields.sections.item.values.prose.fields.html.type, 'text', 'other kinds are left alone');
+    } finally {
+      await srv.close();
+    }
+  });
+});

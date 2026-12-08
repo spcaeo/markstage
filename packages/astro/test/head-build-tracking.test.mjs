@@ -94,6 +94,23 @@ test('the tracking loader is in every page once, and a page’s own CSP gains ex
   assert.equal(fs.readFileSync(path.join(out, 'index.html'), 'utf8'), again);
 });
 
+test('a Google Ads conversion is in the live build; a preview build has no tracking at all, the conversion neither', async () => {
+  const head = { tracking: { ads: 'AW-123456789', adsLabel: 'AbC-D_efG-h12', adsPages: ['/posts/hello/'] } };
+  const live = site('ads-live', { head });
+  await buildHead({ cfg: live.cfg, outDir: live.out, logger: quiet });
+  assert.match(fs.readFileSync(path.join(live.out, 'posts/hello/index.html'), 'utf8'), /send_to:"AW-123456789\/AbC-D_efG-h12"/);
+  const preview = site('ads-preview', { head });
+  const was = process.env.MARKSTAGE_PREVIEW;
+  process.env.MARKSTAGE_PREVIEW = '1';
+  try {
+    await buildHead({ cfg: preview.cfg, outDir: preview.out, logger: quiet });
+  } finally {
+    if (was === undefined) delete process.env.MARKSTAGE_PREVIEW;
+    else process.env.MARKSTAGE_PREVIEW = was;
+  }
+  assert.doesNotMatch(fs.readFileSync(path.join(preview.out, 'posts/hello/index.html'), 'utf8'), /AW-123456789|<script data-markstage-head/);
+});
+
 test('no tracking ID set: no loader, no noscript, the policy untouched', async () => {
   const { cfg, out } = site('no-tracking', { head: {} });
   await buildHead({ cfg, outDir: out, logger: quiet });

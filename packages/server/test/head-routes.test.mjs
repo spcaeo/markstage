@@ -60,7 +60,7 @@ describe('Head settings API', () => {
     assert.deepEqual(g.json.issues, []);
     assert.deepEqual(g.json.head.markdown, { pages: true, okf: true, llms: true, skip: [] });
     assert.deepEqual(g.json.collections, [{ id: 'posts', label: 'Posts' }, { id: 'pages', label: 'Pages' }]);
-    assert.deepEqual(g.json.trackers.map((t) => t.id), ['gtm', 'ga4', 'ahrefs', 'skald', 'plausible']);
+    assert.deepEqual(g.json.trackers.map((t) => t.id), ['gtm', 'ga4', 'ads', 'ahrefs', 'skald', 'plausible']);
     const gtm = g.json.trackers[0];
     assert.equal(gtm.label, 'Google Tag Manager');
     assert.equal(gtm.example, 'GTM-ABC1234');
@@ -129,6 +129,19 @@ describe('Head settings API', () => {
     assert.deepEqual(g.settings, settings);
     assert.equal(g.head.tracking.gtmLoad, 'at-once');
     assert.deepEqual(g.issues, []);
+  });
+
+  test('the Google Ads conversion: read with its ID; each part that does not fit is named by its place', async () => {
+    const cur = (await admin.get('/head')).json;
+    const bad = await admin.put('/head', { version: cur.version, settings: { ...cur.settings, tracking: { adsLabel: 'x y', adsPages: ['thank-you', '/ok/'] } } });
+    assert.equal(bad.status, 422);
+    const paths = bad.json.issues.map((i) => i.path);
+    for (const p of ['tracking.adsLabel', 'tracking.adsPages.0', 'tracking.ads']) assert.ok(paths.includes(p), `${p} in ${paths}`);
+    const ok = await admin.put('/head', { version: cur.version, settings: { ...cur.settings, tracking: { ads: 'AW-123456789', adsLabel: 'AbC-D_efG-h12', adsPages: ['/thank-you/', '/thank-you/'] } } });
+    assert.equal(ok.status, 202, JSON.stringify(ok.json));
+    const g = (await admin.get('/head')).json;
+    assert.deepEqual([g.head.tracking.ads, g.head.tracking.adsLabel, g.head.tracking.adsPages], ['AW-123456789', 'AbC-D_efG-h12', ['/thank-you/']]);
+    assert.ok(g.trackers.some((t) => t.id === 'ads' && t.example === 'AW-123456789'));
   });
 
   test('PUT: a stale version is 409 with the current one; the same settings again change nothing; the message names what changed', async () => {

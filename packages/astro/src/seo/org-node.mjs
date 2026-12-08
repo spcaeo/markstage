@@ -17,6 +17,20 @@ export function postalAddress(address, country) {
   return Object.keys(node).length > 1 ? node : undefined;
 }
 
+// a country's English name from its two-letter code (Intl, no table of our own); the code when it has none
+let regions = null;
+const countryName = (code) => {
+  try {
+    regions ??= new Intl.DisplayNames(['en'], { type: 'region' });
+    const n = regions.of(code);
+    return n && n !== code ? n : code;
+  } catch {
+    return code;
+  }
+};
+/** A place served: a two-letter code is that Country, anything else a Place by its name. */
+export const areaNode = (t) => (/^[A-Za-z]{2}$/.test(t) ? { '@type': 'Country', name: countryName(t.toUpperCase()), identifier: t.toUpperCase() } : { '@type': 'Place', name: t });
+
 /** The number of people: a number, or a range "11-50", as a QuantitativeValue. */
 function employees(v) {
   if (typeof v === 'number') return { '@type': 'QuantitativeValue', value: v };
@@ -33,7 +47,7 @@ export function organizationNode({ siteUrl, siteName, org = {}, absolute = (s) =
   const name = org.name || siteName;
   if (!name) return null;
   const contactPoints = (org.contactPoint ?? []).length
-    ? org.contactPoint.map((c) => clean({ '@type': 'ContactPoint', contactType: c.contactType, telephone: c.telephone, email: c.email, areaServed: one(c.areaServed ?? []), availableLanguage: one(c.availableLanguage ?? []) }))
+    ? org.contactPoint.map((c) => clean({ '@type': 'ContactPoint', contactType: c.contactType, telephone: c.telephone, email: c.email, url: c.url ? absolute(c.url) : undefined, areaServed: one(c.areaServed ?? []), availableLanguage: one(c.availableLanguage ?? []) }))
     : org.email || org.phone
       ? [clean({ '@type': 'ContactPoint', contactType: 'customer support', email: org.email, telephone: org.phone })]
       : undefined;
@@ -55,7 +69,7 @@ export function organizationNode({ siteUrl, siteName, org = {}, absolute = (s) =
     foundingDate: org.foundingYear ? String(org.foundingYear) : undefined,
     numberOfEmployees: employees(org.numberOfEmployees),
     founder: one(founders),
-    areaServed: one(org.areaServed ?? []),
+    areaServed: one((org.areaServed ?? []).map(areaNode)),
     address: org.address || org.country ? postalAddress(org.address, org.country) : undefined,
     contactPoint: contactPoints,
     location: one(places),

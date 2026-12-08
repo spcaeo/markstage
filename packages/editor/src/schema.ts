@@ -12,6 +12,7 @@ import { ImageView } from './views/image';
 import { ImageFiles } from './images';
 import { TableView } from './views/table';
 import { MDX_NODES } from './mdx/nodes';
+import { KeptAttrs } from './kept-attrs';
 
 /** An atom (edited in the panel, selected as one thing) drawn by `View`. */
 export const atomNode = (name: string, attrs: Record<string, { default: unknown }>, View: any, inline = false) =>
@@ -32,16 +33,6 @@ const RawHtml = atomNode('rawHtml', { html: { default: '' } }, RawHtmlView);
 const RawInline = atomNode('rawInline', { html: { default: '' } }, RawInlineView, true);
 // figure: the classes of its <figure> ('' a plain one, null none); caption: plain text (core figure.mjs)
 const Image = atomNode('image', { src: { default: '' }, alt: { default: '' }, title: { default: null }, figure: { default: null }, caption: { default: null } }, ImageView);
-
-const KeptAttrs = Extension.create({
-  name: 'keptAttrs',
-  addGlobalAttributes: () => [
-    { types: ['heading'], attributes: { id: { default: null, rendered: false } } },
-    { types: ['table'], attributes: { align: { default: null, rendered: false } } },
-    { types: ['bulletList', 'orderedList'], attributes: { tight: { default: true, rendered: false } } },
-    { types: ['link'], attributes: { outer: { default: null, rendered: false }, order: { default: null, rendered: false } } },
-  ],
-});
 
 // a Markdown table cell is one line: Enter there makes a line break (printed as <br>), not a second paragraph
 const CellBreak = Extension.create({

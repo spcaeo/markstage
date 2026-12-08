@@ -1,0 +1,39 @@
+---
+// The built-in prose section (docs/SECTIONS.md "The prose section"): a heading and a long rich text, for legal pages, an
+// about story, a long explanation. The text is kept in the page's JSON as Markdown (the default) or HTML, and an editor
+// types it in place on the canvas, with bold, italic, links, lists and headings, like an article's body. A site styles
+// it with its own prose styles (`class`).
+//
+//   ---
+//   import Prose from '@markstage/astro/Prose.astro';
+//   const { section, b } = Astro.props;   // b: the section's binder (sectionBinder(i) from @markstage/astro/bind)
+//   ---
+//   <Prose section={section} b={b} class="prose" />
+import { markdownToHtml } from '@markstage/core/markdown-html';
+
+type Binder = ((sub: string, kind?: 'text' | 'rich' | 'markdown') => Record<string, string>) | undefined;
+
+export interface Props {
+  /** the section's value: {heading?, body, format?} */
+  section: { heading?: string; body?: string; format?: 'markdown' | 'html' };
+  /** the section's binder, so the heading and the text are edited in place (none outside the editor) */
+  b?: Binder;
+  /** how `body` is kept, when the section does not say: 'markdown' (the default) or 'html' */
+  format?: 'markdown' | 'html';
+  /** the heading's level (2 by default) */
+  level?: 2 | 3 | 4;
+  /** the class of the text's box (the site's prose styles) */
+  class?: string;
+}
+
+const { section, b, format: given, level = 2, class: cls } = Astro.props;
+const format = section.format ?? given ?? 'markdown';
+const body = String(section.body ?? '');
+const html = format === 'html' ? body : markdownToHtml(body);
+const H = `h${level}`;
+const bind = (sub: string, kind: 'text' | 'rich' | 'markdown') => (b ? b(sub, kind) : {});
+---
+<div class="ms-prose">
+  {section.heading && <H class="ms-prose__heading" {...bind('heading', 'text')} set:html={section.heading} />}
+  <div class:list={['ms-prose__body', cls]} {...bind('body', format === 'html' ? 'rich' : 'markdown')} set:html={html} />
+</div>

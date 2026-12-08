@@ -8,7 +8,8 @@ import type { BoundField, FromPage, SectionRect, ToPage } from './types';
 
 export interface FrameEvents {
   ready: (fields: BoundField[], sections: number[]) => void;
-  edit: (path: string, value: string) => void;
+  /** `drawn`: a markdown field's markup as drawn, to be written back as Markdown */
+  edit: (path: string, value: string, drawn: boolean) => void;
   pick: (path: string, kind: BoundField['kind']) => void;
   section: (index: number) => void;
   editing: (on: boolean) => void;
@@ -36,7 +37,7 @@ export class PageFrame {
       this.post({ markstage: 'page:hello' });
     } else if (msg.markstage === 'preview-expired') this.events.expired?.();
     else if (msg.markstage === 'page:ready' && Array.isArray(msg.fields)) this.events.ready(msg.fields.filter(validField), (msg.sections ?? []).filter(Number.isInteger));
-    else if (msg.markstage === 'page:edit' && typeof msg.path === 'string' && typeof msg.value === 'string') this.events.edit(msg.path, msg.value);
+    else if (msg.markstage === 'page:edit' && typeof msg.path === 'string' && typeof msg.value === 'string') this.events.edit(msg.path, msg.value, msg.drawn === true);
     else if (msg.markstage === 'page:pick' && typeof msg.path === 'string') this.events.pick(msg.path, msg.kind);
     else if (msg.markstage === 'page:section' && Number.isInteger(msg.index)) this.events.section(msg.index);
     else if (msg.markstage === 'page:editing') this.events.editing(msg.on === true);
@@ -80,7 +81,7 @@ export class PageFrame {
   }
 }
 
-const KINDS = new Set(['text', 'rich', 'image', 'link', 'list']);
+const KINDS = new Set(['text', 'rich', 'markdown', 'image', 'link', 'list']);
 function validField(f: unknown): f is BoundField {
   const x = f as BoundField;
   return !!x && typeof x.path === 'string' && /^[A-Za-z0-9_.-]{1,300}$/.test(x.path) && KINDS.has(x.kind);

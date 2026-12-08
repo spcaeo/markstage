@@ -137,7 +137,7 @@ export function orgLists(o: { doc: HeadDoc; draft: OrgDraft; edit: boolean; erro
     rowName: 'Contact point',
     add: 'Add a contact point',
     empty: 'None yet. The email and phone above make one support contact.',
-    cols: [{ key: 'contactType' }, { key: 'telephone', mono: true }, { key: 'email', mono: true }, { key: 'areaServed' }, { key: 'availableLanguage' }],
+    cols: [{ key: 'contactType' }, { key: 'telephone', mono: true }, { key: 'email', mono: true }, { key: 'url', mono: true }, { key: 'areaServed' }, { key: 'availableLanguage' }],
   });
   const offices = list({
     ...common,

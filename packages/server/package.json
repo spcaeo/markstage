@@ -1,6 +1,6 @@
 {
   "name": "@markstage/server",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Markstage production server: sign-in, roles, content API, publish jobs, revisions, media, audit log.",
   "keywords": [
     "markstage",
@@ -25,7 +25,8 @@
   "type": "module",
   "main": "./src/app.mjs",
   "exports": {
-    ".": "./src/app.mjs"
+    ".": "./src/app.mjs",
+    "./convert": "./src/convert.mjs"
   },
   "bin": {
     "markstage-server": "bin/markstage-server.mjs",
@@ -50,7 +51,7 @@
     "test:e2e": "node e2e/run.mjs"
   },
   "dependencies": {
-    "@markstage/core": "0.7.1"
+    "@markstage/core": "0.8.0"
   },
   "optionalDependencies": {
     "sharp": "^0.35.5"

@@ -56,7 +56,7 @@ test('every new setting is written: slogan, people, picture, founders, area, add
   assert.deepEqual(n.image, { '@type': 'ImageObject', url: `${SITE}/team.jpg` });
   assert.deepEqual(n.numberOfEmployees, { '@type': 'QuantitativeValue', minValue: 11, maxValue: 50 });
   assert.deepEqual(n.founder, [{ '@type': 'Person', name: 'Sam Example' }, { '@type': 'Person', name: 'Kim Example' }]);
-  assert.deepEqual(n.areaServed, ['CA', 'US']);
+  assert.deepEqual(n.areaServed, [{ '@type': 'Country', name: 'Canada', identifier: 'CA' }, { '@type': 'Country', name: 'United States', identifier: 'US' }], 'places, not bare codes');
   assert.deepEqual(n.address, { '@type': 'PostalAddress', streetAddress: '1 Main Street', addressLocality: 'Toronto', addressRegion: 'ON', postalCode: 'M5V 2T6', addressCountry: 'CA' }, 'the country comes from the country setting when the address has none');
   assert.deepEqual(n.contactPoint, [
     { '@type': 'ContactPoint', contactType: 'sales', telephone: '+1 555 010 0101', email: 'sales@example.com', areaServed: ['CA', 'US'], availableLanguage: ['English', 'French'] },
@@ -71,6 +71,25 @@ test('every new setting is written: slogan, people, picture, founders, area, add
   assert.deepEqual(n.hasOfferCatalog.itemListElement, [{ '@type': 'Offer', price: '499', priceCurrency: 'CAD', itemOffered: { '@type': 'Service', name: 'SEO audit', url: `${SITE}/services/seo-audit/` } }]);
   assert.equal(organizationNode({ siteUrl: SITE, org: orgOf({ numberOfEmployees: 25 }), siteName: 'E' }).numberOfEmployees.value, 25);
   assert.deepEqual(organizationNode({ siteUrl: SITE, org: orgOf({ founder: 'Sam' }), siteName: 'E' }).founder, { '@type': 'Person', name: 'Sam' }, 'one founder is one Person');
+});
+
+test('areas served are places: a two-letter code is that Country, a name a Place; one stays one node', () => {
+  assert.deepEqual(node({ areaServed: ['ca', 'Greater Toronto Area'] }).areaServed, [{ '@type': 'Country', name: 'Canada', identifier: 'CA' }, { '@type': 'Place', name: 'Greater Toronto Area' }]);
+  assert.deepEqual(node({ areaServed: ['GB'] }).areaServed, { '@type': 'Country', name: 'United Kingdom', identifier: 'GB' });
+});
+
+test('a contact point’s page (url) is written as a full address; a contact may have only a page', () => {
+  const n = node({ contactPoint: [{ contactType: 'sales', url: '/contact/' }, { contactType: 'support', email: 'help@example.com', url: 'https://help.example.com/' }] });
+  assert.deepEqual(n.contactPoint, [
+    { '@type': 'ContactPoint', contactType: 'sales', url: `${SITE}/contact/` },
+    { '@type': 'ContactPoint', contactType: 'support', email: 'help@example.com', url: 'https://help.example.com/' },
+  ]);
+});
+
+test('the phone at the organization’s own address is written inside its PostalAddress', () => {
+  const n = node({ phone: '+1 555 010 0100', address: { streetAddress: '1 Main Street', addressLocality: 'Toronto', telephone: '+1 555 010 0177' }, country: 'CA' });
+  assert.deepEqual(n.address, { '@type': 'PostalAddress', streetAddress: '1 Main Street', addressLocality: 'Toronto', telephone: '+1 555 010 0177', addressCountry: 'CA' });
+  assert.equal(n.telephone, '+1 555 010 0100', 'the organization’s own phone stays');
 });
 
 test('a contact point list replaces the one made from the email and phone, which stay on the organization', () => {

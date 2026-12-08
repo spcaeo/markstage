@@ -25,6 +25,7 @@ const ONE_LINE: [keyof OrgDraft & string, string, string[]][] = [
   ['addressRegion', 'addressRegion', ['organization.address.addressRegion']],
   ['postalCode', 'postalCode', ['organization.address.postalCode']],
   ['country', 'country', ['organization.country', 'organization.address.addressCountry']],
+  ['addressTelephone', 'addressTelephone', ['organization.address.telephone']],
   ['foundingYear', 'foundingYear', ['organization.foundingYear']],
   ['numberOfEmployees', 'numberOfEmployees', ['organization.numberOfEmployees']],
 ];

@@ -188,8 +188,8 @@ collection the usual conversion is kept, with a note. A pattern with no rule kee
   `heading`, `text`, `markdown`, `list`, `link` / `links` (`{href, text}`), `image` / `images` (`{src, alt}`, brought
   in like any picture), `attr` (`name`), `hasClass` (`name`, true or false), `qa` (question and answer pairs, from
   `<details>` toggles, or from a `question` selector and what follows each; `trimNumber` takes "1." off), and `items`
-  (each match of `select` with its own `fields`, up to three deep). A selector is a tag, a `.class`, `tag.class`, or
-  several with commas.
+  (each match of `select` with its own `fields`, up to three deep). A selector is the small CSS subset in the
+  "Rules reference" below (tags, classes, attributes, inside, directly inside, commas).
 - **children**: the component's inner Markdown; other rules apply inside it.
 - **wordsFrom**: the component draws its words from the site's data (a file named here), so the old words are not
   checked.
@@ -236,6 +236,265 @@ plan says how many of each component it made ("Converter rules made …").
 Give the file as `rules` (the routes, as JSON) or `--rules <file.json>`. It is kept with the run, and planning again
 uses it until another is given. A file that is not right is refused with the place named (422, field `rules`). Keep a
 site's rules file in that site's own repository, next to its migration notes: it names the site's old classes.
+
+## Rules reference
+
+Everything a converter rules file can say, with one example each. The examples use `example.com` and made-up words.
+Each part below was added with its own tests (`import-selectors.test.mjs` and the files named in each part).
+
+A rules file is one JSON object: `rules` (the list of rules, first match wins), and optionally `components` (an import
+line per component), `report` (class prefixes to note), `sections.rest` (a JSON page's text between sections) and
+`links` (the link rules). Every source a prop can take, with one example:
+
+| Source | Example | Gives |
+|---|---|---|
+| `value` | `{"value": "wide"}` | that value |
+| `heading` | `"heading"`, `{"from": "heading", "select": "h3"}` | the text of the first heading (or match) |
+| `text` | `{"from": "text", "select": ".lead"}` | the text of the first match (`p` by default) |
+| `markdown` / `html` | `{"from": "markdown", "exclude": "h2"}` | the inside as Markdown / clean HTML |
+| `list` | `{"from": "list", "select": "li"}` | the Markdown of every match |
+| `link` / `links` | `{"from": "link", "select": ".btn"}` | `{href, text}` (with the link rules' `target`, `rel`) |
+| `image` / `images` | `"image"` | `{src, alt}` (with `width`, `height` when known) |
+| `attr` | `{"from": "attr", "name": "data-kind"}` | an attribute's value |
+| `hasClass` | `{"from": "hasClass", "name": "featured"}` | true or false |
+| `qa` | `{"from": "qa", "question": "h3", "trimNumber": true}` | `[{question, answer}]` |
+| `items` | `{"from": "items", "select": "li", "fields": {"title": "heading"}}` | a list of objects |
+| `blocks` | `{"from": "blocks", "exclude": "h2"}` | converted items (see "Nested components in props") |
+| `pick` | `{"from": "pick", "cases": [{"when": {"has": "img"}, "value": "with-picture"}]}` | a value by what is inside |
+| `slug`, `counter`, `toc` | `"counter"`, `{"from": "toc", "levels": [2]}` | computed (see "Computed props") |
+
+### Selectors
+
+Everywhere a rule takes a selector (`select`, `exclude`, `question`, and `match.selector`), it reads a small subset of CSS:
+
+| Write | It finds |
+|---|---|
+| `p`, `.note`, `p.note.wide`, `*` | a tag, a class, several classes (all needed), any element |
+| `a[href]` | an element that has the attribute |
+| `a[target=_blank]`, `a[href="/x/"]` | an attribute that equals the value (quotes are optional) |
+| `a[rel~=nofollow]` | the value is one of the words in the attribute |
+| `a[href^=https]`, `a[href$=".pdf"]`, `a[href*=example]` | it starts with, ends with, or holds the text |
+| `li:first-child`, `li:last-child` | the first or the last element inside its parent |
+| `.wp-block-button a` | an `a` anywhere inside `.wp-block-button` |
+| `.wp-block-buttons > .wp-block-button` | directly inside (one level) |
+| `> li` | directly inside the block the rule reads (the first level) |
+| `h2, h3` | either one |
+
+```json
+{ "match": { "selector": "div.wp-block-buttons .wp-block-button.is-style-outline" },
+  "component": "Button",
+  "props": {
+    "label": { "from": "text", "select": ".wp-block-button a" },
+    "link":  { "from": "link", "select": ".wp-block-button a[href]" },
+    "kind":  { "from": "attr", "select": "a[data-kind]", "name": "data-kind" },
+    "note":  { "from": "markdown", "exclude": ".wp-block-button, p:last-child" } } }
+```
+
+- A selector is read inside the block the rule matched. The block itself counts as the first level, so
+  `.wp-block-button a` works when the rule matched a `.wp-block-button`. The block is never a result, and what stands
+  above it is not looked at.
+- `match` can be a `selector` as well as classes: `{"match": {"selector": "section.cards > table"}}` matches a table
+  that has no class at all. It is matched on the old page as it was read, before anything is changed. It stands alone
+  (put the tag and the classes in the selector). The first rule that matches and finds what it requires is used, as
+  with classes.
+- A source that finds several things (`list`, `links`, `images`, `items`, `qa`) takes the outermost match: a match
+  inside another match is part of that one.
+- Anything else is refused when the file is read, with the part named: `#id`, `+`, `~`, `:not()`, `:nth-child()`, a
+  pseudo-element, `[a|=b]`, and a flag such as `[a=b i]`. A selector is at most 300 characters, 20 alternatives and
+  30 parts in all.
+- It is cheap on any page: a selector is read in one pass, and the page is walked once, so a page of a million
+  elements costs the same per element as a small one. The tests run it on hostile pages.
+
+### Computed props
+
+Some values are not in the old HTML but the new page needs them: a heading's id, a number, a table of contents.
+Three sources compute them (tests: `import-computed.test.mjs`):
+
+```json
+{ "match": "ez-toc", "component": "Toc", "props": {
+    "title": { "from": "text" },
+    "items": { "from": "toc", "levels": [2, 3], "href": true } } },
+{ "match": "ex-step", "component": "Step", "props": {
+    "n":  "counter",
+    "id": { "from": "slug", "select": "h3" },
+    "text": "markdown" } },
+{ "match": "ex-steps", "component": "Steps", "props": {
+    "items": { "from": "items", "select": "li", "fields": { "n": "counter", "text": "markdown" } } } }
+```
+
+- **slug** `{"from": "slug", "select"?, "of"?, "unique"?}`: the id the text of an element gives as a heading, "Why we
+  ask?" is `why-we-ask`. `select` says the element (the first heading when it is left out); `of` takes the text from
+  another source instead (`{"from": "attr", "name": "data-title"}`); not both. It is made with
+  `@markstage/core/headings`, which uses github-slugger, the package Astro gives heading ids with, so it is the id the
+  same text gets on the site. A repeat on the page gets `-1`, `-2` as headings do; `"unique": false` gives the plain
+  slug each time. Nothing found is no value (and `required` works).
+- **counter** `{"from": "counter", "scope"?, "start"?, "step"?, "name"?}`: a number that counts up each time it is read.
+  `scope` says what it counts: `"block"` the items of one `items` list (it starts again at the next list; the default
+  inside `items`), `"rule"` the wrappers this rule reads on the page (the default for a rule's own props), `"page"`
+  one count for the whole page, shared by every rule that asks for it (`name` keeps several page counters apart).
+  `start` is 1 and `step` is 1 unless given. A rule that is not used after all (it found nothing it requires) gives
+  its numbers back.
+- **toc** `{"from": "toc", "levels"?, "nested"?, "href"?, "max"?}`: the page's headings, for a table-of-contents
+  component, as `[{text, id, depth}]` (`href: true` adds `"#id"`; `nested: true` puts the deeper headings that
+  follow a heading in its `children`). `levels` is `[2, 3]` unless given. The headings are the ones the finished MDX
+  has (also inside components' children, in quotes and in lists), with the ids Astro gives them, one slugger for the
+  page in the order they stand, so `#id` finds the heading. For a JSON page they are the headings of the text between
+  the sections. At most `max` headings (200 unless given, 1000 at most; the rest are left out and noted). It goes in a rule's props, not
+  inside `items`, and cannot be `required`. The old table of contents' own words are not reported as lost: it is
+  made again.
+
+### Variants: a rule that looks inside
+
+The same old class can be several things: a card with a picture, an outline card, a note that starts with "Note:".
+Three ways to choose from what is inside the block (tests: `import-when.test.mjs`). The conditions are data, never code:
+
+```json
+{ "match": "ex-card", "component": "Card",
+  "props": { "title": { "from": "heading", "required": true },
+             "variant": { "from": "pick", "default": "plain", "cases": [
+                { "when": { "has": "img" }, "value": "with-picture" },
+                { "when": { "class": "is-style-outline" }, "value": "outline" } ] } },
+  "variants": [ { "when": { "has": "table" }, "component": "DataCard", "props": { "rows": { "from": "list", "select": "tr" } } } ] },
+{ "match": "ex-box", "component": "Note", "when": { "text": { "startsWith": "Note:" } }, "children": { "from": "markdown" } }
+```
+
+- **`when` on a rule**: the rule is used only when the condition holds; when it does not, the next rule is tried
+  (silently: a rule that is not for this block is not a problem). It works on component, section, `drop` and `keep`
+  rules, and with `match.selector`. Put the more particular rules first.
+- **`variants` on a rule**: a list of `{when, component?, props?, children?}` (a section rule: `{when, section?, props?}`).
+  The first whose condition holds is used: its `component` (or `section`) replaces the rule's, its `props` are added to
+  the rule's (a prop with the same name replaces it), its `children` replace the rule's. `required` and the check for
+  lost words apply to the result.
+- **`pick`, a prop's source** `{"from": "pick", "cases": [{when, value}], "default"?}`: the `value` (text, a number or
+  true/false) of the first case that holds, else `default`, else nothing. Inside `items` each item is judged by itself.
+
+The conditions, in one object (all of them must hold) or a list of objects (any one):
+
+| Condition | Holds when |
+|---|---|
+| `{"has": "img"}` / `{"lacks": ".btn"}` | the block holds a match of the selector / holds none |
+| `{"class": "is-style-outline"}` | the block has the class (a list: all of them) |
+| `{"text": {"startsWith": "Note:"}}` | the block's text starts with, `endsWith`, `contains` or `equals` the words |
+| `{"text": {"in": ".title", "contains": "new", "ignoreCase": true}}` | the same for the text of the first match of `in` |
+| `{"attr": {"name": "data-kind", "equals": "wide"}}` | an attribute of the block, with the same tests as text |
+| `{"count": {"select": "li", "min": 3, "max": 8}}` | the number of matches is within the bounds |
+
+Words are compared as they are, not as patterns: no regular expression is taken, so a rules file can never make an
+import slow, and a pattern such as `^Note:` is written `{"startsWith": "Note:"}`. A condition that is not right is
+refused when the file is read, with the place named.
+
+### Nested components in props
+
+Some old blocks hold other blocks a rule makes: a comparison table whose cells hold tick marks and logos, a tab panel
+with a quote inside, a row of buttons. A prop with the source `blocks` holds the old block's inside **converted**, as a
+list of items in the order they stood (tests: `import-blocks.test.mjs`):
+
+```json
+{ "rules": [
+    { "match": "ex-yes", "component": "Mark", "props": { "kind": { "value": "yes" } } },
+    { "match": "ex-logo", "component": "Logo", "props": { "image": "image" } },
+    { "match": "ex-compare", "component": "Compare", "props": {
+        "head": { "from": "list", "select": "th" },
+        "rows": { "from": "items", "select": "tbody tr", "fields": {
+          "cells": { "from": "items", "select": "> td", "fields": { "content": { "from": "blocks" } } } } } } } ] }
+```
+
+gives
+
+```mdx
+<Compare head={["Plan","Export"]} rows={[{"cells":[{"content":[{"component":"Logo","props":{"image":{"src":"/media/a.png","alt":"Plan A"}}},{"markdown":"Plan A"}]},{"content":[{"component":"Mark","props":{"kind":"yes"}}]}]}]} />
+```
+
+- Each item is `{"component": "Mark", "props": {…}}` (with `"children"` when the rule has them) for what a rule makes,
+  or `{"markdown": "…"}` for the words between. In a JSON page a section rule makes `{"discriminant", "value"}`.
+- Without `select`, it is the block's own inside; with `select`, one list of every match, in order. For one list per
+  cell, row or tab, put `blocks` in the `fields` of an `items` source, as above.
+- Inside, every rule applies as it does on the page: `drop` leaves an element out (noted), `keep` keeps its Markdown, a
+  rule whose `required` prop finds nothing is not used (noted) and the element comes in as Markdown. An element no rule
+  takes but that holds one is looked into, so the components come out by themselves.
+- `exclude` leaves parts out first (the block's heading, when another prop holds it).
+- It is **data only**: the list is written as one JSON value in the prop (`rows={[…]}`), never as code, so nothing an
+  old page says can run. The site's component draws the items (a `switch` on `component`); the nested components get no
+  import line of their own in the MDX file, because the MDX does not use them directly.
+- A table of contents cannot be made inside it (it has no page to read headings from): that prop is left out and noted.
+- The editor shows a list whose items hold lists read-only (docs/MDX.md "Lists and groups"); change it in Source mode
+  or with the rules and a new import.
+
+### Link rules
+
+`links` in a rules file says what happens to each link of the old text (tests: `import-links.test.mjs`). A file may hold
+only `links`, with no `rules`:
+
+```json
+{ "links": {
+    "origins": ["https://www.example.com", "https://example.com"],
+    "internal": { "tracking": "strip", "rewrite": true, "path": true, "target": false, "rel": false },
+    "external": { "tracking": "keep", "target": "_blank", "rel": "noopener noreferrer" },
+    "trackingParams": ["ref"] } }
+```
+
+- **Internal or external** is decided by the address's origin: one of `origins` is the site's own (list every way the
+  site was reached, with and without `www`). Without `origins`, the origin of the address the text came from is the
+  site's. `mailto:`, `tel:` and `#anchor` links are neither and stay as they are.
+- **tracking**: `"strip"` takes tracking query parameters off (`utm_*`, `gclid`, `fbclid`, `msclkid`, `mc_cid`, `_ga`,
+  `_hsenc` and the like, and the names in `trackingParams`); `"keep"` (the default) leaves the address alone. The other
+  parameters and the `#part` stay.
+- **target**: `"_blank"` or `"_self"` sets it, `false` (the default) writes none, `"keep"` keeps the old link's own if it
+  was one of those two. **rel**: words such as `"noopener noreferrer"` (from `noopener`, `noreferrer`, `nofollow`,
+  `sponsored`, `ugc`, `external` and the other usual ones), `false` for none, or `"keep"` for the old link's known words.
+- **rewrite** (internal, on by default): an old address the site has moved is written as its new path. The server's
+  import already does this with its moved-address map (the pages it imports and the redirects store); the converter on
+  its own takes the redirects store's text or a map (below). **path** (internal, on by default): the link is written as
+  a path of the site (`/about/`), not a full address.
+- **Where target and rel go.** A Markdown link (`[words](/about/)`) has no place for them: the site's own Markdown
+  setup adds them (for example a rehype plugin for outside links). They are written where a link carries them: a `link`
+  or `links` prop (`{"href", "text", "target", "rel"}`) and the HTML of an `html` source or an HTML section.
+- Every check is a single pass over one address, so a page of many links, or a link with a very long address, costs
+  little (a timing test covers it).
+
+### Pictures in the converter
+
+The server's import brings every picture of the old site into the media library. The converter used on its own (below)
+does the same when it is asked to (tests: `import-pictures.test.mjs`):
+
+- **Off by default.** A picture keeps its address. Its width and height, when the old `<img>` says them, go into an
+  `image` or `images` prop (`{"src", "alt", "width", "height"}`).
+- **`download: true`** (or any `media` given): each picture on the old site's own host (the host of `base`, with and
+  without `www`, plus `hosts`; `"*"` for any) is fetched through the server's own guard, the one the import and the
+  Library use: public addresses only, the usual ports, at most `maxBytes` (10 MB) and `timeoutMs` (15 s) each, at most
+  500 pictures a run. Its kind is told from its bytes; an SVG is cleaned as an upload is (docs/SECURITY.md "SVG
+  pictures"); anything that is not a JPEG, PNG, GIF, WebP, AVIF or SVG keeps its address, with a note.
+- It is written under the site's media folder (`dir`), in this month's folder (`2026/12`), or with **`keepPaths: true`**
+  in the old upload folder (`/wp-content/uploads/2024/05/` keeps `2024/05`), as `media: {keepPaths: true}` does in the
+  server's import. The text points at `publicPath` + the file's place (`/media/2024/05/team.png`).
+- **Same bytes, one file.** A picture whose bytes are already in the folder (an earlier run, another address of the
+  same file) is not written again: the text points at the file that is there.
+- **Width and height** come from the file when it was brought in, else from the old `<img>`'s attributes, and are
+  written in `image` props and on the `<img>` of HTML sections. A Markdown picture (`![alt](src)`) has no place for them;
+  `pictures` in the answer lists each one with its size.
+- A picture that cannot be fetched, is too big or is on another site keeps its address, and a note says why.
+
+### The converter on its own
+
+A site that converts its old HTML with its own script (an agent moving a few articles, a migration run page by page)
+uses the same converter as the server, with no server running:
+
+```js
+import fs from 'node:fs';
+import { convertHtml, pictureStore } from '@markstage/server/convert';
+
+const rules = JSON.parse(fs.readFileSync('migration/rules.json', 'utf8'));
+const media = pictureStore({ dir: 'public/media', publicPath: '/media', base: 'https://old.example.com', keepPaths: true });
+const { markdown, notes, pictures } = await convertHtml(html, {
+  base: 'https://old.example.com/blog/a-post/', mdx: true, rules, media,
+  redirects: fs.readFileSync('src/site/redirects.json', 'utf8'),   // or moved: {'/old/': '/new/'}, or moved: (path) => …
+});
+```
+
+- `rules` is the rules file's JSON (text or object), checked as the server checks it. `sections: true` makes a JSON
+  page's sections with the file's `sections.rest`.
+- One `pictureStore` for a whole run: a picture used by many articles is fetched once.
+- `notes` are the same notes the server's plan shows. Nothing is committed: the script writes the files it wants.
 
 ## Proof on a real site
 
@@ -380,5 +639,7 @@ nothing written; the plan also opens in the Import screen at `#/import/<id>`).
 second run, collisions, mapping), `import-sources.test.mjs` (Ghost's export and Content API, Prismic's recorded
 answers, WordPress's REST API, the SSRF and credential checks), `import-cli.test.mjs`, `import-wp-types.test.mjs` (custom types, real paths, `context=edit` and its fallback,
 ACF, Rank Math's head two at a time and GET only, `publicUrl`, `only`, path ids, an export's custom types and ACF
-meta), `import-rules.test.mjs` (the converter rules, each output parsed as MDX), `import-sections.test.mjs` (section rules: a page as sections), `import-media-seo.test.mjs` (kept upload folders, files not stored twice, robots and focus keywords, other meta, PHP-serialized meta), `import-graphql.test.mjs` (WPGraphQL on recorded answers), and
+meta), `import-rules.test.mjs` (the converter rules, each output parsed as MDX), `import-sections.test.mjs` (section rules: a page as sections), `import-media-seo.test.mjs` (kept upload folders, files not stored twice, robots and focus keywords, other meta, PHP-serialized meta), `import-graphql.test.mjs` (WPGraphQL on recorded answers), `import-selectors.test.mjs`, `import-computed.test.mjs`,
+`import-when.test.mjs`, `import-blocks.test.mjs` (nested components in props), `import-links.test.mjs` (link rules),
+`import-pictures.test.mjs` (pictures in the converter, on a local stand-in for the old site), and
 `e2e/import.e2e.mjs` (the Import screen on a copy of examples/blog with the WXR fixture).

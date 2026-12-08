@@ -112,11 +112,16 @@ export const propsPlaceable = (source, props) => {
 
 const sameValue = (a, b) => a === b || (typeof a === 'number' && typeof b === 'number' && Number.isNaN(a) && Number.isNaN(b)) || sameData(a, b);
 
-/** A JSX string value in quote `q`: the quote and anything that reads as a character reference become references. */
-function jsxString(value, q) {
-  const s = String(value)
+/**
+ * A JSX string value in quote `q`: the quote and anything that reads as a character reference become references. A line
+ * break (rich text is several paragraphs) is written as `&#10;` so the tag stays on one line, unless the old value
+ * already held real line breaks (`lines`): then it keeps them.
+ */
+function jsxString(value, q, lines = false) {
+  let s = String(value)
     .replace(/&(?=#?[A-Za-z0-9]+;)/g, '&amp;')
     .replace(q === '"' ? /"/g : /'/g, q === '"' ? '&quot;' : '&#39;');
+  if (!lines) s = s.replace(/\r/g, '&#13;').replace(/\n/g, '&#10;');
   return q + s + q;
 }
 
@@ -125,7 +130,7 @@ function literalText(prop, at) {
   const { raw } = at;
   if (prop.kind === 'string') {
     const q = raw[0] === "'" ? "'" : '"';
-    return jsxString(prop.value ?? '', q);
+    return jsxString(prop.value ?? '', q, /[\r\n]/.test(raw));
   }
   const lit = prop.kind === 'number' ? String(Number.isFinite(Number(prop.value)) ? Number(prop.value) : 0) : String(prop.value === true);
   if (at.flag) return `={${lit}}`;

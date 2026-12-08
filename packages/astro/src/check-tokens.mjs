@@ -21,8 +21,11 @@ export const SIZE_DEFAULTS = Object.freeze({
   ignore: Object.freeze(['width', 'min-width', 'max-width', 'height', 'min-height', 'max-height', 'top', 'left', 'right', 'bottom', 'inset*', 'transform', 'translate', 'flex-basis', 'grid-template*', 'aspect-ratio', 'background-position', 'object-position', 'clip-path']),
 });
 // In a tokens file, a comment "markstage:component-tokens" (inside /* */) starts a section of component tokens, and
-// "markstage:base-tokens" ends it.
+// "markstage:base-tokens" ends it (and a later "markstage:component-tokens" starts another).
 export const SECTION_MARK = /\/\*\s*markstage:\s*(component|base)[- ]tokens\s*\*\//gi;
+// A comment "markstage:base-block" marks one block as base tokens inside such a section: the next block to open after it
+// (or, when its own block closes first, the block it sits in); the section goes on after it (a theme's dark colours).
+export const BASE_BLOCK = /^\s*markstage:\s*base[- ]block\s*$/i;
 /** How many var() hops a chain may take before the check gives up on it. */
 export const MAX_CHAIN = 8;
 
@@ -234,6 +237,40 @@ function componentSections(text) {
 }
 
 /**
+ * The blocks of a tokens file marked "markstage:base-block": [[openLine, closeLine]] (1-based). One pass over the text:
+ * comments and strings are skipped, braces counted, so a "{" in a string or comment does not open a block.
+ */
+function baseBlocks(text) {
+  const lineOf = lineIndex(text);
+  const out = [];
+  const stack = []; // the open blocks: {line, base}
+  let pending = false; // a marker seen: the next block to open is base (or, if its own block closes first, that one)
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '/' && text[i + 1] === '*') {
+      const end = text.indexOf('*/', i + 2);
+      if (end === -1) break;
+      if (end - i < 80 && BASE_BLOCK.test(text.slice(i + 2, end))) pending = true;
+      i = end + 1;
+    } else if (c === '"' || c === "'") {
+      let j = i + 1;
+      while (j < text.length && text[j] !== c && text[j] !== '\n') j += text[j] === '\\' ? 2 : 1;
+      i = j;
+    } else if (c === '{') {
+      stack.push({ line: lineOf(i), base: pending });
+      pending = false;
+    } else if (c === '}' && stack.length) {
+      const b = stack.pop();
+      // a marker with no block after it in this block: this block is the one it marks
+      if (pending) b.base = true;
+      pending = false;
+      if (b.base) out.push([b.line, lineOf(i)]);
+    }
+  }
+  return out;
+}
+
+/**
  * Follows the var() chain of a custom property until it reaches a semantic colour (a name that starts with `prefix`).
  * Returns null when every colour the chain reaches is semantic (or it reaches no colour at all), else the first failure:
  * {kind: 'end', chain, value} (a raw colour at the end), 'cycle' (it loops) or 'deep' (longer than MAX_CHAIN).
@@ -305,7 +342,7 @@ export function checkTokens({ root, tokens, options = {} }) {
       continue;
     }
     const text = read(rel);
-    sections.set(rel, componentSections(text));
+    sections.set(rel, { component: componentSections(text), base: baseBlocks(text) });
     for (const d of declsOf(rel, text)) if (d.prop.startsWith('--') && !tokenDefs.has(d.prop)) tokenDefs.set(d.prop, d.value);
   }
 
@@ -380,7 +417,8 @@ export function checkTokens({ root, tokens, options = {} }) {
     for (const d of declsOf(rel, texts.get(rel))) {
       if (!d.prop.startsWith('--')) continue;
       const named = o.componentTokens.some((x) => d.prop.startsWith(x));
-      const placed = sections.get(rel).some(([a, b]) => d.line > a && d.line < b);
+      const { component, base } = sections.get(rel);
+      const placed = component.some(([a, b]) => d.line > a && d.line < b) && !base.some(([a, b]) => d.line >= a && d.line <= b);
       if (named || placed) judge(rel, d);
     }
   }

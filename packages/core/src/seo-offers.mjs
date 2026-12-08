@@ -46,6 +46,7 @@ function itemOf(item, { absolute = (s) => s } = {}) {
 export function offerNode(o, { absolute = (s) => s } = {}) {
   if (!isObj(o)) return null;
   if (o['@type']) return o;
+  if (o.lowPrice !== undefined || o.highPrice !== undefined || o.offerCount !== undefined) return aggregateOfferNode(o, { absolute });
   const price = priceOf(o.price);
   const currency = CURRENCY.test(text(o.priceCurrency)) ? text(o.priceCurrency).toUpperCase() : undefined;
   const availability = AVAILABILITY.has(text(o.availability)) ? `https://schema.org/${text(o.availability)}` : /^https:\/\/schema\.org\/\w+$/.test(text(o.availability)) ? text(o.availability) : undefined;
@@ -62,6 +63,35 @@ export function offerNode(o, { absolute = (s) => s } = {}) {
     itemOffered,
   });
   return node.name || node.price || node.itemOffered ? node : null;
+}
+
+/**
+ * An AggregateOffer, for a price range: `{lowPrice, highPrice, priceCurrency, offerCount, name, url, availability}`. The
+ * prices are read like an Offer's; a currency is needed with either; `offerCount` is a whole number of 1 or more. A
+ * high price under the low one is left out. Null when there is neither price nor count. (offerNode gives one when an
+ * offer has `lowPrice`, `highPrice` or `offerCount`.)
+ */
+export function aggregateOfferNode(o, { absolute = (s) => s } = {}) {
+  if (!isObj(o)) return null;
+  if (o['@type']) return o;
+  const low = priceOf(o.lowPrice);
+  let high = priceOf(o.highPrice);
+  if (low && high && Number(high) < Number(low)) high = undefined;
+  const currency = CURRENCY.test(text(o.priceCurrency)) ? text(o.priceCurrency).toUpperCase() : undefined;
+  const count = Number.isInteger(Number(text(o.offerCount))) && Number(text(o.offerCount)) >= 1 ? Number(text(o.offerCount)) : undefined;
+  const availability = AVAILABILITY.has(text(o.availability)) ? `https://schema.org/${text(o.availability)}` : undefined;
+  const node = clean({
+    '@type': 'AggregateOffer',
+    '@id': text(o.id) || undefined,
+    name: text(o.name) || undefined,
+    url: text(o.url) ? absolute(text(o.url)) : undefined,
+    lowPrice: low,
+    highPrice: high,
+    priceCurrency: low || high ? currency : undefined,
+    offerCount: count,
+    availability,
+  });
+  return node.lowPrice || node.highPrice || node.offerCount ? node : null;
 }
 
 /** Offers from one description or a list: one offer stays an object, several are a list; null when none says anything. */
@@ -102,8 +132,50 @@ export function areaNode(v) {
   return one(list);
 }
 
+/** Who a service is for: a text ("Small businesses") or `{audienceType, type}` (type: Audience, BusinessAudience …), or a node. */
+export function audienceNode(v) {
+  const list = listOf(v)
+    .map((a) => {
+      if (isObj(a)) {
+        if (a['@type']) return a;
+        const t = text(a.audienceType ?? a.name);
+        return t ? { '@type': TYPE.test(a.type ?? '') ? a.type : 'Audience', audienceType: t } : null;
+      }
+      const t = text(a);
+      return t ? { '@type': 'Audience', audienceType: t } : null;
+    })
+    .filter(Boolean);
+  return one(list);
+}
+
 /**
- * A Service: `{id, name, description, url, serviceType, provider, areaServed, image, offers, hasOfferCatalog}`.
+ * How the service is reached (a ServiceChannel): `{name, url, phone, email, availableLanguage}` or a node. `url` is the
+ * page it is used or booked on (serviceUrl); a phone or email becomes its servicePhone (a ContactPoint).
+ */
+export function channelNode(v, { absolute = (x) => x } = {}) {
+  const list = listOf(v)
+    .map((c) => {
+      if (!isObj(c)) return null;
+      if (c['@type']) return c;
+      const phone = text(c.phone ?? c.telephone);
+      const email = text(c.email);
+      const node = clean({
+        '@type': 'ServiceChannel',
+        name: text(c.name) || undefined,
+        serviceUrl: text(c.url) ? absolute(text(c.url)) : undefined,
+        servicePhone: phone || email ? clean({ '@type': 'ContactPoint', telephone: phone || undefined, email: email || undefined, contactType: text(c.contactType) || undefined }) : undefined,
+        availableLanguage: one(listOf(c.availableLanguage).map(text).filter(Boolean)),
+      });
+      return Object.keys(node).length > 1 ? node : null;
+    })
+    .filter(Boolean);
+  return one(list);
+}
+
+/**
+ * A Service: `{id, name, alternateName, description, url, serviceType, provider, areaServed, audience, image, offers,
+ * hasOfferCatalog, availableChannel}`. `alternateName` is another name or a list; `audience` who it is for (audienceNode);
+ * `availableChannel` how it is reached (channelNode); an offer with `lowPrice` / `highPrice` is an AggregateOffer.
  * `provider` is the Organization's @id (see orgId), its name or a node; `offers` is one offer or a list (see offerNode);
  * `hasOfferCatalog` is an OfferCatalog description or node. Null without a name.
  */
@@ -117,13 +189,16 @@ export function serviceNode(s, { absolute = (x) => x } = {}) {
     '@type': 'Service',
     '@id': text(s.id) || undefined,
     name,
+    alternateName: one(listOf(s.alternateName).map(text).filter((t) => t && t !== name)),
     description: text(s.description) || undefined,
     url: text(s.url) ? absolute(text(s.url)) : undefined,
     serviceType: text(s.serviceType) || undefined,
     provider: providerNode(s.provider),
     areaServed: areaNode(s.areaServed),
+    audience: audienceNode(s.audience),
     image: image ? { '@type': 'ImageObject', url: image } : undefined,
     offers: offersOf(s.offers, { absolute }) ?? undefined,
     hasOfferCatalog: s.hasOfferCatalog ? offerCatalogNode(s.hasOfferCatalog, { absolute }) ?? undefined : undefined,
+    availableChannel: channelNode(s.availableChannel, { absolute }),
   });
 }

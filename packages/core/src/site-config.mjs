@@ -17,7 +17,12 @@ import { framesConfigOf, pageTypesClientConfig, pageTypesConfigOf } from './page
 import { settingsClientConfig, settingsConfigOf } from './settings-page.mjs';
 import { topicsClientConfig, topicsConfigOf } from './topics.mjs';
 import { editButtonOf } from './edit-button.mjs';
+import { editorOnlyOf } from './editor-only.mjs';
 import { redirectStoreOf } from './redirects-config.mjs';
+import { breadcrumbsConfigOf } from './breadcrumbs.mjs';
+import { faqConfigOf } from './mdx-faq.mjs';
+import { componentsConfigOf } from './components-config.mjs';
+import { listsConfigOf } from './lists.mjs';
 import { schemaConfigOf } from './seo-schema.mjs';
 
 const COLLECTION_ID = /^[a-z][a-z0-9-]{0,39}$/;
@@ -394,6 +399,10 @@ export function normalizeConfig(raw, root, { site = null } = {}) {
       social: null,
       // the structured data its pages carry, built from the fields (seo-schema.mjs); null when it has none
       schema: null,
+      // the components of an MDX entry that hold FAQ items, read at build time for the page's FAQPage (mdx-faq.mjs)
+      faq: null,
+      // where the page's breadcrumb trail comes from when <Head> is not given one: a field, a rule (breadcrumbs.mjs)
+      breadcrumbs: null,
       defaultAuthor: defaultAuthorOf(c),
       newEntry: null,
       // frontmatter keys the site's schema needs: emptied in the editor they stay ("" or []); any other emptied
@@ -410,6 +419,8 @@ export function normalizeConfig(raw, root, { site = null } = {}) {
   raw.collections?.forEach((c, i) => (collections[i].settings = collections[i].format === 'md' ? settingsOf(c, collections[i].fields, authors) : []));
   raw.collections?.forEach((c, i) => Object.assign(collections[i], pageSettingsOf(c, collections[i])));
   raw.collections?.forEach((c, i) => (collections[i].schema = schemaConfigOf(c, fail)));
+  raw.collections?.forEach((c, i) => (collections[i].faq = faqConfigOf(c, fail)));
+  raw.collections?.forEach((c, i) => (collections[i].breadcrumbs = breadcrumbsConfigOf(c, fail)));
   raw.collections?.forEach((c, i) => (collections[i].newEntry = newEntryOf(c, collections[i])));
   const ids = new Set();
   for (const c of collections) {
@@ -426,6 +437,8 @@ export function normalizeConfig(raw, root, { site = null } = {}) {
   for (const c of collections) for (const [k, col] of Object.entries(c.linkKeys)) if (!ids.has(col)) fail(`collection "${c.id}": linkKeys.${k} names "${col}", which is not a collection.`);
   // the site's settings as a real page (settings-page.mjs): the header, footer and pop-ups, edited on a page that shows them
   const settings = settingsConfigOf(raw.settings, { collections, fail });
+  // pages built for `astro dev`, the editor and the preview but not for a production build (editor-only.mjs)
+  const editorOnly = editorOnlyOf(raw.editorOnly, { settings, rawSettings: raw.settings, fail });
   const editor = raw.editor ?? {};
   const abs = (p, what) => {
     if (typeof p !== 'string' || !p) fail(`${what} must be a path.`);
@@ -449,9 +462,14 @@ export function normalizeConfig(raw, root, { site = null } = {}) {
     locales: localesOf(raw, abs),
     themes: themesOf(raw.themes),
     locks: locksOf(raw.locks),
+    // what the site says about its MDX components (components-config.mjs): which settings hold rich text
+    components: componentsConfigOf(raw.components, fail),
+    // the section kinds of the JSON pages that are list sections (lists.mjs, docs/SECTIONS.md)
+    lists: listsConfigOf(raw.lists, fail),
     frames,
     pageTypes,
     settings,
+    editorOnly,
     topics: topics && { ...topics, absDir: path.resolve(root, topics.dir) },
     editButton: editButtonOf(raw.editButton, fail),
     head: headOf(raw.head, root, fail),
@@ -532,6 +550,8 @@ export function clientConfig(cfg) {
     // the Authors screen and the author field (authors.mjs): the author page, co-authors, which collections
     authors: cfg.authors ? { url: cfg.authors.url, coAuthors: cfg.authors.coAuthors, collections: cfg.authors.collections, profile: PROFILE_KEYS.filter((k) => k === 'name' || cfg.authors.fields[k]) } : null,
     locks: cfg.locks ?? { pages: {}, articles: {} },
+    // the MDX components' rich-text settings (docs/MDX.md); left out when the site names none
+    ...(Object.keys(cfg.components ?? {}).length ? { components: cfg.components } : {}),
     // the page's frame and type (page-types.mjs): the choices in its settings, the type's locks and checks
     ...pageTypesClientConfig(cfg),
     // topics and links (topics.mjs): the Topics and Links screens, the topic in a page's settings

@@ -1,5 +1,5 @@
 // Types for bind.mjs (field bindings for the Markstage editor).
-export type BindKind = 'text' | 'rich' | 'image' | 'link' | 'list';
+export type BindKind = 'text' | 'rich' | 'markdown' | 'image' | 'link' | 'list';
 export type Binding = { 'data-ms-field'?: string; 'data-ms-kind'?: BindKind };
 export declare const KINDS: readonly BindKind[];
 export declare function editing(): boolean;

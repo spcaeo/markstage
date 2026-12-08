@@ -2,7 +2,10 @@
 // its bytes, and where it is kept.
 //   The kind of a file is read from its bytes, never from its name or the Content-Type the visitor's browser sent.
 //   Only the kinds named here can be accepted (a form's `accept` picks from them): documents, pictures and plain text.
-//   Never SVG, HTML, scripts, programs, macro-enabled Office files or generic archives.
+//   Never SVG, HTML, scripts, programs or macro-enabled Office files. Zips and old .doc and .xls files are PLANNED, not
+//   available: a form's config refuses them (forms/config.mjs), and sniffFile refuses a kind outside the field's list
+//   before any parsing, so a public form never reaches the zip reader (forms/zip.mjs) or the old Office reader
+//   (forms/ole.mjs). Those stay, with their unit tests, until their own security review is done.
 //   A file is kept in <dataDir>/form-files/<id>: the id is random, the visitor's file name is never part of a path. It
 //   is outside the site and the web root, mode 0600, and only leaves through the Inbox, as a download.
 //   Files are kept only for real messages (spam keeps none), and go with their message (a person deleting it, a form's
@@ -13,6 +16,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { netOf, newId } from '../util.mjs';
 import { officeOf } from './office.mjs';
+import { oleOf } from './ole.mjs';
+import { zipOf } from './zip.mjs';
 
 const MB = 1024 * 1024;
 export const DEFAULT_FILE_BYTES = 5 * MB;
@@ -31,23 +36,58 @@ export const FILE_TYPES = {
   webp: { mime: 'image/webp', label: 'WebP' },
   gif: { mime: 'image/gif', label: 'GIF' },
   txt: { mime: 'text/plain; charset=utf-8', label: 'text' },
+  // old binary Word and Excel files (forms/ole.mjs) and zips of documents (forms/zip.mjs): planned, not available yet
+  // (PLANNED_KINDS: a form's config refuses them; kept here for the readers' own tests)
+  doc: { mime: 'application/msword', label: 'Word 97-2003' },
+  xls: { mime: 'application/vnd.ms-excel', label: 'Excel 97-2003' },
+  zip: { mime: 'application/zip', label: 'zip' },
 };
 // what a form accepts when it does not say (no GIF: animated pictures are rarely a business's attachment)
 export const DEFAULT_ACCEPT = ['pdf', 'docx', 'xlsx', 'pptx', 'png', 'jpg', 'webp', 'txt'];
+/** Kinds that come in a later release (archives and old Office files): a form cannot name them yet. */
+export const PLANNED_KINDS = Object.freeze(['zip', 'doc', 'xls', 'ppt']);
+/** The kinds a form may accept today. */
+export const AVAILABLE_KINDS = Object.freeze(Object.keys(FILE_TYPES).filter((k) => !PLANNED_KINDS.includes(k)));
+const OFFICE_KINDS = ['docx', 'xlsx', 'pptx'];
 
 const starts = (buf, bytes) => bytes.every((b, i) => buf[i] === b);
 const ascii = (buf, at, len) => buf.subarray(at, at + len).toString('latin1');
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 
-/** What a file is, from its bytes: {type: 'pdf'|…} or {type: null, why}. The name and the browser's Content-Type play no part. */
-export function sniffFile(buf) {
+const OLE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
+
+/**
+ * What a file is, from its bytes: {type: 'pdf'|…} or {type: null, why}. The name and the browser's Content-Type play no
+ * part. `accept`: the kinds the field takes (by default those available today, AVAILABLE_KINDS): a zip or an old Office
+ * file is opened only when the list names it, so a kind outside it is refused before any parsing; `inZip`: a file inside
+ * a zip, where another archive is refused; `budget`: the XML an Office file may still have read (forms/office.mjs),
+ * shared by the files of one zip.
+ */
+export function sniffFile(buf, { inZip = false, accept = AVAILABLE_KINDS, budget } = {}) {
   if (!Buffer.isBuffer(buf) || !buf.length) return { type: null, why: 'it is empty' };
   if (ascii(buf, 0, 5) === '%PDF-') return { type: 'pdf' };
   if (starts(buf, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return { type: 'png' };
   if (starts(buf, [0xff, 0xd8, 0xff])) return { type: 'jpg' };
   if (ascii(buf, 0, 6) === 'GIF87a' || ascii(buf, 0, 6) === 'GIF89a') return { type: 'gif' };
   if (ascii(buf, 0, 4) === 'RIFF' && ascii(buf, 8, 4) === 'WEBP') return { type: 'webp' };
-  if (starts(buf, [0x50, 0x4b, 0x03, 0x04])) return officeOf(buf);
+  if (starts(buf, [0x50, 0x4b, 0x03, 0x04])) {
+    const zip = accept.includes('zip') && !inZip;
+    if (!zip && !accept.some((k) => OFFICE_KINDS.includes(k))) return { type: null, why: inZip ? 'it is an archive inside the archive' : 'its kind is not one this form takes' };
+    const office = officeOf(buf, budget);
+    if (!office.archive) return office;
+    if (inZip) return { type: null, why: 'it is an archive inside the archive' };
+    // (zipOf is reached only when the field's list names `zip`, which no form can do yet: PLANNED_KINDS)
+    return zip ? zipOf(buf, (b, shared) => sniffFile(b, { inZip: true, budget: shared, accept }), { accept }) : { type: null, why: 'it is an archive, not a document' };
+  }
+  if (starts(buf, OLE)) {
+    // (oleOf is reached only when the field's list names `doc` or `xls`, which no form can do yet: PLANNED_KINDS)
+    if (!accept.includes('doc') && !accept.includes('xls')) return { type: null, why: 'it is an old Office file, which this form does not take' };
+    return oleOf(buf);
+  }
+  // other archives and compressed files (rar, 7z, gzip, bzip2, xz, cab), told apart only to say so plainly
+  if (ascii(buf, 0, 4) === 'Rar!' || starts(buf, [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c]) || starts(buf, [0x1f, 0x8b]) || ascii(buf, 0, 3) === 'BZh' || starts(buf, [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00]) || ascii(buf, 0, 4) === 'MSCF') {
+    return { type: null, why: inZip ? 'it is an archive inside the archive' : 'it is an archive of a kind this form does not take' };
+  }
   // plain text: valid UTF-8 with no control characters (a NUL or an escape code is how a program or binary looks)
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(buf);

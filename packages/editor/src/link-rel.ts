@@ -20,13 +20,22 @@ export const OPTIONS: { id: Option; label: string; why: string }[] = [
 const words = (rel: string | null | undefined) => (rel ?? '').split(/\s+/).filter(Boolean);
 
 /**
+ * An address as a browser reads it: tabs and line breaks dropped anywhere ("java<tab>script:" is "javascript:"), and
+ * control characters and spaces before it.
+ */
+const browserReads = (v: string): string => v.replace(/[\t\n\r]/g, '').replace(/^[\u0000-\u0020]+/, '');
+
+/** A link a writer may type in a rich text box: no script or data addresses, however they are spelled. */
+export const safeHref = (v: string): boolean => !/^(javascript|data|vbscript):/i.test(browserReads(v));
+
+/**
  * The server's rule for a link (content/urls.mjs), checked in the link box at once (QA F11): http, https, mailto or
  * tel, or a relative address. Returns the words to show, or null when the link is fine.
  */
 export function unsafeLink(href: string): string | null {
   const t = href.trim();
   if (!t) return null;
-  const m = /^([a-z][a-z0-9+.-]*):/i.exec(t.replace(/^[\s\u0000-\u001f]+/, ''));
+  const m = /^([a-z][a-z0-9+.-]*):/i.exec(browserReads(t));
   if (!m || ['http', 'https', 'mailto', 'tel'].includes(m[1].toLowerCase())) return null;
   return `Links must start with http, https, mailto or tel, or be relative: ${t}`;
 }

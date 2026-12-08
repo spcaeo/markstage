@@ -31,7 +31,7 @@ export interface Props {
   section?: string;
   /** an author slug (an author file) or a name */
   author?: string;
-  /** the breadcrumbs, the page itself last: [{name, path}] */
+  /** the breadcrumbs, the page itself last: [{name, path}]. Wins over the page's `breadcrumbs` field and the collection's rule; [] means none */
   trail?: { name: string; path: string }[];
   /** the page's sections (a JSON entry's own by default): an FAQ and a video make their structured data */
   sections?: unknown[];

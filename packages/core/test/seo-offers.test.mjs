@@ -1,7 +1,7 @@
 // Service, Offer and OfferCatalog builders (src/seo-offers.mjs) and a collection's `schema` mapping of type Service.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { offerCatalogNode, offerNode, offersOf, serviceNode } from '../src/seo-offers.mjs';
+import { aggregateOfferNode, audienceNode, channelNode, offerCatalogNode, offerNode, offersOf, serviceNode } from '../src/seo-offers.mjs';
 import { resolveSchema, schemaConfigOf } from '../src/seo-schema.mjs';
 
 const abs = (s) => (s.startsWith('/') ? `https://www.example.com${s}` : s);
@@ -83,4 +83,37 @@ test('a mapped provider and name win over the defaults', () => {
   const n = resolveSchema(schema, { data: { heading: 'Own name' }, url: 'https://www.example.com/s/', page: { title: 'T' }, orgId: 'https://www.example.com/#organization' });
   assert.equal(n.name, 'Own name');
   assert.deepEqual(n.provider, { '@type': 'Organization', name: 'Partner Co' });
+});
+
+test('serviceNode: another name, who it is for, a price range and how it is reached', () => {
+  const abs = (p) => (p.startsWith('/') ? `https://www.example.com${p}` : p);
+  const n = serviceNode(
+    {
+      name: 'Website audit',
+      alternateName: ['Site audit', 'Website audit', 'SEO audit'],
+      audience: ['Small businesses', { audienceType: 'Shops', type: 'BusinessAudience' }],
+      offers: { lowPrice: '$499', highPrice: 2500, priceCurrency: 'cad', offerCount: 3 },
+      availableChannel: { name: 'Book online', url: '/book/', phone: '+1 555 010 0100', availableLanguage: ['English', 'French'] },
+    },
+    { absolute: abs },
+  );
+  assert.deepEqual(n.alternateName, ['Site audit', 'SEO audit'], 'the name itself is not repeated');
+  assert.deepEqual(n.audience, [{ '@type': 'Audience', audienceType: 'Small businesses' }, { '@type': 'BusinessAudience', audienceType: 'Shops' }]);
+  assert.deepEqual(n.offers, { '@type': 'AggregateOffer', lowPrice: '499', highPrice: '2500', priceCurrency: 'CAD', offerCount: 3 });
+  assert.deepEqual(n.availableChannel, {
+    '@type': 'ServiceChannel',
+    name: 'Book online',
+    serviceUrl: 'https://www.example.com/book/',
+    servicePhone: { '@type': 'ContactPoint', telephone: '+1 555 010 0100' },
+    availableLanguage: ['English', 'French'],
+  });
+  assert.equal(serviceNode({ name: 'X', alternateName: 'Y', audience: 'Teams' }).alternateName, 'Y', 'one stays one');
+});
+
+test('a price range: a high price under the low one, a count that is not a whole number and a bare currency are left out', () => {
+  assert.deepEqual(aggregateOfferNode({ lowPrice: 500, highPrice: 100, priceCurrency: 'USD', offerCount: 2.5 }), { '@type': 'AggregateOffer', lowPrice: '500', priceCurrency: 'USD' });
+  assert.equal(aggregateOfferNode({ priceCurrency: 'USD' }), null);
+  assert.deepEqual(offerNode({ offerCount: 4 }), { '@type': 'AggregateOffer', offerCount: 4 });
+  assert.equal(channelNode({}), undefined, 'a channel that says nothing is left out');
+  assert.equal(audienceNode(['', null]), undefined);
 });

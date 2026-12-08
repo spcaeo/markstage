@@ -62,7 +62,7 @@ export interface PageEditorHandle extends PageEditor {
 /** A field the page shows, as its element says (data-ms-field / data-ms-kind / data-ms-format). */
 export interface BoundField {
   path: string;
-  kind: 'text' | 'rich' | 'image' | 'link' | 'list';
+  kind: 'text' | 'rich' | 'markdown' | 'image' | 'link' | 'list';
   format?: string;
 }
 
@@ -88,7 +88,7 @@ export interface SectionRect {
 
 export type FromPage =
   | { markstage: 'page:ready'; path: string; fields: BoundField[]; sections: number[] }
-  | { markstage: 'page:edit'; path: string; value: string }
+  | { markstage: 'page:edit'; path: string; value: string; drawn?: boolean }
   | { markstage: 'page:pick'; path: string; kind: BoundField['kind'] }
   | { markstage: 'page:section'; index: number }
   | { markstage: 'page:editing'; on: boolean }

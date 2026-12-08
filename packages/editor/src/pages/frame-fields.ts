@@ -32,6 +32,7 @@ export function frameFieldOk(f: BoundField, root: Field, data: Data, hidden: (pa
   switch (f.kind) {
     case 'text':
     case 'rich':
+    case 'markdown':
       return field.type === 'text' && !NOT_INLINE.has(segs[segs.length - 1]);
     case 'image':
       return field.type === 'image' || (field.type === 'object' && roleOf(field) === 'image');

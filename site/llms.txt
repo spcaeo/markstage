@@ -59,6 +59,7 @@ Tagline: Type it. Ship it. Writers edit with Notion-style blocks ("/" for any bl
 - [Preview render](https://spcaeo.github.io/markstage/docs/api-preview/): How Markstage shows a page with unsaved changes on the site’s own dev server, on an origin of its own, so author HTML never runs with the editor’s session.
 - [Section gallery and “Edit this page”](https://spcaeo.github.io/markstage/docs/api-edit/): Every section type the site’s pages use, drawn by the site’s own components, and an “Edit this page” link on the live site for people signed in to Markstage.
 - [Field types from zod schemas](https://spcaeo.github.io/markstage/docs/api-schema/): Read the site’s own Astro content schemas, so the editor shows dropdowns, every section type and known defaults, and a free command checks each entry.
+- [Built-in sections: lists and prose](https://spcaeo.github.io/markstage/docs/sections/): A list of pages chosen by a query that keeps itself up to date, and long rich text typed on the page: the data, a plain look, or your own markup.
 - [Site settings as a page](https://spcaeo.github.io/markstage/docs/settings-page/): Open the settings file that holds the header, the footer and the pop-ups on a real page of the site, so an editor changes them where they stand.
 
 ## Alternatives

@@ -1,0 +1,155 @@
+---
+// The plain default of the built-in list section (docs/SECTIONS.md): the items of listItems() as cards, or as a list of
+// links (an HTML sitemap). A site that wants its own look draws the items itself; this one is plain on purpose, with
+// classes (ms-list…) and a few custom properties a site can style.
+//   - Filter chips (`chips`): one button per tag, "All" first. Load more (`pageSize`): the first items show, the rest
+//     wait in the page. Both work with a small script and no client framework.
+//   - Without the script (or in the editor's canvas, which draws the page as built), the page looks the same: the
+//     first `pageSize` items and the button. Give `more` (the address of a pre-rendered next page, /blog/page/2/) so
+//     the button is a link that also works without the script.
+import type { ListItem } from './lists.d.ts';
+
+export interface Props {
+  items: ListItem[];
+  /** cards (the default) or links (a plain list of links, for an HTML sitemap) */
+  look?: 'cards' | 'links';
+  /** filter chips by tag */
+  chips?: boolean;
+  /** how many show before "Load more"; all when left out */
+  pageSize?: number;
+  /** the address of the next pre-rendered page, so "Load more" works without the script */
+  more?: string;
+  /** the words of the parts the visitor reads */
+  labels?: { all?: string; more?: string; none?: string };
+  /** the date's language ("en-GB"); the page's language by default */
+  locale?: string;
+  class?: string;
+}
+
+const { items = [], look = 'cards', chips = false, pageSize, more, labels = {}, locale, class: extra } = Astro.props;
+const size = Number.isInteger(pageSize) && pageSize > 0 ? pageSize : items.length;
+const tags = chips ? [...new Map(items.flatMap((i) => i.tags).map((t) => [t.toLowerCase(), t])).values()].sort((a, b) => a.localeCompare(b)) : [];
+const lang = locale ?? Astro.currentLocale ?? 'en';
+const when = (d: string | null) => {
+  if (!d) return null;
+  const t = new Date(d);
+  return Number.isNaN(t.getTime()) ? null : { iso: t.toISOString().slice(0, 10), text: t.toLocaleDateString(lang, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }) };
+};
+const word = { all: labels.all ?? 'All', more: labels.more ?? 'Load more', none: labels.none ?? 'Nothing here yet.' };
+---
+<div class:list={['ms-list', `ms-list--${look}`, extra]} data-ms-list data-page-size={size}>
+  {tags.length > 0 && (
+    <div class="ms-list__chips" role="group" aria-label="Filter by tag">
+      <button type="button" class="ms-list__chip" aria-pressed="true" data-tag="">{word.all}</button>
+      {tags.map((t) => <button type="button" class="ms-list__chip" aria-pressed="false" data-tag={t.toLowerCase()}>{t}</button>)}
+    </div>
+  )}
+  {items.length === 0 ? (
+    <p class="ms-list__none">{word.none}</p>
+  ) : (
+    <ul class="ms-list__items" role="list">
+      {items.map((item, i) => {
+        const date = when(item.date);
+        return (
+          <li class="ms-list__item" data-tags={JSON.stringify(item.tags.map((t) => t.toLowerCase()))} hidden={i >= size}>
+            {look === 'cards' && item.image && <img class="ms-list__image" src={item.image.src} alt="" loading="lazy" decoding="async" />}
+            <a class="ms-list__link" href={item.url}>{item.title}</a>
+            {look === 'cards' && date && <time class="ms-list__date" datetime={date.iso}>{date.text}</time>}
+            {look === 'cards' && item.excerpt && <p class="ms-list__excerpt">{item.excerpt}</p>}
+          </li>
+        );
+      })}
+    </ul>
+  )}
+  {items.length > size && (more ? <a class="ms-list__more" href={more}>{word.more}</a> : <button type="button" class="ms-list__more">{word.more}</button>)}
+</div>
+
+<script>
+  // Load more and the chips, for every list on the page. The items are all in the page already: this only shows and
+  // hides them, so nothing is fetched and the page works the same in every browser that runs it.
+  for (const list of document.querySelectorAll<HTMLElement>('[data-ms-list]')) {
+    const items = [...list.querySelectorAll<HTMLElement>('.ms-list__item')];
+    const more = list.querySelector<HTMLElement>('.ms-list__more');
+    const step = Number(list.dataset.pageSize) || items.length;
+    let shown = step;
+    let tag = '';
+    const draw = () => {
+      const fits = items.filter((li) => !tag || (JSON.parse(li.dataset.tags || '[]') as string[]).includes(tag));
+      for (const li of items) li.hidden = true;
+      fits.slice(0, shown).forEach((li) => (li.hidden = false));
+      if (more) more.hidden = fits.length <= shown;
+    };
+    more?.addEventListener('click', (e) => {
+      e.preventDefault();
+      shown += step;
+      draw();
+    });
+    for (const chip of list.querySelectorAll<HTMLButtonElement>('.ms-list__chip')) {
+      chip.addEventListener('click', () => {
+        tag = chip.dataset.tag ?? '';
+        shown = step;
+        for (const c of list.querySelectorAll('.ms-list__chip')) c.setAttribute('aria-pressed', String(c === chip));
+        draw();
+      });
+    }
+  }
+</script>
+
+<style>
+  .ms-list__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-block-end: 1rem;
+  }
+  .ms-list__chip {
+    font: inherit;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .ms-list__chip[aria-pressed='true'] {
+    background: var(--ms-list-accent, currentColor);
+    color: var(--ms-list-on-accent, Canvas);
+  }
+  .ms-list__items {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--ms-list-gap, 1.5rem);
+  }
+  .ms-list--cards .ms-list__items {
+    grid-template-columns: repeat(auto-fill, minmax(var(--ms-list-card, 16rem), 1fr));
+  }
+  .ms-list--links .ms-list__items {
+    gap: 0.25rem;
+  }
+  .ms-list__item {
+    display: grid;
+    gap: 0.25rem;
+    align-content: start;
+  }
+  .ms-list__item[hidden] {
+    display: none;
+  }
+  .ms-list__image {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+  }
+  .ms-list__excerpt {
+    margin: 0;
+  }
+  .ms-list__more {
+    margin-block-start: 1.5rem;
+    font: inherit;
+  }
+  .ms-list__more[hidden] {
+    display: none;
+  }
+</style>

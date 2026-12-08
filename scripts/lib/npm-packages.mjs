@@ -18,10 +18,13 @@ const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
  */
 export const BUDGET = {
   // core raised for the head kit's dates, offers, organization parts and HTML-to-text helper (src/dates.mjs, seo-offers.mjs, head-org-parts.mjs, html-text.mjs)
-  core: { files: 70, unpacked: 520_000, packed: 165_000 },
+  // and raised again for the MDX FAQ reader, the breadcrumb setting and the editor-only pages (src/mdx-faq.mjs, markdown/plain.mjs, breadcrumbs.mjs, editor-only.mjs)
+  // and again for the components setting (rich text in MDX props) and the list section (src/components-config.mjs, lists.mjs)
+  core: { files: 80, unpacked: 560_000, packed: 180_000 },
   editor: { files: 450, unpacked: 3_300_000, packed: 1_000_000 },
   // astro raised for the head component (src/seo/), the sitemap and redirects steps, the token check and the release line
-  astro: { files: 70, unpacked: 330_000, packed: 105_000 },
+  // and again for the MDX FAQ node, the breadcrumb trail and the editor-only step (src/seo/mdx-faq.mjs, src/seo/trail.mjs, src/head/editor-only.mjs)
+  astro: { files: 76, unpacked: 355_000, packed: 115_000 },
   server: { files: 250, unpacked: 2_300_000, packed: 750_000 },
 };
 

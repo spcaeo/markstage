@@ -80,6 +80,11 @@ export function importedNames(source: string): string[];
 /** The code of an MDX node without its literal values, or null. */
 export function mdxCodeOf(node: DocNode): string | null;
 export const LITERAL_KINDS: Set<string>;
+/** The site config's `components`: {<component>: {rich: ["body", "items.a"]}}, the settings that hold rich text (docs/MDX.md). */
+export type ComponentsConfig = Record<string, { rich: string[] }>;
+export function componentsConfigOf(raw: unknown, fail?: (message: string) => never): ComponentsConfig;
+/** Which parts of a component's settings hold rich text: whole settings, and the fields of a list's items or a group. */
+export function richOf(components: ComponentsConfig | null | undefined, name: string | null | undefined): { whole: Set<string>; fields: Map<string, Set<string>> };
 export const MDX_TYPES: string[];
 
 export function readFrontmatter(text: string): Record<string, any>;

@@ -1,6 +1,6 @@
 // The words and the settings model of MDX components (no DOM, so tests run it in Node): what a card says, which
 // settings a writer may change and how, and the guard that keeps the imports and exports as they are.
-import { importedNames } from '@markstage/core';
+import { importedNames, type richOf } from '@markstage/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 
 export type Prop = { name: string | null; kind: 'string' | 'number' | 'boolean' | 'json' | 'expression' | 'spread'; value: unknown };
@@ -34,11 +34,12 @@ export function codeWords(kind: string, source: string): string {
 
 /** One setting in the side panel: a text box, a number, an on/off switch, a list or group of fields, or code shown as written. */
 export type PropField =
-  | { index: number; label: string; control: 'text' | 'number'; value: string }
+  /** `rich`: the text is Markdown, edited with the small rich-text editor (docs/MDX.md "Rich text in a setting") */
+  | { index: number; label: string; control: 'text' | 'number'; value: string; rich?: boolean }
   | { index: number; label: string; control: 'switch'; value: boolean }
   | { index: number; label: string; control: 'code'; value: string; hint: string }
-  | { index: number; label: string; control: 'list'; value: string; shape: JsonShape; rows: Row[]; noun: string }
-  | { index: number; label: string; control: 'group'; value: string; shape: JsonShape; rows: Row[] };
+  | { index: number; label: string; control: 'list'; value: string; shape: JsonShape; rows: Row[]; noun: string; rich: string[] }
+  | { index: number; label: string; control: 'group'; value: string; shape: JsonShape; rows: Row[]; rich: string[] };
 
 // ---- lists and groups of data (docs/MDX.md "Lists and groups") --------------------------------------------------
 // A `json` setting is a list or an object of plain data. The panel edits it as text boxes: a list of objects is a row
@@ -163,30 +164,43 @@ export function nounOf(name: string | null): string {
   return n.replace(/s$/, '') || 'item';
 }
 
+/** Which settings of a component hold rich text (core richOf: from the site config `components`). */
+export type RichSpec = ReturnType<typeof richOf>;
+
+/** The columns of a list or group setting `name` that hold Markdown: its declared fields (a list of words: the setting itself). */
+function richColumns(name: string | null, shape: JsonShape, rich?: RichSpec): string[] {
+  if (!rich || !name) return [];
+  const keys = shape.shape === 'words' ? (rich.whole.has(name) ? [WORD] : []) : [...(rich.fields.get(name) ?? [])];
+  return keys.filter((k) => shape.columns.some((c) => c.key === k && c.cell === 'text'));
+}
+
 /** The settings of a component, in the order written. `fixed`: the props could not be placed again, all read-only. */
-export function propFields(props: Prop[], fixed = false): PropField[] {
+export function propFields(props: Prop[], fixed = false, rich?: RichSpec): PropField[] {
   return props.map((p, index) => {
     const label = p.name ?? 'Spread';
     const shape = p.kind === 'json' && !fixed ? jsonShape(p.value) : null;
     if (shape) {
       const rows = rowsOf(p.value, shape);
-      if (shape.shape === 'group') return { index, label, control: 'group', value: JSON.stringify(p.value), shape, rows };
-      return { index, label, control: 'list', value: JSON.stringify(p.value), shape, rows, noun: nounOf(p.name) };
+      const richKeys = richColumns(p.name, shape, rich);
+      if (shape.shape === 'group') return { index, label, control: 'group', value: JSON.stringify(p.value), shape, rows, rich: richKeys };
+      return { index, label, control: 'list', value: JSON.stringify(p.value), shape, rows, noun: nounOf(p.name), rich: richKeys };
     }
     if (fixed || p.kind === 'expression' || p.kind === 'spread' || p.kind === 'json') {
       const value = p.kind === 'expression' || p.kind === 'spread' ? `{${String(p.value)}}` : p.kind === 'json' ? `{${JSON.stringify(p.value)}}` : propText(p);
       return { index, label, control: 'code', value, hint: fixed ? 'Kept as written here. Change it in Source mode.' : 'Code: kept as written. Change it in Source mode.' };
     }
     if (p.kind === 'boolean') return { index, label, control: 'switch', value: p.value === true };
-    return { index, label, control: p.kind === 'number' ? 'number' : 'text', value: String(p.value ?? '') };
+    const isRich = p.kind === 'string' && !!p.name && !!rich?.whole.has(p.name);
+    return { index, label, control: p.kind === 'number' ? 'number' : 'text', value: String(p.value ?? ''), ...(isRich ? { rich: true } : {}) };
   });
 }
 
 /**
  * The props with setting `i` changed to what the writer typed, or null when it is not a value it can take (a
- * number that is not one, or a setting that is code): nothing is written then.
+ * number that is not one, or a setting that is code): nothing is written then. `multiline`: a rich-text setting keeps
+ * its line breaks (paragraphs); any other text setting is one line.
  */
-export function withProp(props: Prop[], i: number, typed: string | boolean): Prop[] | null {
+export function withProp(props: Prop[], i: number, typed: string | boolean, multiline = false): Prop[] | null {
   const p = props[i];
   if (!p) return null;
   let value: unknown;
@@ -195,7 +209,7 @@ export function withProp(props: Prop[], i: number, typed: string | boolean): Pro
     const t = String(typed).trim();
     if (t === '' || !Number.isFinite(Number(t))) return null;
     value = Number(t);
-  } else if (p.kind === 'string') value = String(typed).replace(/[\r\n]+/g, ' ');
+  } else if (p.kind === 'string') value = multiline ? String(typed) : String(typed).replace(/[\r\n]+/g, ' ');
   else return null;
   return props.map((q, k) => (k === i ? { ...q, value } : q));
 }

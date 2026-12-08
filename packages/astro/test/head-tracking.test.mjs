@@ -12,7 +12,8 @@ import { trackingTags } from '../src/head/tracking.mjs';
 
 // fake IDs of the right shape (example values from core TRACKERS)
 const IDS = { gtm: 'GTM-ABC1234', ga4: 'G-ABC123DEF4', ahrefs: 'a1B2c3D4e5F6g7H8i9J0kL', skald: 'www.example.com', plausible: 'example.com' };
-const only = (k, extra = {}) => ({ [k]: IDS[k], ...extra });
+const ADS = 'AW-123456789';
+const only = (k, extra = {}) => ({ [k]: IDS[k] ?? ADS, ...extra });
 const GOOGLE = 'https://www.googletagmanager.com';
 
 const scriptText = (head) => head.replace(/^<script data-markstage-head>/, '').replace(/<\/script>$/, '');
@@ -31,15 +32,19 @@ test('each tool alone: its script, its ID, its origins, and nothing of the other
     ahrefs: "https://analytics.ahrefs.com/analytics.js','data-key',\"a1B2c3D4e5F6g7H8i9J0kL\"",
     skald: "https://app.skaldanalytics.com/traffic-js/skald.js','data-site',\"www.example.com\"",
     plausible: "https://plausible.io/js/script.js','data-domain',\"example.com\"",
+    ads: '"AW-123456789"',
   };
-  const origin = { gtm: GOOGLE, ga4: GOOGLE, ahrefs: 'https://analytics.ahrefs.com', skald: 'https://app.skaldanalytics.com', plausible: 'https://plausible.io' };
+  const origin = { gtm: GOOGLE, ga4: GOOGLE, ads: GOOGLE, ahrefs: 'https://analytics.ahrefs.com', skald: 'https://app.skaldanalytics.com', plausible: 'https://plausible.io' };
   for (const k of Object.keys(TRACKERS)) {
     const t = trackingTags(only(k));
     assert.deepEqual(t.tools, [k], k);
     assert.match(t.head, /^<script data-markstage-head>.*<\/script>$/s, k);
     assert.ok(t.head.includes(urls[k]), `${k}: ${t.head}`);
-    for (const other of Object.keys(TRACKERS)) if (other !== k) assert.ok(!t.head.includes(urls[other].split("'")[0]), `${k} carries ${other}`);
-    assert.deepEqual(t.csp.scriptOrigins, [origin[k]], k);
+    // (Google Ads and GA4 both load the gtag: that part is theirs to share)
+    const shared = (a, b) => [a, b].includes('ads') && [a, b].includes('ga4');
+    for (const other of Object.keys(TRACKERS)) if (other !== k && !shared(k, other)) assert.ok(!t.head.includes(urls[other].split("'")[0]), `${k} carries ${other}`);
+    if (k === 'ads') assert.equal(t.csp.scriptOrigins[0], GOOGLE);
+    else assert.deepEqual(t.csp.scriptOrigins, [origin[k]], k);
     assert.ok(t.csp.connectOrigins.includes(origin[k]), k);
     assert.equal(t.bodyStart !== '', k === 'gtm', `${k}: the <noscript> frame is Tag Manager's only`);
     new Function(scriptText(t.head)); // valid JavaScript
@@ -58,6 +63,42 @@ test('Tag Manager: <noscript> frame with no style attribute; waits for the first
   assert.ok(now.head.includes('gtm();}'), 'started in the loader itself');
   assert.ok(!now.head.includes('pointerdown') && !now.head.includes('3500'));
   assert.equal(trackingTags(only('gtm', { gtmLoad: 'whenever' })).head, wait.head, 'an unknown mode falls back to the default');
+});
+
+test('Google Ads: the gtag with the AW- ID; on the conversion’s pages the conversion event; gtag.js once with GA4', () => {
+  const alone = trackingTags({ ads: ADS });
+  const code = scriptText(alone.head);
+  assert.ok(code.includes(`${GOOGLE}/gtag/js?id='+"${ADS}"`) && code.includes(`w.gtag('config',"${ADS}")`));
+  assert.ok(!code.includes('conversion'), 'no label and pages: no conversion');
+  const conv = trackingTags({ ads: ADS, adsLabel: 'AbC-D_efG-h12', adsPages: ['/thank-you/', '/booked'] });
+  assert.ok(scriptText(conv.head).includes(`["/thank-you/","/booked"]`));
+  assert.ok(scriptText(conv.head).includes(`w.gtag('event','conversion',{send_to:"${ADS}/AbC-D_efG-h12"})`));
+  // run the loader on a page: the event goes only on the conversion's pages, with or without the last slash
+  const run = (pathname) => {
+    const calls = [];
+    const w = { dataLayer: { push: (a) => calls.push([...a]) }, location: { pathname }, addEventListener() {} };
+    const d = { prerendering: false, createElement: () => ({ setAttribute() {} }), head: { appendChild() {} } };
+    new Function('window', 'document', scriptText(conv.head).replace(/\(window,document\);$/, '(window,document);'))(w, d);
+    return calls.filter((c) => c[0] === 'event').map((c) => c[2].send_to);
+  };
+  assert.deepEqual(run('/thank-you/'), [`${ADS}/AbC-D_efG-h12`]);
+  assert.deepEqual(run('/thank-you'), [`${ADS}/AbC-D_efG-h12`]);
+  assert.deepEqual(run('/booked/'), [`${ADS}/AbC-D_efG-h12`]);
+  assert.deepEqual(run('/'), []);
+  assert.deepEqual(run('/thank-you/more/'), []);
+  // with GA4 the gtag is loaded once, and configured for both
+  const both = scriptText(trackingTags({ ga4: IDS.ga4, ads: ADS }).head);
+  assert.equal(both.split('/gtag/js?id=').length - 1, 1);
+  assert.equal(both.split("w.gtag('js'").length - 1, 1);
+  assert.ok(both.includes(`w.gtag('config',"${ADS}")`) && both.includes(`w.gtag('config',"${IDS.ga4}")`));
+  // what a strict policy must allow for the conversion
+  // (Google's CSP guide for an Ads conversion: these script origins, and frames from the tag's own origin only)
+  assert.deepEqual(alone.csp.scriptOrigins, [GOOGLE, 'https://www.googleadservices.com', 'https://www.google.com']);
+  assert.deepEqual(alone.csp.frameOrigins, [GOOGLE]);
+  assert.ok(alone.csp.connectOrigins.includes('https://googleads.g.doubleclick.net') && alone.csp.imgOrigins.includes('https://pagead2.googlesyndication.com'));
+  // a label or a page that does not fit never reaches the script
+  const evil = scriptText(trackingTags({ ads: ADS, adsLabel: '"></script><x>', adsPages: ['/ok/', 'javascript:alert(1)', '/a"b'] }).head);
+  assert.ok(!evil.includes('conversion') && !evil.includes('javascript') && !evil.includes('</script'));
 });
 
 test('all tools together: one script, every origin once, in a fixed order', () => {

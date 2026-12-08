@@ -4,7 +4,8 @@
 // was without Markstage.
 //
 // data-ms-field is the field's path in the entry (dotted, array items by index: "sections.3.value.heading");
-// data-ms-kind says how it is edited: text and rich (HTML) inline on the page, image / link / list in the panel.
+// data-ms-kind says how it is edited: text, rich (HTML) and markdown (a value kept as Markdown, drawn as HTML) inline on
+// the page, image / link / list in the panel.
 // An element that shows the value reformatted (a date written out) adds data-ms-format="date", and the editor
 // edits that value in the panel instead. data-ms-section marks a page section's outer element (the outline).
 //
@@ -22,10 +23,10 @@
 //                      <h2 class="title" {...b('heading')} set:html={section.heading} />
 //                      <ul class="items" {...b('items', 'list')}>…<li class="item" {...b(`items.${i}.title`)}>…</ul>
 
-/** @typedef {'text' | 'rich' | 'image' | 'link' | 'list'} BindKind */
+/** @typedef {'text' | 'rich' | 'markdown' | 'image' | 'link' | 'list'} BindKind */
 /** @typedef {{ 'data-ms-field'?: string, 'data-ms-kind'?: BindKind }} Binding */
 
-export const KINDS = Object.freeze(['text', 'rich', 'image', 'link', 'list']);
+export const KINDS = Object.freeze(['text', 'rich', 'markdown', 'image', 'link', 'list']);
 
 /** True when the page is built for the editor. */
 export function editing() {

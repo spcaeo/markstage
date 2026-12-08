@@ -291,7 +291,7 @@ You need **Node.js 22.13 or newer** and **git**; to add it to your own site, the
 **Not on npm yet: install from a clone.** The `@markstage/*` packages are not published to npm, so each way below
 starts from a clone of this repository.
 
-**Install from npm (on npm from 0.8.0).** Once 0.8.0 is out, a site needs no clone:
+**Install from npm (on npm from 0.9.0).** Once 0.9.0 is out, a site needs no clone:
 
 ```sh
 npm install @markstage/astro                  # the editor, in astro dev
@@ -686,7 +686,18 @@ Shipped in 0.7.0:
   script or reach the page they are put in; phone numbers with a country; one form with variants; and
   `@markstage/astro/forms`, a small browser script for every form ([docs/API-INBOX.md](docs/API-INBOX.md)).
 
-Being built now, for 0.8.0:
+Shipped in 0.8.0:
+
+- **Sections and settings.** A built-in list section and prose section ([docs/SECTIONS.md](docs/SECTIONS.md)), rich
+  text in an MDX component's settings, and named checks for a form's text fields.
+- **Search and tracking.** FAQ structured data from MDX components, breadcrumbs for pages that show none, editor-only
+  pages, `data-md-skip` for the Markdown copy, richer Organization and service data, and Google Ads in Site settings.
+- **Bringing content in.** Converter rules with real selectors, computed props, variants, nested components and link
+  rules ([docs/IMPORT.md](docs/IMPORT.md)).
+- **Safer uploads.** Word files sent through a form are read part by part as Word reads them, so a hidden command or
+  a fetch from another address is refused.
+
+Being built now, for 0.9.0:
 
 - **Packages on npm**, so a site installs `@markstage/astro` and `@markstage/server` without a clone. The packages
   are ready: each ships only what runs (checked on every push), and CI installs them from their tarballs in a new

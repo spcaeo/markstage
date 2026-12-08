@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>List and Prose Sections for Astro Pages in Markstage</title>
+    <meta name="description" content="A list of pages chosen by a query that keeps itself up to date, and long rich text typed on the page: the data, a plain look, or your own markup." />
+    <link rel="canonical" href="https://spcaeo.github.io/markstage/docs/sections/" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e1a0b" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Markstage" />
+    <meta property="og:title" content="List and Prose Sections for Astro Pages in Markstage" />
+    <meta property="og:description" content="A list of pages chosen by a query that keeps itself up to date, and long rich text typed on the page: the data, a plain look, or your own markup." />
+    <meta property="og:url" content="https://spcaeo.github.io/markstage/docs/sections/" />
+    <meta property="og:image" content="https://spcaeo.github.io/markstage/og/docs.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Markstage documentation: set up, write, deploy and run the editor." />
+    <meta property="og:locale" content="en_US" />
+    <meta property="article:modified_time" content="2026-11-03" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="List and Prose Sections for Astro Pages in Markstage" />
+    <meta name="twitter:description" content="A list of pages chosen by a query that keeps itself up to date, and long rich text typed on the page: the data, a plain look, or your own markup." />
+    <meta name="twitter:image" content="https://spcaeo.github.io/markstage/og/docs.png" />
+    <meta name="twitter:image:alt" content="Markstage documentation: set up, write, deploy and run the editor." />
+    <link rel="icon" href="../../favicon.ico" sizes="32x32" />
+    <link rel="icon" href="../../icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../../apple-touch-icon.png" />
+    <link rel="alternate" type="text/plain" title="Markstage for AI assistants" href="../../llms.txt" />
+    <link rel="preload" href="../../fonts/figtree.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="../../fonts/bricolage-grotesque-800.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="../../styles.css" />
+
+    <script src="../../enhance.js" defer></script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://spcaeo.github.io/markstage/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Docs",
+          "item": "https://spcaeo.github.io/markstage/docs/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Built-in sections: lists and prose",
+          "item": "https://spcaeo.github.io/markstage/docs/sections/"
+        }
+      ]
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "TechArticle",
+      "headline": "List and Prose Sections for Astro Pages in Markstage",
+      "description": "A list of pages chosen by a query that keeps itself up to date, and long rich text typed on the page: the data, a plain look, or your own markup.",
+      "url": "https://spcaeo.github.io/markstage/docs/sections/",
+      "inLanguage": "en",
+      "dateModified": "2026-11-03",
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "Markstage",
+        "url": "https://spcaeo.github.io/markstage/"
+      },
+      "about": {
+        "@type": "SoftwareApplication",
+        "name": "Markstage",
+        "url": "https://spcaeo.github.io/markstage/"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Space-O Technologies",
+        "url": "https://www.spaceo.ca",
+        "email": "rp@spaceo.ca",
+        "founder": {
+          "@type": "Person",
+          "name": "Rakesh Patel"
+        }
+      }
+    }
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="topbar">
+      <div class="wrap topbar-row">
+        <a class="brand" href="../../" aria-label="Markstage, home"><svg class="logo" viewBox="0 0 32 32" width="40" height="40" aria-hidden="true" focusable="false"><rect class="lt" width="32" height="32" rx="9"/><path class="ls" fill="none" stroke-width="4.2" stroke-linecap="round" d="M8.6 23.75 15.9 8.25"/><rect class="lc" x="21" y="8" width="4" height="16" rx="1.4"/></svg><span class="brand-text"><span class="brand-name">markstage</span><span class="brand-tag">Type it. Ship it.</span></span></a>
+        <nav id="main-nav" class="main-nav" aria-label="Main">
+          <a href="../../features/">Features</a>
+          <a href="../../ai/">AI &amp; MCP</a>
+          <a href="../../compare/">Compare</a>
+          <a href="../../showcase/">Showcase</a>
+          <a href="../../docs/" aria-current="page">Docs</a>
+        </nav>
+        <div class="topbar-end">
+          <a class="gh-btn" href="https://github.com/spcaeo/markstage" target="_blank" rel="noopener" aria-label="Star Markstage on GitHub"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg><span>Star<span class="gh-long"> on GitHub</span></span><span class="gh-count" data-repo="spcaeo/markstage"></span></a>
+          <button type="button" class="menu-btn" aria-expanded="false" aria-controls="main-nav" aria-label="Menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="wrap doc-layout">
+      <aside class="docs-nav" aria-label="Docs topics"><div class="docs-group"><p class="docs-group-title">Guides</p><ul><li><a href="../../docs/writing/">Writing with Markstage</a></li><li><a href="../../docs/config/">markstage.config: every key</a></li><li><a href="../../docs/head-kit/">Markdown for AI tools, feeds and tracking</a></li><li><a href="../../docs/redirects/">Redirects: a built-in store and import</a></li><li><a href="../../docs/design-tokens/">Design tokens: the check that keeps the pickers honest</a></li><li><a href="../../docs/deploy/">Deploying Markstage</a></li><li><a href="../../docs/scaling/">Several server processes on one data dir</a></li><li><a href="../../docs/docker/">Markstage with Docker</a></li><li><a href="../../docs/starter/">The starter site</a></li><li><a href="../../docs/import/">Importing a site from WordPress, Ghost or Prismic</a></li><li><a href="../../docs/operations/">Running a site, task by task</a></li><li><a href="../../docs/canvas-fidelity/">The canvas and the real page</a></li><li><a href="../../docs/environments/">Environments: local, staging, production</a></li><li><a href="../../docs/security/">Markstage server: security</a></li></ul></div><div class="docs-group"><p class="docs-group-title">API and integrations</p><ul><li><a href="../../docs/api/">Markstage API (contract)</a></li><li><a href="../../docs/mdx/">Editing MDX</a></li><li><a href="../../docs/api-mcp/">The MCP server: AI agents</a></li><li><a href="../../docs/api-ai/">AI suggestions</a></li><li><a href="../../docs/api-library/">The Library</a></li><li><a href="../../docs/api-releases/">Releases and share links</a></li><li><a href="../../docs/api-env/">Environments API</a></li><li><a href="../../docs/api-links/">Topics and internal links</a></li><li><a href="../../docs/api-page-types/">Page frames and page types</a></li><li><a href="../../docs/api-authors/">Authors</a></li><li><a href="../../docs/api-roles/">Custom roles</a></li><li><a href="../../docs/api-permissions/">Permissions</a></li><li><a href="../../docs/api-sso/">Single sign-on (OpenID Connect)</a></li><li><a href="../../docs/api-webhooks/">Webhooks</a></li><li><a href="../../docs/api-import/">Importing entries and media</a></li><li><a href="../../docs/api-inbox/">Forms, messages and alerts</a></li><li><a href="../../docs/api-translations/">Translation status</a></li><li><a href="../../docs/api-integrations/">Integration fields</a></li><li><a href="../../docs/api-preview/">Preview render</a></li><li><a href="../../docs/api-edit/">Section gallery and “Edit this page”</a></li><li><a href="../../docs/api-schema/">Field types from zod schemas</a></li><li><a href="../../docs/sections/" aria-current="page">Built-in sections: lists and prose</a></li><li><a href="../../docs/settings-page/">Site settings as a page</a></li></ul></div></aside>
+      <article class="doc">
+        <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Home</a></li><li><a href="../../docs/">Docs</a></li><li aria-current="page">Built-in sections: lists and prose</li></ol></nav>
+        <h1>Built-in sections: lists and prose</h1>
+        <p class="lead left">A list of pages chosen by a query that keeps itself up to date, and long rich text typed on the page: the data, a plain look, or your own markup.</p>
+        <div class="prose">
+<p>Most sites need the same two sections on their JSON pages (pages made of sections): a list of other pages (the newest
+articles, the pages under a hub, an HTML sitemap) and a long piece of text (a legal page, an about story). Markstage
+gives both. It gives the data and a plain default look; the site keeps its own markup and styles.</p>
+<h2 id="the-list-section">The list section</h2>
+<p>A list is chosen by a query, not by hand. A new article is in every list it belongs to the next time the site is built,
+and nobody has to edit the list.</p>
+<h3 id="on-a-page">On a page</h3>
+<pre data-lang="astro"><code class="language-astro">---
+import List from '@markstage/astro/List.astro';
+import { listItems } from '@markstage/astro/lists';
+
+// the newest six articles tagged &quot;news&quot;
+const items = await listItems({ collection: 'posts', tag: 'news', limit: 6 }, { here: Astro.url.pathname });
+---
+&lt;List items={items} chips pageSize={6} /&gt;</code></pre>
+<p><code>listItems(query, { here })</code> reads the site's content files at build time. <code>here</code> is the page's own address, used when
+the query says <code>pathPrefix: '{here}'</code>.</p>
+<h3 id="the-query">The query</h3>
+<p>Every filter takes one value or a list of values (any of them). Filters given together must all hold.</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Key</th><th scope="col">What it does</th></tr></thead><tbody><tr><td><code>collection</code></td><td>Only entries of these collections (their ids in the site config).</td></tr><tr><td><code>pageType</code></td><td>Only entries of these page types (docs/API-PAGE-TYPES.md).</td></tr><tr><td><code>pathPrefix</code></td><td>Only pages whose address starts with this path (<code>/blog/</code>), or <code>'{here}'</code> for the page the list is on.</td></tr><tr><td><code>depth</code></td><td>With <code>pathPrefix</code>: at most this many levels below it. <code>1</code> lists only the pages directly under it (a hub's children).</td></tr><tr><td><code>author</code></td><td>Only entries by these authors (their slugs; co-authors count).</td></tr><tr><td><code>section</code></td><td>Only entries in these groups (what a collection's <code>group</code> says, the name the editor's search uses).</td></tr><tr><td><code>tag</code></td><td>Only entries with one of these tags.</td></tr><tr><td><code>where</code></td><td><code>{&lt;data key&gt;: value or [values]}</code>: any key of the entries' data, dotted for one inside another (<code>{ 'topic': 'guides' }</code>). All must hold.</td></tr><tr><td><code>sort</code></td><td><code>'date'</code> (the default), <code>'title'</code>, or a key of the entries' data (<code>'order'</code>).</td></tr><tr><td><code>direction</code></td><td><code>'desc'</code> (the default for dates: newest first) or <code>'asc'</code> (the default for everything else).</td></tr><tr><td><code>limit</code></td><td>At most this many, from 1 to 1000.</td></tr><tr><td><code>noindex</code></td><td><code>true</code> also lists pages marked noindex. They are left out by default.</td></tr></tbody></table></div>
+<p>A query that is not right (a collection that does not exist, a limit of 0) stops the build with a plain message.</p>
+<h3 id="what-is-never-listed">What is never listed</h3>
+<p>Only live entries are listed, by the same rule as the head kit (docs/HEAD-KIT.md): not drafts, not protected entries,
+not entries scheduled for later (<code>publishAt</code> after the build time). An entry without a page of its own is never
+listed. The Markstage preview lists everything, so an editor sees a draft where it will appear.</p>
+<h3 id="the-data-contract">The data contract</h3>
+<p>Each item is:</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Key</th><th scope="col">Value</th></tr></thead><tbody><tr><td><code>collection</code>, <code>id</code></td><td>Where the entry lives.</td></tr><tr><td><code>title</code></td><td>The entry's title (its id when it has none).</td></tr><tr><td><code>url</code></td><td>The page's address, a site path.</td></tr><tr><td><code>date</code>, <code>modified</code></td><td>ISO dates, or <code>null</code>.</td></tr><tr><td><code>excerpt</code></td><td>The entry's excerpt, else its SEO description, else empty.</td></tr><tr><td><code>image</code></td><td><code>{ src, alt }</code> from the collection's <code>fields.image</code>, else its first picture setting, else <code>null</code>.</td></tr><tr><td><code>author</code>, <code>authors</code></td><td>The first author's slug, and all of them.</td></tr><tr><td><code>tags</code></td><td>The entry's tags.</td></tr><tr><td><code>section</code></td><td>The collection's group for the entry, or <code>null</code>.</td></tr><tr><td><code>pageType</code></td><td>Its page type's id, or <code>null</code>.</td></tr><tr><td><code>data</code></td><td>The entry's own data, for anything else the card needs.</td></tr></tbody></table></div>
+<p>The types are in <code>@markstage/astro/lists</code> (<code>ListItem</code>, <code>ListQuery</code>).</p>
+<h3 id="the-sites-own-cards">The site's own cards</h3>
+<p>The site owns the card markup. Draw the items yourself when the plain look is not yours:</p>
+<pre data-lang="astro"><code class="language-astro">{items.map((item) =&gt; (
+  &lt;article class=&quot;card&quot;&gt;
+    {item.image &amp;&amp; &lt;img src={item.image.src} alt={item.image.alt} /&gt;}
+    &lt;a href={item.url}&gt;{item.title}&lt;/a&gt;
+    &lt;p&gt;{item.excerpt}&lt;/p&gt;
+  &lt;/article&gt;
+))}</code></pre>
+<h3 id="the-plain-default-list-astro">The plain default: List.astro</h3>
+<div class="table-wrap"><table><thead><tr><th scope="col">Prop</th><th scope="col">What it does</th></tr></thead><tbody><tr><td><code>items</code></td><td>The items from <code>listItems</code>.</td></tr><tr><td><code>look</code></td><td><code>'cards'</code> (the default: picture, title, date and excerpt) or <code>'links'</code> (a plain list of links, for an HTML sitemap).</td></tr><tr><td><code>chips</code></td><td>Filter chips by tag above the list: &quot;All&quot; first, then one per tag.</td></tr><tr><td><code>pageSize</code></td><td>How many show at first. The rest are in the page, hidden, behind a &quot;Load more&quot; button.</td></tr><tr><td><code>more</code></td><td>The address of a pre-rendered next page (<code>/blog/page/2/</code>), so &quot;Load more&quot; is a link that works without the script.</td></tr><tr><td><code>labels</code></td><td>The words the visitor reads: <code>{ all, more, none }</code>.</td></tr><tr><td><code>locale</code></td><td>The date's language. The page's language by default.</td></tr><tr><td><code>class</code></td><td>A class of the site's own on the outer element.</td></tr></tbody></table></div>
+<p>The chips and &quot;Load more&quot; are progressive enhancement: a small script (under 4 KB, no client framework) shows and hides
+items that are already in the page. Without the script, the page shows the first items and the button, and the button
+is a link when <code>more</code> is given. The editor's canvas draws the page as built, so it looks the same as the live page.</p>
+<p>The look is plain on purpose. Style it with the classes (<code>ms-list</code>, <code>ms-list__item</code>, <code>ms-list__link</code>, <code>ms-list__chip</code>,
+<code>ms-list__more</code> and so on) and the custom properties <code>--ms-list-gap</code> (the space between items), <code>--ms-list-card</code> (a
+card's narrowest width), <code>--ms-list-accent</code> and <code>--ms-list-on-accent</code> (a pressed chip's colours).</p>
+<h3 id="in-the-editor-dropdowns-of-the-real-choices">In the editor: dropdowns of the real choices</h3>
+<p>Tell Markstage which section kinds of your JSON pages are lists:</p>
+<pre data-lang="js"><code class="language-js">// markstage.config.mjs
+export default defineConfig({
+  lists: { kinds: ['list'] },
+});</code></pre>
+<p>In a section of those kinds, the fields named <code>collection</code>, <code>pageType</code>, <code>author</code>, <code>section</code> and <code>tag</code> become dropdowns
+of what the content really has: the collections with a page of their own, the page types, the authors, the groups and
+the tags in use. &quot;Any&quot; comes first and leaves the filter out. The other fields of the section (a heading, a limit) stay
+as they are. The section's component reads its fields and calls <code>listItems</code> with them:</p>
+<pre data-lang="astro"><code class="language-astro">---
+import List from '@markstage/astro/List.astro';
+import { listItems } from '@markstage/astro/lists';
+const { section } = Astro.props;
+const items = await listItems(
+  { collection: section.collection || undefined, author: section.author || undefined, tag: section.tag || undefined, limit: section.limit },
+  { here: Astro.url.pathname },
+);
+---
+&lt;List items={items} look={section.look} /&gt;</code></pre>
+<h2 id="the-prose-section">The prose section</h2>
+<p>A heading and a long rich text. The text is kept in the page's JSON as Markdown (the default) or as HTML, and an editor
+types it on the page itself, with bold, italic, links, lists and headings, as in an article's body.</p>
+<pre data-lang="astro"><code class="language-astro">---
+import Prose from '@markstage/astro/Prose.astro';
+const { section, b } = Astro.props;   // b: the section's binder, sectionBinder(i) from @markstage/astro/bind
+---
+&lt;Prose section={section} b={b} class=&quot;prose&quot; /&gt;</code></pre>
+<div class="table-wrap"><table><thead><tr><th scope="col">Prop</th><th scope="col">What it does</th></tr></thead><tbody><tr><td><code>section</code></td><td>The section's value: <code>{ heading?, body, format? }</code>.</td></tr><tr><td><code>b</code></td><td>The section's binder, so the heading and the text are edited in place. In a normal build it adds nothing.</td></tr><tr><td><code>format</code></td><td>How <code>body</code> is kept when the section does not say: <code>'markdown'</code> (the default) or <code>'html'</code>.</td></tr><tr><td><code>level</code></td><td>The heading's level: 2 (the default), 3 or 4.</td></tr><tr><td><code>class</code></td><td>The class of the text's box: the site's own prose styles.</td></tr></tbody></table></div>
+<p>Markdown is drawn with the same reader as the editor's (GitHub's tables, strikethrough and task lists). Only http(s),
+mailto, tel, site paths and #anchors are kept as addresses; a link to anything else keeps its words and loses the link.
+HTML in the text is the site's own and is written as it is.</p>
+<p>When an editor types in a Markdown body on the page, Markstage writes Markdown back. The paragraphs and lists nobody
+touched keep their bytes, so a save changes only what was typed.</p>
+<h3 id="adding-it-to-your-sections">Adding it to your sections</h3>
+<p>Add a <code>prose</code> kind to the section union of your JSON pages, in zod:</p>
+<pre data-lang="ts"><code class="language-ts">z.object({
+  discriminant: z.literal('prose'),
+  value: z.object({ heading: z.string().optional(), body: z.string(), format: z.enum(['markdown', 'html']).optional() }),
+}),</code></pre>
+<p>or in Keystatic:</p>
+<pre data-lang="ts"><code class="language-ts">prose: fields.object({
+  heading: fields.text({ label: 'Heading' }),
+  body: fields.text({ label: 'Text', multiline: true }),
+}),</code></pre>
+<p>Then draw it with <code>Prose.astro</code> where your page draws its sections. The same goes for a <code>list</code> kind with the filter
+fields above.</p>
+        </div>
+        <p class="small muted">Source: <a href="https://github.com/spcaeo/markstage/blob/main/docs/SECTIONS.md" target="_blank" rel="noopener">docs/SECTIONS.md</a> on GitHub. Something unclear? <a href="https://github.com/spcaeo/markstage/issues" target="_blank" rel="noopener">Open an issue</a>.</p>
+        <nav class="pager" aria-label="More docs">
+          <a class="prev" href="../api-schema/"><span class="small muted">Previous</span>Field types from zod schemas</a>
+          <a class="next" href="../settings-page/"><span class="small muted">Next</span>Site settings as a page</a>
+        </nav>
+      </article>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap footer-grid">
+        <div>
+          <p class="footer-brand"><a class="brand" href="../../" aria-label="Markstage, home"><svg class="logo" viewBox="0 0 32 32" width="40" height="40" aria-hidden="true" focusable="false"><rect class="lt" width="32" height="32" rx="9"/><path class="ls" fill="none" stroke-width="4.2" stroke-linecap="round" d="M8.6 23.75 15.9 8.25"/><rect class="lc" x="21" y="8" width="4" height="16" rx="1.4"/></svg><span class="brand-text"><span class="brand-name">markstage</span><span class="brand-tag">Type it. Ship it.</span></span></a></p>
+          <p class="muted">Writers edit your Astro site on its real page; the content stays Markdown and JSON in git. Built by Space-O Technologies for its own site, free to self-host.</p>
+          <p class="muted small">Contact: <span class="copyable"><span class="copyable-value">rp@spaceo.ca</span><button type="button" class="icon-btn copy-btn" data-copy="rp@spaceo.ca" aria-label="Copy email address" title="Copy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M9 9h10v10H9zM5 15V5h10"/></svg></button><a class="icon-btn" href="mailto:rp@spaceo.ca" target="_blank" rel="noopener" aria-label="Open email address in a new tab" title="Open in a new tab"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></span></p>
+        </div>
+        <nav aria-label="Footer" class="footer-cols">
+          <div>
+            <p class="footer-head">Product</p>
+            <a href="../../features/">Features</a>
+            <a href="../../ai/">AI and MCP</a>
+            <a href="../../demo/">Live demo</a>
+            <a href="../../#install">Install</a>
+            <a href="../../compare/">Compare</a>
+            <a href="../../alternatives/">Alternatives</a>
+            <a href="../../faq/">FAQ</a>
+            <a href="../../glossary/">Glossary</a>
+            <a href="../../why/">Why we built it</a>
+            <a href="../../showcase/">Showcase</a>
+            <a href="../../roadmap/">Roadmap</a>
+          </div>
+          <div>
+            <p class="footer-head">Docs</p>
+            <a href="../../docs/">All docs</a>
+            <a href="../../docs/writing/">Writing with Markstage</a>
+            <a href="../../docs/config/">Site config</a>
+            <a href="../../docs/deploy/">Deploy the server</a>
+            <a href="../../docs/security/">Security</a>
+          </div>
+          <div>
+            <p class="footer-head">Project</p>
+            <a href="https://github.com/spcaeo/markstage" target="_blank" rel="noopener">Source code</a>
+            <a href="https://github.com/spcaeo/markstage/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+            <a href="https://github.com/spcaeo/markstage/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a>
+            <a href="https://github.com/spcaeo/markstage/blob/main/SECURITY.md" target="_blank" rel="noopener">Report a security problem</a>
+            <a href="https://github.com/spcaeo/markstage/issues" target="_blank" rel="noopener">Issues</a>
+          </div>
+        </nav>
+      </div>
+      <div class="wrap footer-row small muted">
+        <span><a href="https://github.com/spcaeo/markstage/blob/main/LICENSE" target="_blank" rel="noopener">Source-available under the Elastic License 2.0</a>, free to self-host.</span>
+        <span>© 2026 <a href="https://www.spaceo.ca" target="_blank" rel="noopener">Space-O Technologies</a></span>
+        <span class="trademarks">Notion, Ghost, Prismic, WordPress and Astro are trademarks of their owners, named here only to compare; Markstage is not affiliated with them.</span>
+      </div>
+    </footer>
+  </body>
+</html>

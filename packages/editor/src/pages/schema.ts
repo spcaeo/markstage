@@ -6,7 +6,13 @@ import type { Field } from './types';
 
 type Data = Record<string, unknown>;
 const isObject = (v: unknown): v is Data => v !== null && typeof v === 'object' && !Array.isArray(v);
-const HTML = /<\/?[a-z][^>]*>|&[a-z#0-9]+;/i;
+// Does a text look like HTML (a tag or a character reference)? The same rule as src/looks-html.ts (the page agent's),
+// kept here because this module is loaded by the tests as it is; linear: the first "<letter" and a ">" after it.
+export const hasHtml = (s: string): boolean => {
+  const start = /<\/?[a-z]/i.exec(s);
+  return (!!start && s.indexOf('>', start.index + 2) !== -1) || /&[a-z#0-9]+;/i.test(s);
+};
+const HTML = { test: hasHtml };
 
 /** A field descriptor inferred from a value (the fallback schema). */
 export function inferField(value: unknown, key = ''): Field {

@@ -60,6 +60,8 @@ export const QA2_PORTS = [PORT_BASE + 11, PORT_BASE + 13];
 export const DEMO_PORT = PORT_BASE + 15;
 // an MDX guide in the editor (mdx.e2e.mjs): its server +17
 export const MDX_PORT = PORT_BASE + 17;
+// rich text in an MDX component's setting (mdx-rich.e2e.mjs): its server +45, inside DEV_PORTS (the files run one at a time)
+export const MDX_RICH_PORT = PORT_BASE + 45;
 // an AI agent publishing a release on the example blog (mcp-publish.e2e.mjs): its server +19
 export const MCP_PUBLISH_PORT = PORT_BASE + 19;
 // importing a site (import.e2e.mjs): its server +18 and the old site +20, inside DEV_PORTS (the files run one at a time)

@@ -4,6 +4,141 @@ What changed in each Markstage release, in plain words. The newest is first. Ver
 [semantic versioning](https://semver.org); while Markstage is 0.x, a minor version may change how things work.
 docs/RELEASES.md says how a release is made.
 
+## 0.8.0 (8 December 2026)
+
+### Fixed
+
+- Security: the Word-file check reads every part of a `.docx` as Word does. A field mark written with a character
+  reference (`&#98;egin`) is a field mark; a package whose main part is not `word/document.xml` (Word follows
+  `_rels/.rels`, so its text came from a part Markstage never read) is refused, and Word parts in any folder are read;
+  tracked-deleted instruction text counts, and so do the RD and DATABASE fields, which fetch other files. A form that
+  takes files holds a plain or JSON post to the same 64 KB of text as any other form (only multipart may be bigger).
+- Security: the Word-file check also refuses an altChunk (another document Word pours in when it opens the file), reads
+  field marks only in Word's own namespace and as Word does in mc:AlternateContent (each Choice or Fallback sealed, so
+  a field cannot be ended in a branch Word may skip), and reads every part that could be XML whatever its name
+  (`word/header1.txt`, a name with no extension); pictures and fonts are recognized by their first bytes and not read.
+- Security: namespaces in a Word part are read as Word reads them, scoped to the element that declares them: an
+  ignorable namespace is ignored under any prefix, a field mark's type and a simple field's instruction count only in
+  Word's namespace, and mc:AlternateContent is sealed like its branches. Parts must be UTF-8 or UTF-16 (a UTF-7 or UTF-32
+  part, or one with a NUL, is refused), two entries may not share their bytes, and the look at a part's first bytes is
+  counted against the file's budget. Word files saved from SharePoint or OneDrive, whose metadata re-binds the default
+  namespace, are accepted again. A field's instruction must be plain text: an element inside one (which Word may remove
+  or pick a branch of, so its word changes) is refused.
+- Security: a Word file (`.docx`) sent to a form's file field is refused when a field sits inside another field's
+  instruction (a DDEAUTO built from a nested QUOTE field's result was taken) or fetches from another address when the
+  document is opened (`INCLUDEPICTURE`, `INCLUDETEXT`, `INCLUDE`, `LINK`, `IMPORT`; a picture from a `\\server` share
+  was taken). A field's name is read as Word reads it, so `INCLUDEPICTURE"http://…"` counts too.
+- Security: a link in Markdown or in a rich text box whose scheme is split by a tab or a line break
+  (`java&#9;script:`) is refused as the script address a browser reads it as; the converter writes an internal address
+  whose path starts with `//` or `\` (`https://site//elsewhere.example/x`) as one path of the site, never as another
+  site; the page agent's check for HTML in a value no longer slows down on `<a<a<a…`.
+- Google Ads asks a page's policy for the addresses Google's CSP guide lists for a conversion (frames only from
+  `www.googletagmanager.com`; the two doubleclick frame addresses are gone), and docs/HEAD-KIT.md says that
+  `www.google.com` in `script-src` weakens the policy.
+- Security: cleaning a form's posted text is linear in its length. A value with a long run of spaces (in the honeypot,
+  or any field, before its length is checked) used to take time that grew with the square of the run: a 60 KB post
+  held the server for about 10 seconds, and a longer one on a form that takes files much longer. Any visitor could
+  send it, on any form. A long run of combining marks (accents stacked on one letter, which no real text has) is cut to
+  30 before the text is normalized, for the same reason.
+- Reading a page with many `<script>` tags took longer and longer (a page of 40,000 took 8 seconds, now 20 ms); a
+  class with `*` in a rule is matched in one pass; the JSON-LD check no longer scans to the end of the page for each
+  `<script` that has no `>`.
+- A converted page with many components took time that grew with the square of their number (each one was put in place
+  by splitting the whole text again): 48,000 blocks took 18 seconds, now under one. The pieces are put in place in one
+  pass.
+
+### Added
+
+- Editor-only pages: a page named in `editorOnly` in `markstage.config` (or the settings page, with
+  `settings.editorOnly: true`) is built for `astro dev`, the editor and the Markstage preview, and left out of a
+  production build: it is taken out of the output folder before the head kit and any other integration read it, so it
+  is in no sitemap, Markdown copy or `llms.txt` and is never deployed (docs/SETTINGS-PAGE.md "A page only the editor
+  needs"). `MARKSTAGE_KEEP_EDITOR_PAGES=1` keeps them in a build.
+- A breadcrumb trail for pages that show no crumbs: a collection's `breadcrumbs` setting builds the `BreadcrumbList`
+  from the page's own `breadcrumbs` field, else from its path and its parent pages (Home, each parent page that exists,
+  the page). The order is the `trail` prop of `<Head>`, then the field, then the rule (docs/HEAD-KIT.md "Breadcrumbs
+  without visible crumbs").
+- FAQPage from MDX: a collection (`format: 'mdx'`) can name the components that hold its FAQ items, for example
+  `faq: { component: 'Faq', items: 'items', question: 'q', answer: 'a' }`. `<Head>` reads their `items={[...]}` from
+  the entry's MDX at build time and writes one `FAQPage`; an answer in Markdown becomes plain text, and
+  `structuredData={false}` on a component leaves it out (docs/HEAD-KIT.md "Structured data from the fields").
+- Leave a part of a page out of the Markdown copy: an element with `data-md-skip` (and everything in it) is left out of
+  the `.md` copy, the OKF bundle and `llms-full.txt` (docs/HEAD-KIT.md "Leaving a part of a page out of the copy"). An
+  `<aside>` inside `<main>` still stays by default, because a callout is often one.
+
+- Converter rules take real selectors (docs/IMPORT.md "Rules reference"): `.wp-block-button a` (inside),
+  `.row > .col` (directly inside), several classes (`.a.b`), attributes (`[href]`, `[rel~=x]`, `[href^=https]`,
+  `[href$=".pdf"]`, `[href*=x]`), `:first-child` and `:last-child`, in `select`, `exclude` and `question`. A rule can also
+  match by selector (`"match": {"selector": "section.cards > table"}`), so an element with no class can be a
+  component. A selector this file does not take is refused with the part named.
+
+- Converter rules can compute props (docs/IMPORT.md "Computed props"): `slug` (the id a heading's text gives, as the
+  site's headings get it), `counter` (a number counting per list, per rule or per page) and `toc` (the page's
+  headings with their ids, for a table-of-contents component, nested if wanted). `@markstage/core/headings` gives
+  the ids with github-slugger, the package Astro itself uses, so `#id` links match.
+
+- Converter rules can look inside the old block (docs/IMPORT.md "Variants"): `when` on a rule (`has`, `lacks`, `class`,
+  `text` starts with / ends with / contains / equals, `attr`, `count`; a list is "any one"), `variants` of a rule that
+  change its component or add props, and a `pick` prop that takes a value from what is inside (`with-picture`,
+  `outline`). Words are compared as they are: no regular expression is read from a rules file.
+
+- Converter rules can put converted blocks in a prop (docs/IMPORT.md "Nested components in props"): the source `blocks`
+  gives the old block's inside as a list of items, each a component another rule makes (`{component, props}`) or the
+  Markdown between (`{markdown}`), in the order they stood, for example the tick marks and logos in the cells of a
+  comparison table. The list is written as data, never code.
+
+- Link rules for the converter (docs/IMPORT.md "Link rules"): `links` in a rules file says, for internal links (by the
+  site's origins) and external ones, whether tracking query strings (`utm_*`, `gclid`, …) are taken off, the `target` and
+  `rel` to set, keep or drop, and whether an old internal address is written as its new path (the redirects store or
+  the importer's moved-address map) and as a site path.
+
+- The converter on its own, for a site's migration script: `convertHtml` and `pictureStore` from
+  `@markstage/server/convert` (docs/IMPORT.md "The converter on its own"). Pictures get the server import's handling
+  when asked (docs/IMPORT.md "Pictures in the converter"): fetched through the same SSRF guard and size limits, kept in
+  the site's media folder (in the old upload folder with `keepPaths`), one file for the same bytes, and width and height
+  from the file or the old `<img>` in picture props and HTML sections.
+
+- Rich text in an MDX component's setting: a site names, in `components` in `markstage.config`, which settings of a
+  component hold Markdown (`Faq: { rich: ['items.a'] }`, `Note: { rich: ['body'] }`). The side panel then shows each of
+  them as a small rich-text box (bold, italic, a link, bulleted and numbered lists) instead of a plain box, also for a
+  field of every row of a list, and writes what is typed back as one Markdown string, as data only, in the quote style
+  the file already uses (the git diff is that one line). A line break is written as `\n` in a list, `&#10;` in a tag.
+  A value with a table, a picture or raw HTML stays a plain Markdown box (docs/MDX.md "Rich text in a setting").
+
+- A built-in list section (docs/SECTIONS.md): `listItems(query)` from `@markstage/astro/lists` gives the pages a query
+  picks (by collection, page type, path, author, group, tag or any data key; newest first or by a field; a limit), read
+  from the content files at build time, so a new article is in every list it belongs to without editing the list.
+  Drafts, protected entries and entries scheduled for later are never listed. `List.astro` is a plain default (cards,
+  or links for an HTML sitemap) with tag chips and "Load more" that work with a small script and no client framework;
+  a site keeps its own card markup if it likes. With `lists: {kinds: ['list']}` in `markstage.config`, a list
+  section's filter fields in the side panel are dropdowns of the real collections, authors, groups and tags.
+- A built-in prose section (docs/SECTIONS.md "The prose section"): `Prose.astro` draws a heading and a long text kept as
+  Markdown or HTML. An editor types the text on the page itself; a Markdown text is written back as Markdown, and the
+  paragraphs nobody touched keep their bytes.
+- A form's text field can ask for a named check (`check: 'letters' | 'name' | 'digits' | 'alphanumeric' | 'code'`) and
+  `noDigits: true`, with its own words for the visitor (`error`). A pattern of the site's own is refused at start,
+  because one crafted value could hold the server up; the named checks take time in step with the value (docs/CONFIG.md
+  "Forms").
+- Organization settings (Search & AI → Organization): the places served are written as places (a two-letter code as a
+  `Country`, a name as a `Place`) instead of bare text; a contact point can have a page (`url`, such as the contact form),
+  and may have only that; the organization's own address can have its phone (**Phone at this address**), written inside
+  the `PostalAddress` (docs/HEAD-KIT.md "Organization").
+- Google Ads in Site settings → Tracking: the Ads ID (`AW-…`), and a conversion's label and the pages it counts on
+  (a thank-you page). The one tracking loader configures the tag on every page and sends the conversion on those
+  pages only; previews never track (docs/HEAD-KIT.md "A Google Ads conversion").
+- `serviceNode` (`@markstage/astro/seo/data`) takes `alternateName`, `audience` (who the service is for), a price range
+  (`lowPrice`, `highPrice`, `priceCurrency`, `offerCount`, written as an `AggregateOffer`) and `availableChannel` (a
+  `ServiceChannel`: the booking page, a phone or an email); `aggregateOfferNode`, `audienceNode` and `channelNode` are
+  there too (docs/HEAD-KIT.md "Services and offers").
+- `check tokens`: a `/* markstage:base-block */` comment marks one block of a tokens file as base tokens inside a
+  component-tokens section (a theme's dark colours after the component tokens), so its raw colours are no longer reported;
+  the section goes on after the block. Files without it are checked as before (docs/DESIGN-TOKENS.md).
+
+### Planned
+
+- Zips and old Word, Excel and PowerPoint files in a form's file field come in a later release, after their own security
+  review. Until then a form that names `zip`, `doc`, `xls` or `ppt` is refused when the site starts, with those words.
+
 ## 0.7.1 (8 December 2026)
 
 0.7.0 with two test fixes, so its public checks pass. 0.7.0 itself was not published.
@@ -133,6 +268,7 @@ docs/RELEASES.md says how a release is made.
   section with no FAQPage). `head.structuredDataKey` in `markstage.config` names another key.
 - `social.imageAlt`, with its own field in Site settings → Search & AI → Social: the default share picture keeps its
   description instead of falling back to the page's title.
+
 
 ## 0.6.0 (7 December 2026)
 

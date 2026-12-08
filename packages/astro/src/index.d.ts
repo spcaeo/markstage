@@ -52,6 +52,8 @@ export interface MarkstageConfig {
   collections: CollectionConfig[];
   authors?: boolean | AuthorsConfig;
   compat?: { collection?: string | null };
+  /** the settings of MDX components that hold Markdown, edited with a small rich-text box (docs/MDX.md "Rich text in a setting") */
+  components?: Record<string, { rich?: string[] }>;
   media?: { dir?: string };
   editor?: {
     lang?: string;

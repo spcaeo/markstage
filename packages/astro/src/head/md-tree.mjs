@@ -10,6 +10,7 @@
 //   - in a table cell, line breaks and list items become spaces (a table row is one line)
 //   - menus, banners, search and footers by role are left out, and, with no <main>, the page's own header,
 //     footer and aside (outside an article or section)
+//   - any element with the attribute data-md-skip is left out with everything in it (a side card, a share row)
 import { safeUrl, textOf } from '@markstage/core/html-tree';
 
 const INLINE = new Set(['a', 'strong', 'b', 'em', 'i', 'code', 'span', 'small', 'sup', 'sub', 'abbr', 'cite', 'q', 'kbd', 'mark', 'time', 'u', 's', 'del', 'ins', 'bdi', 'bdo', 'data', 'dfn', 'samp', 'var', 'wbr', 'label', 'br', 'img', 'picture', 'font', 'big', 'tt', 'strike', 'nobr', 'source']);
@@ -79,6 +80,8 @@ function prep(n, ctx) {
   if (n.text !== undefined) return [n];
   const tag = n.tag;
   const a = n.attrs ?? {};
+  // the page's own mark: this part is for visitors only (docs/HEAD-KIT.md "Leaving a part out of the copy")
+  if ('data-md-skip' in a && !/^\s*false\s*$/i.test(a['data-md-skip'] ?? '')) return [];
   if (CHROME_ROLES.has((a.role ?? '').toLowerCase())) return [];
   if (!ctx.chrome && CHROME.has(tag)) return [];
   if (DROPPED.has(tag)) return [n];

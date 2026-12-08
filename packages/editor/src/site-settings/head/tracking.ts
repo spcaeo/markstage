@@ -1,6 +1,7 @@
 // Settings → Tracking (#/settings/tracking): one field per analytics tool, by its ID only (Markstage writes the loader
 // itself, so no pasted code runs), each ID checked as it is typed with the pattern the build uses; when Google Tag
-// Manager loads; a note that consent banners live inside the tag manager. Owner and administrator; the server's
+// Manager loads; the Google Ads conversion (its label and the pages it counts on, such as the thank-you page); a note
+// that consent banners live inside the tag manager. Owner and administrator; the server's
 // GET / PUT head (docs/HEAD-KIT.md), committed as the person and followed by a build.
 import type { ScreenCtx } from '../../host';
 import { h, ht } from '../../panel-form';
@@ -16,9 +17,28 @@ const LOADS: [string, string][] = [
 interface Draft {
   ids: Record<string, string>;
   gtmLoad: string;
+  adsLabel: string;
+  /** the pages, separated by commas or spaces */
+  adsPages: string;
 }
 
-const draftOf = (doc: HeadDoc): Draft => ({ ids: Object.fromEntries((doc.trackers ?? []).map((t) => [t.id, doc.head?.tracking[t.id] ?? ''])), gtmLoad: doc.head?.tracking.gtmLoad ?? 'first-interaction' });
+// the shapes the server checks (core head.mjs ADS_LABEL, ADS_PAGE), to say what is wrong as it is typed
+const ADS_LABEL = /^[A-Za-z0-9_-]{4,40}$/;
+const ADS_PAGE = /^\/[^\s?#<>"'\\]{0,300}$/;
+const pagesOf = (v: string) => v.split(/[\s,]+/).filter(Boolean);
+const labelOk = (v: string) => !v.trim() || ADS_LABEL.test(v.trim());
+const pagesOk = (v: string) => pagesOf(v).every((p) => ADS_PAGE.test(p));
+const text = (v: unknown) => (typeof v === 'string' ? v : '');
+
+const draftOf = (doc: HeadDoc): Draft => {
+  const t = doc.head?.tracking ?? {};
+  return {
+    ids: Object.fromEntries((doc.trackers ?? []).map((k) => [k.id, text(t[k.id])])),
+    gtmLoad: text(t.gtmLoad) || 'first-interaction',
+    adsLabel: text(t.adsLabel),
+    adsPages: (Array.isArray(t.adsPages) ? t.adsPages : []).join(', '),
+  };
+};
 const wrong = (t: Tracker, v: string) => `“${v.trim()}” is not a ${t.label} ID (such as ${t.example}).`;
 
 function make(doc: HeadDoc, ctx: ScreenCtx, reload: () => Promise<void>): Part {
@@ -29,7 +49,7 @@ function make(doc: HeadDoc, ctx: ScreenCtx, reload: () => Promise<void>): Part {
   let stale = false;
   let saving = false;
   const dirty = () => JSON.stringify(draft) !== base;
-  const blocked = () => trackers.some((t) => !trackerOk(t, draft.ids[t.id] ?? ''));
+  const blocked = () => trackers.some((t) => !trackerOk(t, draft.ids[t.id] ?? '')) || !labelOk(draft.adsLabel) || !pagesOk(draft.adsPages);
   const state = (): BarState => ({ dirty: dirty(), blocked: blocked(), saving, stale });
 
   const bar = saveBar({
@@ -84,8 +104,45 @@ function make(doc: HeadDoc, ctx: ScreenCtx, reload: () => Promise<void>): Part {
   load.append(loadHint);
   group.append(load);
 
+  // the Google Ads conversion: which pages count, and for which conversion
+  const ads = h('section', 'ms-locks__group');
+  ads.dataset.part = 'ads-conversion';
+  ads.append(h('h3', 'ms-locks__h', 'Google Ads conversion'), ht('p', 'ms-locks__lead', 'Count a conversion when a visitor reaches one of these pages, such as the thank-you page after a form. It needs the Google Ads ID above. Previews never count.'));
+  const adsFields = h('div', 'ms-hk__fields');
+  const label = textField({
+    label: 'Conversion label',
+    hint: 'From Google Ads: Goals → Conversions → your conversion → Tag setup. It is the part after the slash in send_to (AW-123456789/AbC-D_efG-h12).',
+    value: draft.adsLabel,
+    placeholder: 'AbC-D_efG-h12',
+    mono: true,
+    disabled: !edit,
+    onInput: (v) => {
+      draft.adsLabel = v;
+      label.setMessage(labelOk(v) ? '' : `“${v.trim()}” is not a conversion label (letters, digits, - and _).`);
+      bar.render(state());
+    },
+  });
+  label.input.dataset.tracker = 'adsLabel';
+  const pages = textField({
+    label: 'Pages it counts on',
+    hint: 'The paths of the pages, separated by commas, such as /thank-you/. The same page with or without its last slash counts.',
+    value: draft.adsPages,
+    placeholder: '/thank-you/',
+    mono: true,
+    disabled: !edit,
+    onInput: (v) => {
+      draft.adsPages = v;
+      const bad = pagesOf(v).find((p) => !ADS_PAGE.test(p));
+      pages.setMessage(bad ? `“${bad}” is not a page of the site: a path that starts with /.` : '');
+      bar.render(state());
+    },
+  });
+  pages.input.dataset.tracker = 'adsPages';
+  adsFields.append(label.field, pages.field);
+  ads.append(adsFields);
+
   const consent = ht('p', 'ms-locks__note', 'Cookie consent banners belong inside your tag manager. Markstage does not add one.');
-  root.append(group, consent);
+  root.append(group, ads, consent);
   if (edit) root.append(bar.el);
   bar.render(state());
 
@@ -96,6 +153,8 @@ function make(doc: HeadDoc, ctx: ScreenCtx, reload: () => Promise<void>): Part {
     const raw: Raw = { ...(doc.settings ?? {}) };
     const t: Raw = {};
     for (const k of trackers) if (draft.ids[k.id]?.trim()) t[k.id] = draft.ids[k.id]!.trim();
+    if (draft.adsLabel.trim()) t.adsLabel = draft.adsLabel.trim();
+    if (pagesOf(draft.adsPages).length) t.adsPages = pagesOf(draft.adsPages);
     if (Object.keys(t).length || draft.gtmLoad !== 'first-interaction') t.gtmLoad = draft.gtmLoad;
     if (Object.keys(t).length) raw.tracking = t;
     else delete raw.tracking;
@@ -108,7 +167,7 @@ function make(doc: HeadDoc, ctx: ScreenCtx, reload: () => Promise<void>): Part {
       else {
         // the server's refusal, under the field it is about
         for (const [path, message] of issuesOf(err)) {
-          const id = /^tracking\.(\w+)$/.exec(path)?.[1];
+          const id = /^tracking\.(\w+)/.exec(path)?.[1];
           const input = id ? root.querySelector<HTMLInputElement>(`[data-tracker="${id}"]`) : null;
           input?.setAttribute('aria-invalid', 'true');
           input?.closest('.ms-hk__field')?.querySelector('.ms-hk__msg')?.replaceChildren(message);

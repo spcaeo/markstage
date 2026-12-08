@@ -9,6 +9,8 @@
 //   - Ahrefs, Skald and Plausible start at once, as async scripts. Each script reads its ID from its own attribute
 //     (document.currentScript), so the attribute is set before the script is added.
 //   - GA4: the gtag snippet (dataLayer, gtag('js'), gtag('config', ID)) and gtag.js, at once.
+//   - Google Ads: the same gtag (loaded once when GA4 is there too) with gtag('config', AW-…), at once; on the
+//     conversion's pages (`adsPages`, such as /thank-you/) also gtag('event', 'conversion', {send_to: 'AW-…/label'}).
 //   - GTM: the dataLayer start event and gtm.js. By default (`first-interaction`) on the visitor's first pointerdown,
 //     keydown, scroll or touchstart, or 3.5 s after the page has loaded when idle (requestIdleCallback, 2 s limit),
 //     whichever comes first; `at-once` starts it with the others.
@@ -34,7 +36,7 @@
 //
 //   trackingTags(tracking) -> {tools: ['gtm', …], head: '<script …>…</script>' | '', bodyStart: '<noscript …>…</noscript>' | '',
 //                              csp: {scriptOrigins, connectOrigins, imgOrigins, frameOrigins}}
-import { GTM_LOADS, TRACKERS } from '@markstage/core/head';
+import { ADS_LABEL, ADS_PAGE, GTM_LOADS, TRACKERS } from '@markstage/core/head';
 
 const GOOGLE_TAG = 'https://www.googletagmanager.com';
 
@@ -44,6 +46,15 @@ export const TOOL_CSP = Object.freeze({
     scriptOrigins: [GOOGLE_TAG],
     connectOrigins: [GOOGLE_TAG, 'https://*.google-analytics.com', 'https://*.google.com'],
     imgOrigins: [GOOGLE_TAG, 'https://*.google-analytics.com'],
+    frameOrigins: [GOOGLE_TAG],
+  },
+  // Google Ads (the gtag with an AW- ID, and its conversion): Google's guide above, "To use a Google Ads Conversion,
+  // Remarketing, or Conversion Linker tag" (frames from www.googletagmanager.com only; www.google.com in script-src is
+  // what Google requires, and it weakens a policy: any script Google serves from there may run)
+  ads: {
+    scriptOrigins: [GOOGLE_TAG, 'https://www.googleadservices.com', 'https://www.google.com'],
+    connectOrigins: [GOOGLE_TAG, 'https://www.googleadservices.com', 'https://googleads.g.doubleclick.net', 'https://pagead2.googlesyndication.com', 'https://www.google.com', 'https://ad.doubleclick.net'],
+    imgOrigins: [GOOGLE_TAG, 'https://www.googleadservices.com', 'https://googleads.g.doubleclick.net', 'https://pagead2.googlesyndication.com', 'https://www.google.com'],
     frameOrigins: [GOOGLE_TAG],
   },
   // GA4 alone loads no frame (only Tag Manager's <noscript> does)
@@ -69,6 +80,19 @@ const PIECES = {
   ga4: (id) => `w.gtag=w.gtag||function(){w.dataLayer.push(arguments)};w.gtag('js',new Date());w.gtag('config',${lit(id)});add('${GOOGLE_TAG}/gtag/js?id='+${lit(id)});`,
 };
 
+/**
+ * Google Ads: the gtag (loaded once, shared with GA4) configured with the AW- ID, and on the conversion's pages (the path
+ * the same with or without its last slash) the conversion event, sent to AW-…/label.
+ */
+function adsPiece(id, label, pages, withGa4) {
+  let code = withGa4 ? '' : `w.gtag=w.gtag||function(){w.dataLayer.push(arguments)};w.gtag('js',new Date());add('${GOOGLE_TAG}/gtag/js?id='+${lit(id)});`;
+  code += `w.gtag('config',${lit(id)});`;
+  if (label && pages.length) {
+    code += `var p=w.location.pathname;if(${lit(pages)}.some(function(x){return p===x||p+'/'===x||p===x+'/'}))w.gtag('event','conversion',{send_to:${lit(`${id}/${label}`)}});`;
+  }
+  return code;
+}
+
 /** The Tag Manager part: `gtm()` starts it once; started at once, or on the first interaction with an idle fallback. */
 function gtmPiece(id, load) {
   const start = `var g=0;function gtm(){if(g)return;g=1;w.dataLayer.push({'gtm.start':new Date().getTime(),event:'gtm.js'});add('${GOOGLE_TAG}/gtm.js?id='+${lit(id)})}`;
@@ -81,9 +105,10 @@ function gtmPiece(id, load) {
 }
 
 /** The loader script text for these checked IDs (the Tag Manager one with its `load`). */
-function loader(ids, load) {
+function loader(ids, load, conversion) {
   const parts = ['w.dataLayer=w.dataLayer||[];'];
   for (const k of ['ahrefs', 'skald', 'plausible', 'ga4']) if (ids[k]) parts.push(PIECES[k](ids[k]));
+  if (ids.ads) parts.push(adsPiece(ids.ads, conversion.label, conversion.pages, !!ids.ga4));
   if (ids.gtm) parts.push(gtmPiece(ids.gtm, load));
   return (
     `(function(w,d){function add(src,attr,value){var s=d.createElement('script');s.async=true;if(attr)s.setAttribute(attr,value);s.src=src;d.head.appendChild(s)}` +
@@ -98,6 +123,7 @@ const EMPTY_CSP = () => ({ scriptOrigins: [], connectOrigins: [], imgOrigins: []
 export const OWN_TAG = Object.freeze({
   gtm: /googletagmanager\.com\/gtm\.js/i,
   ga4: /googletagmanager\.com\/gtag\/js/i,
+  ads: /googletagmanager\.com\/gtag\/js\?id=AW-|googleadservices\.com\/pagead\/conversion/i,
   ahrefs: /analytics\.ahrefs\.com\/analytics\.js/i,
   skald: /skaldanalytics\.com\/traffic-js\//i,
   plausible: /plausible\.io\/js\//i,
@@ -117,5 +143,8 @@ export function trackingTags(tracking) {
   for (const k of tools) for (const d of Object.keys(csp)) for (const o of TOOL_CSP[k][d]) if (!csp[d].includes(o)) csp[d].push(o);
   // no style attribute (a CSP problem): `hidden` and width/height 0 keep the frame out of sight
   const bodyStart = ids.gtm ? `<noscript data-markstage-head><iframe src="${GOOGLE_TAG}/ns.html?id=${ids.gtm}" height="0" width="0" hidden tabindex="-1" aria-hidden="true" title="Google Tag Manager"></iframe></noscript>` : '';
-  return { tools, head: `<script data-markstage-head>${loader(ids, load)}</script>`, bodyStart, csp };
+  // the conversion's label and pages, checked again like the IDs
+  const label = typeof tracking?.adsLabel === 'string' && ADS_LABEL.test(tracking.adsLabel.trim()) ? tracking.adsLabel.trim() : '';
+  const pages = (Array.isArray(tracking?.adsPages) ? tracking.adsPages : []).filter((p) => typeof p === 'string' && ADS_PAGE.test(p)).slice(0, 20);
+  return { tools, head: `<script data-markstage-head>${loader(ids, load, { label, pages })}</script>`, bodyStart, csp };
 }

@@ -12,6 +12,8 @@
 //        send(res, status, data), HttpError(status, code, message, extra?), checkVersion(file, version) -> text
 //        (409 when stale), writeText(file, before, text) -> new version, entryFile(c, id) -> absolute path (404
 //        when there is no such entry) }
+import { withListChoices } from '@markstage/core/lists';
+import { listChoicesFromFiles } from '@markstage/core/lists-files';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -27,7 +29,10 @@ export async function jsonRoute(ctx) {
   if (parts[2] === 'schema' && parts.length === 3 && method === 'GET') {
     const s = await schemaOf(ctx.cfg, c, HttpError);
     // a collection with no schema in the site config answers `entry: null`, so the editor's call is not a 404 in the console
-    return send(ctx.res, 200, { entry: s ? s.schema : null }), true;
+    if (!s) return send(ctx.res, 200, { entry: null }), true;
+    // the list sections' filters as dropdowns of the real collections, authors, sections and tags (docs/SECTIONS.md)
+    const kinds = ctx.cfg.lists?.kinds;
+    return send(ctx.res, 200, { entry: kinds?.length ? withListChoices(s.schema, kinds, listChoicesFromFiles(ctx.cfg)) : s.schema }), true;
   }
   if (parts[2] !== 'entries' || parts.length !== 4 || method !== 'PUT') return false;
   const body = await ctx.readBody(ctx.req);

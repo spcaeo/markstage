@@ -121,7 +121,7 @@ describe('converter rules: old patterns as MDX components', () => {
     bad({ rules: [{ match: 'a', component: 'lowercase' }] });
     bad({ rules: [{ match: 'a b', component: 'A' }] });
     bad({ rules: [{ match: 'a', component: 'A', props: { p: { from: 'nothing' } } }] });
-    bad({ rules: [{ match: 'a', component: 'A', props: { p: { from: 'text', select: 'div > p' } } }] });
+    bad({ rules: [{ match: 'a', component: 'A', props: { p: { from: 'text', select: 'p + p' } } }] });
     bad({ rules: [{ match: 'a', component: 'A', props: { p: { from: 'items' } } }] });
     bad({ components: { A: { import: "x'; alert(1); '" } }, rules: [] });
     assert.throws(() => checkRules({ rules: [{ match: 'a', component: 'A', props: { 'bad-name': 'text' } }] }), /rules\.rules\[0\]\.props\.bad-name/);

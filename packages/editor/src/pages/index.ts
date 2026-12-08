@@ -30,6 +30,7 @@ import { WAIT_MS, WAIT_START, waitStep, waitWords, type WaitEvent, type WaitStat
 import { fieldOf, humanize, rootField } from './schema';
 import { drawPageFields, pageSettings } from './settings';
 import { drawSharing, hasSharing, sharingCtx } from './sharing';
+import { markdownOfDrawn } from './markdown-field';
 import { PAGE_CSS } from './styles';
 import type { BoundField, PageEditorHandle, PageHost } from './types';
 
@@ -223,14 +224,18 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
       if (params().f) frame.post({ markstage: 'page:reveal', path: params().f });
       else if (sel !== null) revealSection(sel);
     },
-    edit: (path, value) => {
-      if (!bound.some((f) => f.path === path && (f.kind === 'text' || f.kind === 'rich'))) return;
+    edit: (path, value, drawn) => {
+      const kind = bound.find((f) => f.path === path)?.kind;
+      if (kind !== 'text' && kind !== 'rich' && kind !== 'markdown') return;
+      // a markdown field's value comes as drawn while typing, and as stored when the typing is undone (Escape)
+      if (drawn && kind !== 'markdown') return;
       if (outOfStep()) {
         if (!toldOutOfStep) toast(drawnOld ? 'The page is being drawn again with its sections as they are now: type on it again in a moment.' : 'The page still shows the sections where they were: save (⌘S) and it is drawn again, then type on it. Or use the fields on the right.', 'info');
         toldOutOfStep = true;
         return;
       }
-      model.change({ op: 'set', path, value });
+      // a markdown field comes as drawn: it is written back as Markdown, its untouched blocks as they were
+      model.change({ op: 'set', path, value: drawn ? markdownOfDrawn(value, String(model.get(path) ?? '')) : value });
       // the panel follows, but the caret stays on the page
       if (sectionOfPath(path) !== selected() || params().f !== path) select(sectionOfPath(path), path, false);
     },

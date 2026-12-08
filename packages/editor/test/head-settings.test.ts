@@ -55,7 +55,7 @@ test('the Social draft writes only what is set, and nothing at all when it is em
 
 test('the Organization draft writes only what is set; the year is a number, the lists are one per line', async () => {
   const { orgRaw, blankContact } = await import('../src/site-settings/head/org-draft.ts');
-  const empty = { name: '', legalName: '', logo: '', image: '', description: '', slogan: '', email: '', phone: '', address: '', addressLocality: '', addressRegion: '', postalCode: '', country: '', foundingYear: '', numberOfEmployees: '', founder: '', areaServed: '', sameAs: '', contactPoint: [], location: [], catalogName: '', catalogItems: [] };
+  const empty = { name: '', legalName: '', logo: '', image: '', description: '', slogan: '', email: '', phone: '', address: '', addressLocality: '', addressRegion: '', postalCode: '', addressTelephone: '', country: '', foundingYear: '', numberOfEmployees: '', founder: '', areaServed: '', sameAs: '', contactPoint: [], location: [], catalogName: '', catalogItems: [] };
   assert.equal(orgRaw(empty), null);
   assert.deepEqual(orgRaw({ ...empty, name: ' Example Co ', foundingYear: '2019', sameAs: 'https://x.com/exampleco\n\n  https://www.linkedin.com/company/example ' }), { name: 'Example Co', foundingYear: 2019, sameAs: ['https://x.com/exampleco', 'https://www.linkedin.com/company/example'] });
   assert.deepEqual(orgRaw({ ...empty, foundingYear: '19' }), { foundingYear: '19' }, 'a wrong year is sent as typed, so the server names it');
@@ -65,6 +65,9 @@ test('the Organization draft writes only what is set; the year is a number, the 
   assert.deepEqual(orgRaw({ ...empty, address: '1 Main Street', country: 'CA' }), { address: '1 Main Street', country: 'CA' });
   assert.deepEqual(orgRaw({ ...empty, address: '1 Main Street', addressLocality: 'Toronto', postalCode: 'M5V 2T6', country: 'CA' }), { address: { streetAddress: '1 Main Street', addressLocality: 'Toronto', postalCode: 'M5V 2T6' }, country: 'CA' });
   assert.deepEqual(orgRaw({ ...empty, addressLocality: 'Toronto' }), { address: { addressLocality: 'Toronto' } });
+  // the phone at the address goes inside it (PostalAddress telephone)
+  assert.deepEqual(orgRaw({ ...empty, address: '1 Main Street', addressTelephone: ' +1 555 010 0177 ' }), { address: { streetAddress: '1 Main Street', telephone: '+1 555 010 0177' } });
+  assert.deepEqual(orgRaw({ ...empty, contactPoint: [{ ...blankContact(), contactType: 'sales', url: ' /contact/ ' }] }), { contactPoint: [{ contactType: 'sales', url: '/contact/' }] });
   // contact points: commas make lists; an empty row is dropped; a half-filled one goes to the server to be named
   const contactPoint = [{ ...blankContact(), contactType: 'sales', email: ' sales@example.com ', areaServed: 'CA, US ,', availableLanguage: 'English, French' }, blankContact(), { ...blankContact(), telephone: '+1 555 010 0100' }];
   assert.deepEqual(orgRaw({ ...empty, contactPoint }), { contactPoint: [{ contactType: 'sales', email: 'sales@example.com', areaServed: ['CA', 'US'], availableLanguage: ['English', 'French'] }, { telephone: '+1 555 010 0100' }] });

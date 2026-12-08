@@ -1,0 +1,19 @@
+---
+// Prose sections: one kept as Markdown, one as HTML. The binder stands in for sectionBinder (editor mode) so the test
+// sees which kind each part is bound as.
+import Prose from '@markstage/astro/Prose.astro';
+
+const b = (sub: string, kind = 'text') => ({ 'data-test-field': sub, 'data-test-kind': kind });
+const md = { heading: 'Our story', body: 'We make *things*.\n\n- one\n- two\n\nSee [help](/help/) or [bad](javascript:alert(1)).' };
+const html = { heading: 'Terms', body: '<p>Plain <strong>terms</strong>.</p>', format: 'html' as const };
+---
+<html lang="en">
+  <head><title>About</title></head>
+  <body>
+    <main>
+      <section id="md"><Prose section={md} b={b} class="prose" /></section>
+      <section id="html"><Prose section={html} b={b} level={3} /></section>
+      <section id="plain"><Prose section={{ body: 'No heading.' }} /></section>
+    </main>
+  </body>
+</html>

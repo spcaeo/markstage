@@ -6,13 +6,20 @@ import type { BlockUI } from '../pack';
 import type { PanelCtx } from '../panel-form';
 import { h } from '../panel-form';
 import { copyable } from '../copy';
-import { blankRow, codeWords, componentName, propFields, withProp, withRows, type Prop, type PropField, type Row } from './model';
+import { richOf } from '@markstage/core';
+import { config } from '../runtime';
+import { blankRow, codeWords, componentName, propFields, withProp, withRows, type Prop, type PropField, type RichSpec, type Row } from './model';
 
 const propsOf = (ctx: PanelCtx): Prop[] => (ctx.node()?.attrs.props ?? []) as Prop[];
 
-/** Writes setting `i` as typed (nothing when it is not a value it can take). */
-function setProp(ctx: PanelCtx, i: number, typed: string | boolean): void {
-  const props = withProp(propsOf(ctx), i, typed);
+/** The settings of this component that hold rich text (the site config's `components`, docs/MDX.md). */
+const richSpec = (ctx: PanelCtx): RichSpec => richOf(config()?.components, (ctx.node()?.attrs.name as string | null | undefined) ?? null);
+/** The settings now: the card's, drawn again from the document at every call. */
+const fieldsNow = (ctx: PanelCtx) => propFields(propsOf(ctx), false, richSpec(ctx));
+
+/** Writes setting `i` as typed (nothing when it is not a value it can take). `multiline`: rich text keeps its paragraphs. */
+function setProp(ctx: PanelCtx, i: number, typed: string | boolean, multiline = false): void {
+  const props = withProp(propsOf(ctx), i, typed, multiline);
   if (props) ctx.set({ props });
 }
 
@@ -29,13 +36,17 @@ function listPanel(ctx: PanelCtx, f: Extract<PropField, { control: 'list' }>): v
   title.dataset.prop = f.label;
   ctx.add({ el: title });
   const now = () => {
-    const g = propFields(propsOf(ctx))[f.index];
+    const g = fieldsNow(ctx)[f.index];
     return g?.control === 'list' ? g.rows : [];
   };
   ctx.rowList({
     rows: now,
     write: (rows) => setRows(ctx, f.index, rows),
-    fields: f.shape.columns.map((c) => ({ key: c.key, label: c.label, ...(c.cell === 'boolean' ? { options: ['true', 'false'] as const } : c.cell === 'number' ? { placeholder: 'A number' } : {}) })),
+    fields: f.shape.columns.map((c) => ({
+      key: c.key,
+      label: c.label,
+      ...(f.rich.includes(c.key) ? { rich: true } : c.cell === 'boolean' ? { options: ['true', 'false'] as const } : c.cell === 'number' ? { placeholder: 'A number' } : {}),
+    })),
     blank: blankRow(f.shape),
     noun: f.noun,
   });
@@ -48,13 +59,14 @@ function groupPanel(ctx: PanelCtx, f: Extract<PropField, { control: 'group' }>):
   title.dataset.prop = f.label;
   ctx.add({ el: title });
   const now = (key: string) => {
-    const g = propFields(propsOf(ctx))[f.index];
+    const g = fieldsNow(ctx)[f.index];
     return g?.control === 'group' ? (g.rows[0]?.[key] ?? '') : '';
   };
   for (const c of f.shape.columns) {
-    const write = (v: string) => setRows(ctx, f.index, [{ ...(propFields(propsOf(ctx))[f.index] as Extract<PropField, { control: 'group' }>).rows[0], [c.key]: v }]);
-    const field =
-      c.cell === 'boolean'
+    const write = (v: string) => setRows(ctx, f.index, [{ ...(fieldsNow(ctx)[f.index] as Extract<PropField, { control: 'group' }>).rows[0], [c.key]: v }]);
+    const field = f.rich.includes(c.key)
+      ? ctx.richText(c.label, () => now(c.key), write)
+      : c.cell === 'boolean'
         ? ctx.segmented(c.label, [['true', 'On'], ['false', 'Off']], () => now(c.key), write)
         : ctx.input(c.label, () => now(c.key), write, c.cell === 'number' ? { hint: 'A number.' } : {});
     field.el.dataset.prop = `${f.label}.${c.key}`;
@@ -80,14 +92,18 @@ function componentPanel(ctx: PanelCtx): void {
   const title = h('p', 'ms-mdx-prop__name');
   title.textContent = `The ${componentName(node.attrs)} component`;
   ctx.add({ el: title });
-  const fields = propFields(propsOf(ctx), !!node.attrs.fixed);
+  const fields = propFields(propsOf(ctx), !!node.attrs.fixed, richSpec(ctx));
   if (!fields.length) ctx.note('This component has no settings.');
   for (const f of fields) {
-    const now = () => propFields(propsOf(ctx))[f.index]?.value;
+    const now = () => fieldsNow(ctx)[f.index]?.value;
     if (f.control === 'code') ctx.add(readOnly(f.label, f.value, f.hint));
     else if (f.control === 'list') listPanel(ctx, f);
     else if (f.control === 'group') groupPanel(ctx, f);
-    else if (f.control === 'switch') ctx.add(ctx.segmented(f.label, [['true', 'On'], ['false', 'Off']], () => String(now() === true), (v) => setProp(ctx, f.index, v === 'true')));
+    else if (f.control === 'text' && f.rich) {
+      const field = ctx.richText(f.label, () => String(now() ?? ''), (v) => setProp(ctx, f.index, v, true));
+      field.el.dataset.prop = f.label;
+      ctx.add(field);
+    } else if (f.control === 'switch') ctx.add(ctx.segmented(f.label, [['true', 'On'], ['false', 'Off']], () => String(now() === true), (v) => setProp(ctx, f.index, v === 'true')));
     else {
       const field = ctx.input(f.label, () => String(now() ?? ''), (v) => setProp(ctx, f.index, v), f.control === 'number' ? { hint: 'A number.' } : {});
       if (f.control === 'number') field.el.querySelector('input')?.setAttribute('inputmode', 'decimal');

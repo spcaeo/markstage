@@ -3,12 +3,14 @@
 // "/services/consulting/"), each with its title and its summary. Topic: the posts of one topic, newest first, each with
 // its cover, title, excerpt and date. Drafts, scheduled pages and pages marked noindex are left out. Cards link to the
 // root address; a regional copy re-links them. Cards (default) or a plain list.
+// The items come from Markstage's list section (@markstage/astro/lists, Markstage's docs/SECTIONS.md); the cards are
+// this site's own markup.
 import { getCollection } from 'astro:content';
+import { listItems } from '@markstage/astro/lists';
 import Icon from '../ui/Icon.astro';
 import Img from '../ui/Img.astro';
 import SectionHead from './SectionHead.astro';
-import { isLive } from '../../lib/live';
-import { basePath, localeOfAstro, postPath } from '../../lib/paths';
+import { basePath, localeOfAstro } from '../../lib/paths';
 import { stripHtml } from '../ui/text';
 import { levels, type SectionProps } from './plan';
 import type { SectionOf } from '../../lib/schema/sections';
@@ -30,24 +32,14 @@ interface Card {
 let cards: Card[] = [];
 if (section.source === 'topic') {
   if (!section.topic) throw new Error(`page-list on ${hub}: source "topic" needs a topic (an entry of src/content/topics/)`);
-  const [topics, posts] = await Promise.all([getCollection('topics'), getCollection('posts', isLive)]);
-  const topic = topics.find((t) => t.id === section.topic);
-  if (!topic) throw new Error(`page-list on ${hub}: no topic "${section.topic}" in src/content/topics/`);
-  cards = posts
-    .filter((p) => p.data.topic === topic.id)
-    .sort((a, c) => c.data.date.valueOf() - a.data.date.valueOf())
-    .map((p) => ({ href: postPath(topic.data.path, p.data.slug ?? p.id), title: p.data.title, summary: p.data.description, date: p.data.date, image: p.data.cover }));
+  const topics = await getCollection('topics');
+  if (!topics.some((t) => t.id === section.topic)) throw new Error(`page-list on ${hub}: no topic "${section.topic}" in src/content/topics/`);
+  const posts = await listItems({ collection: 'posts', where: { topic: section.topic }, limit: section.limit });
+  cards = posts.map((p) => ({ href: p.url, title: p.title, summary: p.excerpt, date: p.date ? new Date(p.date) : undefined, image: p.data.cover as Card['image'] }));
 } else {
-  const pages = await getCollection('pages', isLive);
-  cards = pages
-    .filter((p) => {
-      const rest = p.data.uri.startsWith(hub) ? p.data.uri.slice(hub.length) : '';
-      return /^[^/]+\/$/.test(rest) && !(p.data.seo.robots ?? []).includes('noindex');
-    })
-    .sort((a, c) => (a.data.order ?? 999) - (c.data.order ?? 999) || a.data.title.localeCompare(c.data.title))
-    .map((p) => ({ href: p.data.uri, title: p.data.title, summary: p.data.summary ?? p.data.seo.description ?? '' }));
+  const pages = await listItems({ collection: 'pages', pathPrefix: hub, depth: 1, sort: 'order', limit: section.limit }, { here: hub });
+  cards = pages.map((p) => ({ href: p.url, title: p.title, summary: String(p.data.summary ?? p.excerpt ?? '') }));
 }
-if (section.limit) cards = cards.slice(0, section.limit);
 const when = (d: Date) => d.toLocaleDateString(locale.code, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
 ---
 <SectionHead eyebrow={section.eyebrow} heading={section.heading} lead={section.lead} id={id} level={head} b={b} />

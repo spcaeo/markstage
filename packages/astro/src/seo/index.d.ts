@@ -55,6 +55,8 @@ export function langOf(pagePath: string): Promise<string>;
 export function siteConfig(): Promise<any>;
 /** An FAQPage node from [{question, answer}], or null when there is none. */
 export function faqNode(items: { question: string; answer: string }[], opts?: { url?: string }): Record<string, unknown> | null;
+/** The FAQPage of an MDX entry whose collection names FAQ components (`faq`), or null. */
+export function mdxFaqNode(collection: unknown, entry: { id: string; body?: string }, opts?: { url?: string; offKey?: string }): Record<string, unknown> | null;
 /** A VideoObject node, or null when a required part is missing. */
 export function videoNode(video: Record<string, unknown>, opts?: { absolute?: (src: string) => string }): Record<string, unknown> | null;
 /** A BreadcrumbList node from [{name, url}]. */
@@ -77,6 +79,12 @@ export function robotsList(v: unknown): string[];
 export function indexable(robots: string[]): boolean;
 /** An Offer node from `{name, description, url, price, priceCurrency, availability, itemOffered}`, or null when it says nothing. A node (with an `@type`) is passed through. */
 export function offerNode(offer: Record<string, unknown>, opts?: { absolute?: (src: string) => string }): Record<string, unknown> | null;
+/** A price range: {lowPrice, highPrice, priceCurrency, offerCount, name, url, availability}; null with neither price nor count. */
+export function aggregateOfferNode(offer: Record<string, unknown>, opts?: { absolute?: (src: string) => string }): Record<string, unknown> | null;
+/** Who a service is for: a text, {audienceType, type}, a node or a list. */
+export function audienceNode(audience: unknown): Record<string, unknown> | Record<string, unknown>[] | undefined;
+/** How a service is reached (ServiceChannel): {name, url, phone, email, availableLanguage}, a node or a list. */
+export function channelNode(channel: unknown, opts?: { absolute?: (src: string) => string }): Record<string, unknown> | Record<string, unknown>[] | undefined;
 /** One offer, or a list of them (one stays an object), or null. */
 export function offersOf(offers: unknown, opts?: { absolute?: (src: string) => string }): Record<string, unknown> | Record<string, unknown>[] | null;
 /** An OfferCatalog from `{id, name, description, url, items: [{name, description, url, type, price, priceCurrency}]}`, or null without items. */

@@ -22,11 +22,14 @@ import { loadConfig, urlOf } from '../config.mjs';
 import { decodedPath, pageUrl } from '../head/urls.mjs';
 import { imageInfoFor } from './image-info.mjs';
 import { orgId, sectionNodes } from './jsonld.mjs';
+import { mdxFaqNode } from './mdx-faq.mjs';
 import { headModel } from './model.mjs';
+import { trailFor } from './trail.mjs';
 
 export { headHtml, headModel } from './model.mjs';
+export { mdxFaqNode } from './mdx-faq.mjs';
 export { breadcrumbNode, extraNodes, faqNode, graphOf, jsonLdText, orgId, organizationNode, sectionNodes, videoNode, webPageNode, websiteNode } from './jsonld.mjs';
-export { areaNode, offerCatalogNode, offerNode, offersOf, providerNode, serviceNode } from '@markstage/core/seo-offers';
+export { aggregateOfferNode, areaNode, audienceNode, channelNode, offerCatalogNode, offerNode, offersOf, providerNode, serviceNode } from '@markstage/core/seo-offers';
 export { indexable, robotsList } from './model.mjs';
 
 const str = (v) => (v === undefined || v === null ? '' : typeof v === 'string' ? v : String(v));
@@ -140,7 +143,13 @@ export function headFor(cfg, props = {}) {
     : null;
   if (authorFile && !node) personFor(authorSlug);
   const sections = props.sections ?? (c?.format === 'json' ? data.sections : undefined);
-  const nodes = [...people, ...(node ? [node] : []), ...sectionNodes(sections, { url: canonical ? absolute(canonical) : url, rules: props.sectionRules, absolute, offKey: props.structuredDataKey ?? cfg.head?.structuredDataKey })];
+  const schemaUrl = canonical ? absolute(canonical) : url;
+  const offKey = props.structuredDataKey ?? cfg.head?.structuredDataKey;
+  // an MDX entry's FAQ components, when the collection names them (`faq`): one FAQPage from the items in its MDX
+  const faq = mdxFaqNode(c, entry, { url: schemaUrl, offKey });
+  const nodes = [...people, ...(node ? [node] : []), ...sectionNodes(sections, { url: schemaUrl, rules: props.sectionRules, absolute, offKey }), ...(faq ? [faq] : [])];
+  // the breadcrumbs, first one found: the `trail` prop, the page's own field, the collection's rule (trail.mjs)
+  const trail = props.trail ?? trailFor(cfg, c?.breadcrumbs, { data, name: str(first(at(c?.fields?.title), title)), path: pagePath, basePath, locale: here }) ?? [];
   return headModel({
     siteUrl,
     siteName: cfg.siteName,
@@ -152,7 +161,7 @@ export function headFor(cfg, props = {}) {
     lang,
     alternateLangs,
     page,
-    trail: props.trail ?? [],
+    trail,
     alternates: hreflang,
     nodes,
     jsonLd: props.jsonLd ?? [],

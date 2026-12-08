@@ -213,6 +213,42 @@ test('a section of the tokens file can be marked as component tokens with a comm
   withSite({ 'src/styles/tokens.css': css }, { include: [] }, (r) => assert.deepEqual(by(r), ['src/styles/tokens.css:5 semantic', 'src/styles/tokens.css:6 semantic']));
 });
 
+test('a block of base tokens after the component-tokens marker: marked per block, the section goes on after it', () => {
+  const css = [
+    ':root {',
+    '  --blue: #2457f5;',
+    '  --color-a: var(--blue);',
+    '}',
+    '/* markstage:component-tokens */',
+    '.card { --card-edge: #abcdef; }',
+    '/* markstage:base-block */',
+    '[data-theme="dark"] {',
+    '  --color-a: #0a0a0a;',
+    '  --color-b: rgb(1 2 3);',
+    '}',
+    '@media (prefers-color-scheme: dark) {',
+    '  /* markstage:base-block */',
+    '  :root { --color-a: #111; --color-c: "{"; }',
+    '  .tile { --tile-edge: red; }',
+    '}',
+    '.btn { --btn-bg: #fff; }',
+    '',
+  ].join('\n');
+  withSite({ 'src/styles/tokens.css': css }, { include: [] }, (r) => assert.deepEqual(by(r), ['src/styles/tokens.css:6 semantic', 'src/styles/tokens.css:15 semantic', 'src/styles/tokens.css:17 semantic']));
+  // without the block markers, every token after the section marker is judged (as before)
+  const before = css.replaceAll('/* markstage:base-block */', '/* a note */');
+  withSite({ 'src/styles/tokens.css': before }, { include: [] }, (r) => assert.deepEqual(by(r).map((x) => x.split(':')[1].split(' ')[0]), ['6', '9', '10', '14', '15', '17']));
+  // a prefix list still names a component token wherever it is
+  withSite({ 'src/styles/tokens.css': css }, { include: [], componentTokens: ['--color-b'] }, (r) => assert.ok(by(r).includes('src/styles/tokens.css:10 raw') || by(r).includes('src/styles/tokens.css:10 semantic'), by(r).join()));
+});
+
+test('base blocks: finding them is linear on hostile input', () => {
+  const big = `/* markstage:component-tokens */\n${'/* markstage:base-block */{'.repeat(20000)}${'}'.repeat(20000)}\n${'/*'.repeat(20000)}`;
+  const t = Date.now();
+  withSite({ 'src/styles/tokens.css': big }, { include: [] }, () => {});
+  assert.ok(Date.now() - t < 3000, `${Date.now() - t} ms`);
+});
+
 test('sizes: a per-property setting checks typography, spacing, radius and shadows by default, and not layout', () => {
   const t = sizeTest(undefined);
   for (const p of ['font-size', 'line-height', 'letter-spacing', 'margin', 'margin-top', 'padding-inline', 'gap', 'border-radius', 'box-shadow', '--card-pad']) assert.equal(t(p), true, p);

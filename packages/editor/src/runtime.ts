@@ -106,6 +106,8 @@ export interface ClientConfig {
   themes?: { dark?: SiteTheme };
   /** the site's lock rules (config `locks`): page sections by type, article boxes by block name */
   locks?: { pages: Record<string, SiteLock>; articles: Record<string, SiteLock> };
+  /** the MDX components' settings that hold rich text (config `components`, docs/MDX.md "Rich text in a setting") */
+  components?: Record<string, { rich: string[] }>;
   /** a moved entry's old address redirects to the new one (the site's redirects hook) */
   redirects?: boolean;
   /** the site's settings as a real page (config `settings`): the entry that holds the header, footer and pop-ups, the page that shows it, its named parts */

@@ -9,6 +9,7 @@ import { copyable, siteUrl } from './copy';
 import type { ImagePickerOpts } from './image-picker';
 import { ic } from './icons';
 import { attrRows, childItems } from './panel-items';
+import { richField } from './rich-field';
 
 export const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = '') => {
   const e = document.createElement(tag);
@@ -70,6 +71,8 @@ export interface RowField {
   placeholder?: string;
   options?: readonly string[];
   link?: boolean;
+  /** the text is Markdown, edited with the small rich-text editor (rich-field.ts) */
+  rich?: boolean;
 }
 
 export interface PanelCtx {
@@ -87,6 +90,8 @@ export interface PanelCtx {
   add: (...parts: Field[]) => void;
   input: (label: string, get: () => string, set: (v: string) => void, opts?: InputOpts) => Field;
   segmented: (label: string, options: [string, string][], get: () => string, set: (v: string) => void) => Field;
+  /** a rich-text box for a setting that holds Markdown (bold, italic, links, lists); what is typed is written back as Markdown */
+  richText: (label: string, get: () => string, set: (v: string) => void) => Field;
   /** rows of repeated fields kept in one array attribute */
   rows: (attr: string, fields: RowField[], blank: Record<string, string>, noun: string) => void;
   /** the same rows, kept anywhere (a list inside a setting): `rows()` reads them as they are now, `write()` takes the next ones */
@@ -139,6 +144,10 @@ export function input(label: string, value: () => string, set: (v: string) => vo
   sync();
   return { el: wrap, sync };
 }
+
+/** The rich-text box of a setting that holds Markdown; a value the small editor cannot draw is a plain Markdown box (rich-field.ts). */
+export const richText = (label: string, value: () => string, set: (v: string) => void): Required<Field> =>
+  richField(label, value, set, (l, g, s) => input(l, g, s, { area: true, code: true })) as Required<Field>;
 
 /** One action of a panel: full width, icon and text on the left; `danger` ones are red and go last. */
 export function actionBtn(icon: string, label: string, run: () => void, kind?: 'primary' | 'danger'): HTMLButtonElement {
@@ -202,6 +211,7 @@ export function panelCtx(editor: Editor, pos: number, body: HTMLElement, syncs: 
     set,
     add,
     input: (label, get, setter, opts = {}) => input(label, get, setter, { ...opts, open: opts.link ? link : undefined }),
+    richText: (label, get, setter) => richText(label, get, setter),
     segmented(label, options, get, setter) {
       const seg = h('div', 'ms-seg');
       seg.setAttribute('role', 'radiogroup');
@@ -241,6 +251,7 @@ export function panelCtx(editor: Editor, pos: number, body: HTMLElement, syncs: 
           fields.map((f) => {
             const get = () => String(rows()[i]?.[f.key] ?? '');
             const setter = (v: string) => write(rows().map((r, j) => (j === i ? { ...r, [f.key]: v } : r)));
+            if (f.rich) return richText(f.label, get, setter);
             if (!f.options) return input(f.label, get, setter, { placeholder: f.placeholder, open: f.link ? link : undefined });
             const wrap = h('label', 'ms-field');
             wrap.append(h('span', 'ms-field__label', f.label));

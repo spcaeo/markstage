@@ -20,6 +20,7 @@ import { checkHuman, humanSettingsOf } from './human.mjs';
 import { DEFAULT_KEEP_DAYS, createFormFiles, fileBase, fileWords, shareNetOf, sizeWords, sniffFile, FILE_TYPES } from './files.mjs';
 import { boundaryOf, parseMultipart } from './multipart.mjs';
 import { phoneOf } from './phone.mjs';
+import { DIGIT, FIELD_CHECKS } from './config.mjs';
 
 // the same message from the same address again within this long is one message
 const SAME_AGAIN_MS = 5 * 60_000;
@@ -69,12 +70,47 @@ export function nanpOk(v) {
   return !bad(area) && area[1] !== '9' && !bad(exchange);
 }
 
-/** Text as it may be kept: no control characters; one line unless it is a long text. */
+/** Spaces and tabs at the end of each line removed, in one pass (a pattern like `[ \t]+$` with the m flag starts over at
+ * every space of a long run, which a visitor's 60 000 spaces made take seconds). Lines end at \n, U+2028 and U+2029. */
+function trimLineEnds(s) {
+  let out = '';
+  let run = '';
+  for (const c of s) {
+    if (c === ' ' || c === '\t') run += c;
+    else {
+      if (c !== '\n' && c !== '\u2028' && c !== '\u2029') out += run;
+      run = '';
+      out += c;
+    }
+  }
+  return out;
+}
+
+/**
+ * Text as it may be kept: no control characters; one line unless it is a long text. Linear in the length of the text,
+ * whatever a visitor sends (it runs before the length check, and on the honeypot first).
+ */
+// Unicode's stream-safe limit: no more than 30 combining marks in a row. A longer run (no real text has one) is cut
+// before NFC, whose reordering of marks takes time that grows with the square of the run
+const MAX_MARKS = 30;
+const MARK = /\p{M}/u;
+function capMarkRuns(s) {
+  if (!MARK.test(s)) return s;
+  let out = '';
+  let run = 0;
+  for (const c of s) {
+    run = MARK.test(c) ? run + 1 : 0;
+    if (run <= MAX_MARKS) out += c;
+  }
+  return out;
+}
+
 export function cleanText(v, multiline = false) {
-  let s = String(v ?? '').normalize('NFC').replace(/\r\n?/g, '\n');
+  let s = capMarkRuns(String(v ?? '')).normalize('NFC').replace(/\r\n?/g, '\n');
   s = s.replace(/[\u0000-\u0008\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '');
-  if (!multiline) s = s.replace(/\s*\n\s*/g, ' ');
-  return s.replace(/[ \t]+$/gm, '').trim();
+  // one line: the white space around each line break becomes one space, and blank lines go
+  if (!multiline) s = s.split('\n').map((line) => line.trim()).filter((line) => line !== '').join(' ');
+  return trimLineEnds(s).trim();
 }
 
 /** The field's value, or its problem in plain words. */
@@ -96,6 +132,9 @@ export function checkField(f, raw) {
     }
   }
   if (f.options && !f.options.includes(v)) return { error: `${f.label}: choose one of the options.` };
+  // (after the length check: the value is at most f.max characters, and each check is one class repeated: linear)
+  if (f.noDigits && DIGIT.test(v)) return { error: f.error ?? `${f.label} cannot have digits.` };
+  if (f.check && !FIELD_CHECKS[f.check].test.test(v)) return { error: f.error ?? `${f.label} ${FIELD_CHECKS[f.check].words}.` };
   return { value: v };
 }
 
@@ -128,6 +167,8 @@ function valuesOf(req, buf, form) {
     }
     return { posted, uploads };
   }
+  // a form that takes files may be sent a bigger body, but only as multipart: its text alone is held to the same 64 KB
+  if (buf.length > MAX_BODY) throw new HttpError(413, 'too-large', `The text of the form is larger than ${MAX_BODY / 1024} KB.`);
   const text = buf.toString('utf8');
   if (type === 'application/x-www-form-urlencoded' || type === 'text/plain' || !type) return { posted: new Map(new URLSearchParams(text)), uploads };
   if (type === 'application/json') {
@@ -156,7 +197,7 @@ function checkUploads(form, uploads) {
       out[f.key] = { error: `${f.label} is too large (at most ${sizeWords(f.maxBytes)}).` };
       continue;
     }
-    const kind = sniffFile(up.data);
+    const kind = sniffFile(up.data, { accept: f.accept });
     if (!kind.type || !f.accept.includes(kind.type)) out[f.key] = { error: `${f.label}: this kind of file is not accepted. Send ${f.accept.map((t) => FILE_TYPES[t].label).join(', ')}.` };
     else out[f.key] = { file: { name: fileBase(up.filename), type: kind.type, data: up.data } };
   }

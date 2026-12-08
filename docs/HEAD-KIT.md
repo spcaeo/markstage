@@ -103,6 +103,24 @@ reads is what a visitor sees.
 - **The title is not said twice:** the page's first `<h1>` is dropped when it only repeats the `<title>`. With no
   `<title>`, the `<h1>` is the title.
 
+### Leaving a part of a page out of the copy
+
+Some parts of a page are for visitors only: a side card with a phone number, a row of share buttons, a "related links"
+box. Put `data-md-skip` on the element. It is left out of the Markdown copy, the OKF bundle and `llms-full.txt`,
+with everything inside it. The page itself is not changed.
+
+```astro
+<aside data-md-skip class="side-card">Call us on 555 0100</aside>
+<div class="share" data-md-skip>...</div>
+```
+
+It works on any tag, also inside a list or a table (`<li data-md-skip>`, `<td data-md-skip>`). `data-md-skip="false"`
+skips nothing.
+
+An `<aside>` inside `<main>` is **not** left out by default. A callout, a tip or a note is often written as an
+`<aside role="note">`, and its words belong in the copy. Mark the asides that are only decoration with `data-md-skip`.
+(With no `<main>`, the copy still drops the page's own `<aside>` outside an `<article>` or `<section>`.)
+
 ### Pages left out
 
 A page is not copied, listed in the OKF bundle or in `llms.txt` when it is:
@@ -290,6 +308,7 @@ when it is saved and again when the page is written, so a value that does not fi
 |---|---|---|---|
 | Google Tag Manager | `gtm` | `GTM-ABC1234` | `gtm.js` from googletagmanager.com, plus a `<noscript>` frame right after `<body>` |
 | Google Analytics 4 | `ga4` | `G-ABC123DEF4` | the gtag snippet and `gtag/js` from googletagmanager.com |
+| Google Ads | `ads` | `AW-123456789` | the same gtag, configured for the Ads account (loaded once when GA4 is there too), and the conversion below |
 | Ahrefs Web Analytics | `ahrefs` | the `data-key` from Ahrefs | `analytics.js` from analytics.ahrefs.com |
 | Skald Analytics | `skald` | `www.example.com` | `skald.js` from app.skaldanalytics.com |
 | Plausible Analytics | `plausible` | `example.com` | `script.js` from plausible.io |
@@ -306,6 +325,32 @@ When it starts:
 - **Leave `ga4` empty when Google Analytics already runs inside your Tag Manager container**, or each visit counts
   twice.
 - **Nothing runs in `astro dev`.** The loader is written by the build only.
+- **Previews never track.** A build the Markstage server makes for a preview, a release preview or the checks
+  (`MARKSTAGE_PREVIEW` or `MARKSTAGE_NO_TRACKING`) has no loader at all, so a conversion is never counted there either.
+
+### A Google Ads conversion
+
+To count a conversion when a visitor reaches a page (the thank-you page after a form, say), give the Ads ID, the
+conversion's label and the pages it counts on, in **Site settings → Tracking → Google Ads conversion**:
+
+```json
+{ "tracking": { "ads": "AW-123456789", "adsLabel": "AbC-D_efG-h12", "adsPages": ["/thank-you/", "/booked/"] } }
+```
+
+The label is the part after the slash in Google's `send_to` (Google Ads → Goals → Conversions → the conversion → Tag
+setup). On those pages (the same path with or without its last slash) the loader sends
+`gtag('event', 'conversion', {send_to: 'AW-123456789/AbC-D_efG-h12'})`; on every other page it only configures the tag.
+A label needs its pages and the Ads ID, and at most 20 pages are named; each is a path that starts with `/`. Like the
+IDs, the label and pages are checked when saved and again when the page is written. A page's policy must also allow
+the addresses Google lists for an Ads conversion
+([Google's CSP guide](https://developers.google.com/tag-platform/security/guides/csp)): scripts from
+`www.googleadservices.com` and `www.google.com`, requests and pictures to those and to `googleads.g.doubleclick.net`,
+`pagead2.googlesyndication.com` (and `ad.doubleclick.net` for requests); frames only from `www.googletagmanager.com`.
+The kit adds them to a page's own CSP `<meta>` with the others. Turning on Google Ads adds `www.google.com` to
+`script-src`, which weakens the site's policy (any script Google serves from there may run), but Google requires it.
+Google also names `www.google.<country>` addresses (`www.google.ca`, `www.google.co.uk`…), which no list can hold in
+full: a strict policy blocks a request to one of them, so a site whose visitors are mostly in one country adds that
+address to its own policy.
 
 The `<noscript>` frame (for visitors without JavaScript) has no `style` attribute: it uses `hidden` and a width and
 height of 0, so a strict policy has nothing to object to. The loader and the frame pass the CSP check
@@ -409,16 +454,16 @@ The `organization` part of the settings file is the company behind the site, wri
     "slogan": "Ship it together.",
     "email": "hello@example.com",
     "phone": "+1 555 010 0100",
-    "address": { "streetAddress": "1 Main Street", "addressLocality": "Toronto", "addressRegion": "ON", "postalCode": "M5V 2T6" },
+    "address": { "streetAddress": "1 Main Street", "addressLocality": "Toronto", "addressRegion": "ON", "postalCode": "M5V 2T6", "telephone": "+1 555 010 0177" },
     "country": "CA",
     "foundingYear": 2019,
     "numberOfEmployees": "11-50",
     "founder": ["Sam Example", "Kim Example"],
-    "areaServed": ["CA", "US"],
+    "areaServed": ["CA", "US", "Greater Toronto Area"],
     "sameAs": ["https://www.linkedin.com/company/example", "https://x.com/exampleco"],
     "contactPoint": [
       { "contactType": "sales", "telephone": "+1 555 010 0101", "areaServed": ["CA", "US"], "availableLanguage": ["English", "French"] },
-      { "contactType": "customer support", "email": "help@example.com" }
+      { "contactType": "customer support", "email": "help@example.com", "url": "/support/" }
     ],
     "location": [
       { "name": "Toronto office", "address": { "streetAddress": "1 Main Street", "addressLocality": "Toronto", "addressCountry": "CA" }, "telephone": "+1 555 010 0100" }
@@ -436,14 +481,14 @@ The `organization` part of the settings file is the company behind the site, wri
 | `name`, `legalName`, `description`, `slogan` | text | `name`, `legalName`, `description`, `slogan` |
 | `logo`, `image` | a path on the site or a full address | an `ImageObject` (`logo`, `image`) |
 | `email`, `phone` | public contacts | `email`, `telephone` (and the default support contact, below) |
-| `address` | the street as plain text (as it always was), or an object with `streetAddress`, `addressLocality`, `addressRegion`, `postalCode`, `addressCountry` | a `PostalAddress` |
+| `address` | the street as plain text (as it always was), or an object with `streetAddress`, `addressLocality`, `addressRegion`, `postalCode`, `addressCountry`, `telephone` (the phone that rings at that address; **Phone at this address** in the editor) | a `PostalAddress`, its `telephone` inside it |
 | `country` | two letters; the address's country when the address object has none | `addressCountry` |
 | `foundingYear` | four digits | `foundingDate` |
 | `numberOfEmployees` | a whole number (`25`) or a range (`"11-50"`) | a `QuantitativeValue` (`value`, or `minValue` and `maxValue`) |
 | `founder` | a name, or a list of names | one `Person` each |
-| `areaServed` | a place name or a country code, or a list | `areaServed` |
+| `areaServed` | a place name or a country code, or a list | `areaServed` as places: a two-letter code is a `Country` (`{"@type": "Country", "name": "Canada", "identifier": "CA"}`), anything else a `Place` by its name |
 | `sameAs` | the company's pages on other sites, one `https://` address each | `sameAs` |
-| `contactPoint` | a list (at most 10) of `{contactType, telephone, email, areaServed, availableLanguage}`; a type and a phone or an email are required | `ContactPoint`s |
+| `contactPoint` | a list (at most 10) of `{contactType, telephone, email, url, areaServed, availableLanguage}`; `url` is the page to reach that contact on (a contact form, a booking page: a path on the site or a full address); a type and a phone, an email or a page are required | `ContactPoint`s (the page as a full address); their `areaServed` stays country codes, as search engines read a contact point's |
 | `location` | a list (at most 30) of offices `{name, address, telephone}`; the address is required (text, or the parts of an address) | `Place`s with a `PostalAddress` |
 | `hasOfferCatalog` | `{name, items: [{name, description, url, type, price, priceCurrency}]}` (at most 50 items); `type` is `Service` (default) or `Product`; a price needs its currency | an `OfferCatalog` of `Offer`s for those services (see "Services and offers") |
 
@@ -578,6 +623,30 @@ The graph holds the Organization (from the head settings), the site, the page, i
   that names the key differently sets `head: { structuredDataKey: 'noSchema' }` in `markstage.config` (or passes the
   `structuredDataKey` prop to `<Head>`). Add the key to the section's own fields in the site's schema, so an editor can
   turn it off in the editor.
+- **An FAQ in MDX.** An MDX article that writes its questions in a component
+  (`<Faq items={[{ q: 'Is it free?', a: 'Yes.' }]} />`) makes an `FAQPage` too, when the collection names the component:
+
+  ```js
+  { id: 'guides', format: 'mdx', /* … */
+    faq: { component: 'Faq', items: 'items', question: 'q', answer: 'a' } }
+  ```
+
+  `component` is the name the MDX uses; `items` is the prop that holds the list, and `question` and `answer` the keys of
+  each item (the defaults are `items`, `question` and `answer`). A list of such objects names several components, and a
+  key may be dotted (`data.rows`). `<Head collection="guides" entry={guide} />` reads the entry's MDX at build time (its
+  `body` when the content entry has one, else the file in the collection's folder), finds every such component, also
+  inside another component, and writes **one** `FAQPage` for the page, in the order written. Nothing is passed to
+  `<Head>` twice, and the page's visible questions can never differ from the markup.
+  - The list is read as **data**, the same way the editor reads it (`items={[{ ... }]}`, strings, numbers, lists and
+    objects). A list that is code (`items={faqs}`, an imported value, a spread) cannot be read at build time, so that
+    component makes nothing. An item with no question or no answer is left out.
+  - An answer written in Markdown (`**bold**`, a link, a list) becomes plain text, then goes through `htmlText` like every
+    other structured data text (see "Text is plain"). A question is treated the same way.
+  - A component with `structuredData={false}` (the same key as a section's, see "A section can opt out") makes nothing.
+  - The collection must be `format: 'mdx'`; a Markdown or JSON collection with `faq` stops the config in plain words. A
+    page that has no such component, or an MDX file that cannot be read, gets no `FAQPage` (the site's own build reports
+    a broken file).
+  - `mdxFaqNode(collection, entry)` from `@markstage/astro/seo/data` gives the node to a site that writes its own head.
 - **Text is plain.** Every piece of structured data text that can come from an HTML field is made plain by one helper,
   `htmlText` (`@markstage/core/html-text`): the questions and answers of an FAQ, a video's title and description, a
   breadcrumb's name, the page's name and description and the headline, description, name and section of a collection's
@@ -586,9 +655,55 @@ The graph holds the Organization (from the head settings), the site, the page, i
   one; runs of white space become one; soft hyphens and zero-width characters are dropped. An entity is decoded once
   (`&amp;nbsp;` is the text `&nbsp;`), an escaped tag (`&lt;b&gt;`) stays text, and something that is not an entity
   (`AT&T`) is left alone. The tags and the meta description are not changed by this; it is only the JSON-LD text.
-- **Breadcrumbs**: the `trail` prop, the page itself last; one crumb makes none.
+- **Breadcrumbs**: the `trail` prop, the page itself last; one crumb makes none. A site whose pages show no crumbs does
+  not have to compute the trail in each layout: see "Breadcrumbs without visible crumbs" below.
 - **Your own**: `jsonLd={[node, …]}` adds nodes to the graph; `faqNode`, `videoNode` and `breadcrumbNode` from
   `@markstage/astro/seo/data` build the usual ones.
+
+### Breadcrumbs without visible crumbs
+
+A page that shows no breadcrumb trail still wants a `BreadcrumbList` in its structured data. Instead of computing the
+trail in every layout, the collection says where it comes from:
+
+```js
+{ id: 'pages', format: 'json', /* … */ url: '{uri}',
+  breadcrumbs: { names: { '/blog/': 'Blog' } } }          // or just `breadcrumbs: true`
+```
+
+**Which source wins**, the first one found:
+
+1. **The `trail` prop** of `<Head>`: `[{name, path}]`, the page itself last. It always wins, also on a page whose
+   collection has a rule. `trail={[]}` means "no trail".
+2. **The page's own field**, a list in its front matter or JSON (key `breadcrumbs`, or `key` in the setting):
+
+   ```yaml
+   breadcrumbs:
+     - { name: Home, path: / }
+     - { name: Guides, path: /guides/ }
+   ```
+
+   A crumb says `name` (or `title`, `label`) and `path` (or `url`, `href`); the path is a path of the site or a full
+   address. A crumb written as a path alone (`- /guides/`) is named by the page that lives there, else by its last
+   segment. The page itself is added last when the list does not end with it. A field that holds no crumb is ignored.
+3. **The rule**, built from the page's path and its parent pages: `Home`, then every parent address on the path that
+   **exists**, then the page. `/services/seo/audit/` gives Home › Services › SEO › the page, where "Services" and "SEO"
+   are the titles of the live entries (of any collection with a `url`) that have the addresses `/services/` and
+   `/services/seo/`. A parent nobody owns is left out, so the trail never points to a page that is not there; a draft, a
+   protected or a scheduled entry does not count. A list page that no entry owns (`/blog/`) is named in `names`.
+   On a language copy, Home is the copy's home page and the parents are the copy's.
+
+`breadcrumbs: true` turns on the field and the rule. In full:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `key` | `'breadcrumbs'` | the field that holds the page's own trail; `false` for none |
+| `path` | `true` | the rule; `false` to use the field only |
+| `home` | `'Home'` | the name of the first crumb; `false` leaves it out |
+| `names` | `{}` | `{ '/blog/': 'Blog' }`: pages that no entry owns, by their path |
+
+A collection with no `breadcrumbs` setting builds no trail on its own (it is the `trail` prop, as before). The home page
+has one crumb, so it makes no `BreadcrumbList`. The names go through `htmlText` like every other structured data text.
+The setting is checked when the site starts, in plain words.
 
 ### Services and offers
 
@@ -620,6 +735,25 @@ a part that already has an `@type` is passed through as it is). They are built t
 import { serviceNode, offerNode, offerCatalogNode, orgId } from '@markstage/astro/seo/data';
 const service = serviceNode({ id: `${url}#service`, name: 'SEO', serviceType: 'SEO', provider: orgId(site),
   areaServed: ['CA', 'US'], offers: [{ name: 'Basic', price: 500, priceCurrency: 'CAD' }] }, { absolute });
+```
+
+`serviceNode` also takes:
+
+- `alternateName`: another name the service goes by, or a list (the name itself is not repeated).
+- `audience`: who it is for: a text (`'Small businesses'`, an `Audience`), `{ audienceType, type: 'BusinessAudience' }`,
+  a node, or a list (`audienceNode`).
+- a price range as its offer: `offers: { lowPrice: 499, highPrice: 2500, priceCurrency: 'CAD', offerCount: 3 }` is an
+  `AggregateOffer` (`aggregateOfferNode`; `offerNode` gives one whenever an offer has `lowPrice`, `highPrice` or
+  `offerCount`). The prices are read like an offer's; a high price under the low one, and a count that is not a whole
+  number, are left out.
+- `availableChannel`: how the service is reached, a `ServiceChannel`: `{ name, url, phone, email, availableLanguage }`,
+  where `url` is the page it is booked or used on (`serviceUrl`, made absolute) and a phone or email is its
+  `servicePhone` (a `ContactPoint`); a node or a list too (`channelNode`).
+
+```js
+serviceNode({ name: 'Website audit', alternateName: 'Site audit', audience: 'Small businesses',
+  offers: { lowPrice: 499, highPrice: 2500, priceCurrency: 'CAD' },
+  availableChannel: { name: 'Book online', url: '/book/', phone: '+1 555 010 0100' } }, { absolute });
 ```
 
 `serviceNode` returns null without a name; `offerCatalogNode` without items; `offerNode` when it has no name, price

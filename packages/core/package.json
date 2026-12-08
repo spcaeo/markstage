@@ -1,6 +1,6 @@
 {
   "name": "@markstage/core",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Markstage core: Markdown <-> editor document with block packs, surgical saves, frontmatter.",
   "keywords": [
     "markstage",
@@ -49,10 +49,17 @@
       "default": "./src/csp.mjs"
     },
     "./html-tree": "./src/html-tree.mjs",
+    "./headings": "./src/headings.mjs",
     "./head": "./src/head.mjs",
     "./seo-schema": "./src/seo-schema.mjs",
     "./dates": "./src/dates.mjs",
     "./html-text": "./src/html-text.mjs",
+    "./mdx-faq": "./src/mdx-faq.mjs",
+    "./editor-only": "./src/editor-only.mjs",
+    "./breadcrumbs": "./src/breadcrumbs.mjs",
+    "./lists": "./src/lists.mjs",
+    "./lists-files": "./src/lists-files.mjs",
+    "./markdown-html": "./src/markdown/to-html.mjs",
     "./seo-offers": "./src/seo-offers.mjs",
     "./redirects": "./src/redirects.mjs",
     "./dev-routes": {
@@ -83,6 +90,7 @@
   },
   "dependencies": {
     "decode-named-character-reference": "^1.3.0",
+    "github-slugger": "^2.0.0",
     "remark-gfm": "^4.0.1",
     "remark-mdx": "3.1.1",
     "remark-parse": "^11.0.0",

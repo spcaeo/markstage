@@ -30,12 +30,26 @@
 //                                           only, default 0.5) is the lowest score of a person
 //     },
 //   }
-import { DEFAULT_ACCEPT, DEFAULT_DAY_MB, DEFAULT_FILE_BYTES, DEFAULT_KEEP_DAYS, FILE_TYPES, MAX_FILE_BYTES } from './files.mjs';
+import { AVAILABLE_KINDS, DEFAULT_ACCEPT, DEFAULT_DAY_MB, DEFAULT_FILE_BYTES, DEFAULT_KEEP_DAYS, MAX_FILE_BYTES, PLANNED_KINDS } from './files.mjs';
 import { HUMAN_KINDS } from './human.mjs';
 
 const FORM_ID = /^[a-z][a-z0-9-]{0,39}$/;
 const KEY = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 const TYPES = ['text', 'email', 'tel', 'textarea', 'url', 'file'];
+/**
+ * The checks a text field may ask for by name (`check`), with the words a visitor reads when the value does not pass. Named
+ * on purpose, never a pattern the site writes: a site's own regular expression can take the server minutes on one crafted
+ * value (catastrophic backtracking), and no length limit makes every pattern safe. Each of these is one character class
+ * repeated, so it takes time in step with the value. `noDigits: true` is a field option of its own.
+ */
+export const FIELD_CHECKS = Object.freeze({
+  letters: { test: /^[\p{L}\p{M}\s]+$/u, words: 'may have only letters and spaces' },
+  name: { test: /^[\p{L}\p{M}\s'’.\-]+$/u, words: 'may have only letters, spaces, apostrophes, dots and hyphens' },
+  digits: { test: /^[\p{Nd}\s]+$/u, words: 'may have only digits' },
+  alphanumeric: { test: /^[\p{L}\p{M}\p{Nd}\s]+$/u, words: 'may have only letters, digits and spaces' },
+  code: { test: /^[\p{L}\p{Nd}_-]+$/u, words: 'may have only letters, digits, hyphens and underscores' },
+});
+export const DIGIT = /\p{Nd}/u;
 export const META = ['page', 'referrer', 'landing', 'referringDomain', 'utmSource', 'utmMedium', 'utmCampaign'];
 const LIMIT = "You've already submitted a request today. Please try again tomorrow.";
 const MAX_FILE_FIELDS = 5;
@@ -183,7 +197,9 @@ function variantsOf(f, where, fields, fail) {
 function fileFieldOf(key, f, where, fail) {
   for (const k of ['min', 'max', 'options']) if (f[k] !== undefined) fail(`${where}.${key}.${k} does not apply to a file field (use accept and maxBytes).`);
   const accept = f.accept ?? DEFAULT_ACCEPT;
-  if (!Array.isArray(accept) || !accept.length || accept.some((a) => !Object.hasOwn(FILE_TYPES, a))) fail(`${where}.${key}.accept must be a list of the kinds allowed: ${Object.keys(FILE_TYPES).join(', ')}. Markstage can check only these (never SVG, HTML or programs).`);
+  const planned = Array.isArray(accept) ? accept.find((a) => PLANNED_KINDS.includes(a)) : undefined;
+  if (planned) fail(`${where}.${key}.accept: “${planned}” is not available yet: archives and old Office files come in a later release. Use ${AVAILABLE_KINDS.join(', ')}.`);
+  if (!Array.isArray(accept) || !accept.length || accept.some((a) => !AVAILABLE_KINDS.includes(a))) fail(`${where}.${key}.accept must be a list of the kinds allowed: ${AVAILABLE_KINDS.join(', ')}. Markstage can check only these (never SVG, HTML or programs).`);
   const maxBytes = f.maxBytes ?? DEFAULT_FILE_BYTES;
   if (!Number.isInteger(maxBytes) || maxBytes < 1 || maxBytes > MAX_FILE_BYTES) fail(`${where}.${key}.maxBytes must be a size in bytes from 1 to ${MAX_FILE_BYTES} (25 MB).`);
   return { key, label: f.label === undefined ? key : text(f.label, `${where}.${key}.label`, fail, 80), type: 'file', required: f.required === true, min: 0, max: 0, options: null, accept: [...new Set(accept)], maxBytes };
@@ -207,7 +223,14 @@ function fieldOf(key, f, where, fail) {
   if (!Number.isInteger(min) || min < 0 || min > max) fail(`${where}.${key}.min must be a length up to max.`);
   const options = f.options ?? null;
   if (options !== null && (!Array.isArray(options) || options.some((o) => typeof o !== 'string'))) fail(`${where}.${key}.options must be a list of the values allowed.`);
-  return { key, label: f.label === undefined ? key : text(f.label, `${where}.${key}.label`, fail, 80), type, required: f.required === true, min, max, options, format: f.format ?? null, countryField: f.countryField ?? null };
+  // a named check (FIELD_CHECKS) and no digits, for a one-line or long text, with the site's own words if it likes
+  if (f.pattern !== undefined) fail(`${where}.${key}.pattern: Markstage does not run a pattern of the site's own (one crafted value could hold the server up). Use check: '${Object.keys(FIELD_CHECKS).join("', '")}', or noDigits: true.`);
+  if ((f.check !== undefined || f.noDigits !== undefined) && type !== 'text' && type !== 'textarea') fail(`${where}.${key}: check and noDigits are for a field of type 'text' or 'textarea'.`);
+  if (f.check !== undefined && !Object.hasOwn(FIELD_CHECKS, f.check)) fail(`${where}.${key}.check must be one of ${Object.keys(FIELD_CHECKS).join(', ')}.`);
+  if (f.noDigits !== undefined && typeof f.noDigits !== 'boolean') fail(`${where}.${key}.noDigits must be true or false.`);
+  if (f.error !== undefined && f.check === undefined && f.noDigits !== true) fail(`${where}.${key}.error is the words shown when check or noDigits is not met: give one of them.`);
+  const error = f.error === undefined ? null : text(f.error, `${where}.${key}.error`, fail, 200);
+  return { key, label: f.label === undefined ? key : text(f.label, `${where}.${key}.label`, fail, 80), type, required: f.required === true, min, max, options, format: f.format ?? null, countryField: f.countryField ?? null, check: f.check ?? null, noDigits: f.noDigits === true, error };
 }
 
 function formOf(id, f, fail) {

@@ -195,6 +195,10 @@ export async function applySiteConfig(config, mod) {
       design: designOf(own.design, config.contentRoot),
       // the head kit's settings file ({file, absFile, …} from core's headOf), or null when the site does not use it
       head: site.config.head ?? null,
+      // the list section's kinds (core's lists.mjs): their filter fields are dropdowns of the real choices
+      lists: site.config.lists ?? null,
+      // the site's whole config as core reads it, for what reads the site's files the way the build does (the list choices)
+      siteConfig: site.config,
       // the figure class that marks an image decorative (no alt text needed): core's editor.images
       decorativeClass: site.config.editor?.images?.decorativeClass ?? 'decorative',
       // the site's own link-card data (core's editor.linkCards {url, fields}): served on the CMS origin (app.mjs)

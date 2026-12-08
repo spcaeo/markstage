@@ -33,7 +33,7 @@ export interface OrgSettings {
   founder?: string[];
   areaServed?: string[];
   sameAs: string[];
-  contactPoint?: { contactType: string; telephone?: string; email?: string; areaServed: string[]; availableLanguage: string[] }[];
+  contactPoint?: { contactType: string; telephone?: string; email?: string; url?: string; areaServed: string[]; availableLanguage: string[] }[];
   location?: { name?: string; address: Record<string, string>; telephone?: string }[];
   hasOfferCatalog?: { name?: string; items: { name: string; description?: string; url?: string; type?: string; price?: string; priceCurrency?: string }[] } | null;
 }
@@ -52,7 +52,8 @@ export interface HeadDoc {
     social: { siteName: string; locale: string; twitterCard: string; twitterSite: string; image: string; imageAlt: string; icons: { favicon: string; appleTouchIcon: string } };
     sitemap: { enabled: boolean; images: boolean };
     robots: { enabled: boolean; blockAi: string[]; disallow: string[] };
-    tracking: Record<string, string>;
+    /** the tools' IDs, gtmLoad and the Ads conversion's label (text), and its pages (adsPages, a list) */
+    tracking: Record<string, string | string[]>;
   };
   issues?: { path: string; message: string }[];
   collections?: { id: string; label: string }[];

@@ -82,6 +82,38 @@ What is written:
   read-only too (change it in Source mode). An empty list `items={[]}` is read-only as well, because the fields of its
   items are not known yet.
 
+### Rich text in a setting
+
+A FAQ answer, a note or a card text is often Markdown typed into a setting. By default the panel shows it as a plain
+box. A site can say which settings hold Markdown, in `markstage.config` ([CONFIG.md](CONFIG.md)):
+
+```js
+components: {
+  Faq: { rich: ['items.a'] },     // the `a` of every item of items={[{ q, a }]}
+  Note: { rich: ['body'] },       // body="Some **bold** words"
+}
+```
+
+A path is a setting's name (`body`), or a setting and one of its fields (`items.a`, `cta.note`); a list of plain words
+(`points={['one', 'two']}`) is named by the setting alone. Only text can be rich: a number or an on/off setting of the
+same name is not. The component is named as it is written in the file (`Faq`, `Ui.Faq`).
+
+The side panel then shows each of those as a small rich-text box: bold, italic, a link (⌘K or the link button) and
+bulleted and numbered lists. It is a small copy of the editor, so it reads and writes the same Markdown. What is written:
+
+- **One Markdown string, data only.** The value is the Markdown text; nothing else in the tag or the list is touched.
+- **In the file's own quote style**, one line where it can: `a: 'Nothing to start.'` becomes
+  `a: '**Nothing** to start.'` (the git diff is that line). A quote inside the text is escaped as the style needs
+  (`'It\'s fine'`). Paragraphs are line breaks: `\n` in a list, a template string keeps real line breaks, and in a tag
+  (`body="One.&#10;&#10;Two."`) they are written as `&#10;`, so the tag stays on one line.
+- **Blocks that were not touched stay as they were**, byte for byte; only a changed block is printed again, and a new
+  list is printed the way Markstage prints every list (`-   item`).
+- **Anything the small editor cannot draw stays safe.** A value with a table, a picture, raw HTML or lines that read as
+  frontmatter is shown as its Markdown, in a plain box, with a note. Nothing is lost or rewritten.
+
+The site renders the string itself (a Markdown component, or `marked`): Markstage writes Markdown and does not say how
+the site shows it. A site whose component expects HTML in the setting should not list it here.
+
 ### What stays read-only, and why
 
 - **Imports, exports and expressions.** They are code; a change there can stop the site building.
@@ -152,5 +184,5 @@ reads as code, so they are not offered there; an image has no caption or width s
 
 Tests: `packages/core/test/mdx.test.mjs` (a corpus of MDX files: byte-identical round trips, one-paragraph edits,
 prop edits, files refused), `packages/editor/test/mdx.test.ts` (the cards and the side panel's settings, rows included), `packages/core/test/mdx-lists.test.mjs` (lists and groups of data), `packages/server/e2e/mdx-lists.e2e.mjs` (a FAQ edited as rows in a browser),
-`packages/server/test/mdx.test.mjs` (the collection on the server) and `packages/server/e2e/mdx.e2e.mjs` (the
+`packages/core/test/mdx-rich.test.mjs` and `packages/editor/test/mdx-rich.test.ts` (rich text in a setting: the config, what is written, what the small editor can draw), `packages/server/e2e/mdx-rich.e2e.mjs` (the small editor in a browser), `packages/server/test/mdx.test.mjs` (the collection on the server) and `packages/server/e2e/mdx.e2e.mjs` (the
 example guide in a browser: a paragraph and the Callout's type edited, and the git diff is exactly those two lines).

@@ -1,5 +1,7 @@
 // Entries: read, list, create, duplicate, save, raw source, import, download, autosave. Every write goes through
 // `saveEntry` (version check, permission guard, write, commit, all under one repo lock).
+import { withListChoices } from '@markstage/core/lists';
+import { listChoicesFromFiles } from '@markstage/core/lists-files';
 import { atLeast, can as canDo, canCreate, canRawHtml, entryCan } from '../roles.mjs';
 import { INJECTION_KEY, injectionOf } from '../design/inject.mjs';
 import { HttpError, badRequest, conflict, datedId, forbidden, invalid, notFound, nowIso, slugify } from '../util.mjs';
@@ -448,7 +450,10 @@ export function createEntries(app) {
     router.add('GET', '/collections/:c/schema', (ctx) => {
       const c = coll(ctx);
       // none in the site config: `entry: null` (not a 404, which the editor's call would show in the browser console)
-      return { entry: c.schema ?? null };
+      if (!c.schema) return { entry: null };
+      // the list sections' filters as dropdowns of the real collections, authors, sections and tags (docs/SECTIONS.md)
+      const { lists, siteConfig } = app.config;
+      return { entry: lists?.kinds?.length && siteConfig ? withListChoices(c.schema, lists.kinds, listChoicesFromFiles(siteConfig)) : c.schema };
     });
 
     router.add('GET', '/collections/:c/entries', async (ctx) => {

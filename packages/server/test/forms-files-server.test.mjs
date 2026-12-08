@@ -174,6 +174,11 @@ describe('file upload on a site form', () => {
     assert.equal(huge.status, 413);
     const plain = await send('plain', { files: [], fields: { ...fields(), comment: 'x'.repeat(70_000) } });
     assert.equal(plain.status, 413, 'a form with no file field: 64 KB');
+    // a form that takes files takes a bigger body only as multipart: its text sent as a plain post or JSON keeps the 64 KB
+    const asForm = await sitePost(srv.port, '/markstage/forms/contact', { ...fields(), comment: 'x'.repeat(100_000) }, { headers: { 'X-Forwarded-For': '198.51.100.31' } });
+    assert.equal(asForm.status, 413, 'urlencoded');
+    const asJson = await sitePost(srv.port, '/markstage/forms/contact', JSON.stringify({ ...fields(), comment: 'x'.repeat(100_000) }), { headers: { 'X-Forwarded-For': '198.51.100.32' } });
+    assert.equal(asJson.status, 413, 'JSON');
     assert.deepEqual([rows().length, onDisk().length], before);
   });
 
