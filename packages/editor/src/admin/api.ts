@@ -69,6 +69,8 @@ export interface Media {
   derivedFrom?: string | null;
   /** its edits, newest first (GET media/:mid only) */
   derivatives?: { id: string; filename: string }[];
+  /** an SVG just uploaded: what was taken out of it (scripts, outside addresses), in plain words */
+  cleaned?: string[];
   /** a stock photo's source and photographer */
   credit?: { provider: string; label: string; id?: string; author?: string; authorUrl?: string | null; sourceUrl: string | null } | null;
 }
@@ -421,8 +423,10 @@ export interface Health {
   /** what the host serves for each address of the build (the site's health hook) */
   addresses?: AddressStatus;
   /** the site's forms: team mails not sent, and each form that also sends its messages to a CRM */
-  forms?: { alertFailed: number; crm?: CrmStatus };
+  forms?: { alertFailed: number; crm?: CrmStatus; human?: HumanStatus[] };
 }
+/** A form's human check: whether it can run here, and how many messages skipped it in the last day. */
+export interface HumanStatus { form: string; label: string; kind: 'turnstile' | 'recaptcha-v3' | 'hcaptcha'; state: 'on' | 'off' | 'test-secret'; reason: 'no-secret' | 'site-key' | 'test-secret' | null; problem: string | null; skipped24h: number }
 export interface CrmStatus {
   forms: { form: string; label: string; kind: 'odoo'; name: string; on: boolean; problem: string | null }[];
   failed: number;

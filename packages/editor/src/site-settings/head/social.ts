@@ -45,6 +45,7 @@ export function socialSection(o: { doc: HeadDoc; draft: SocialDraft; edit: boole
   fields.append(cardChoice(doc, draft, edit, changed));
   add('twitterSite', 'twitterSite', 'social.twitterSite');
   add('image', 'image', 'social.image');
+  add('imageAlt', 'imageAlt', 'social.imageAlt', { mono: false });
   add('favicon', 'favicon', 'social.icons.favicon');
   add('appleTouchIcon', 'appleTouchIcon', 'social.icons.appleTouchIcon');
   sec.append(fields);

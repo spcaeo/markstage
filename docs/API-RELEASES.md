@@ -99,7 +99,7 @@ is written to the repo then. The item's bytes are kept in `<dataDir>/releases/<r
   - A synced item is refused (`422 synced`). Changing it rewrites every page that uses it, so it goes live on its
     own, from the Library.
   - A personal snippet is refused: a release holds the site's shared items only.
-- **Picture.** Prepared exactly as an upload is: sniffed (never an SVG, `415`), an iPhone photo turned into a JPEG,
+- **Picture.** Prepared exactly as an upload is: sniffed (an SVG is cleaned; one that cannot be made safe is `415`), an iPhone photo turned into a JPEG,
   then re-encoded.
   - Its name in the media folder (`<media.dir>/<year>/<month>/<name>.<ext>`) is reserved for it. An upload in the
     meantime takes the next free name.

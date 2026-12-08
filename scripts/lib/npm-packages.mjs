@@ -17,7 +17,8 @@ const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
  * in the same commit as what made it grow, and say why there.
  */
 export const BUDGET = {
-  core: { files: 70, unpacked: 450_000, packed: 150_000 },
+  // core raised for the head kit's dates, offers, organization parts and HTML-to-text helper (src/dates.mjs, seo-offers.mjs, head-org-parts.mjs, html-text.mjs)
+  core: { files: 70, unpacked: 520_000, packed: 165_000 },
   editor: { files: 450, unpacked: 3_300_000, packed: 1_000_000 },
   // astro raised for the head component (src/seo/), the sitemap and redirects steps, the token check and the release line
   astro: { files: 70, unpacked: 330_000, packed: 105_000 },

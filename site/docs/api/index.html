@@ -136,7 +136,13 @@ entry sends the <code>version</code> it started from. If the file changed since,
 <code>retryAfter</code> seconds, or a save that moves, deletes or changes a locked block, with <code>blocks</code>: see &quot;Locks&quot;), <code>429 rate-limited</code> (<code>Retry-After</code> header), <code>500 server</code>, <code>503 unavailable</code>.
 A <code>message</code> is plain words for the writer; <code>detail</code> (optional) is for logs.</li><li><strong>Times</strong> are ISO 8601 strings in UTC (<code>2026-10-28T14:05:00.000Z</code>).</li><li><strong>Lists</strong> take <code>page</code> (1-based) and <code>perPage</code> (default 50, max 200) and answer <code>{items, total, page, perPage}</code>.</li><li><strong>Roles</strong> (<code>owner</code>, <code>administrator</code>, <code>editor</code>, <code>author</code>, <code>contributor</code>) and what each may do: docs/API-PERMISSIONS.md.
 Entries come with a <code>can</code> object so the editor greys out what the user may not do; the server checks every
-action again.</li></ul>
+action again.</li><li><strong>Dev mode answers a part of the routes.</strong> <code>astro dev</code> has no sign-in, users, publishing or history. Which routes it
+answers, which it hands to a Markstage server on this machine (<code>MARKSTAGE_DEV_SERVER</code>: the links and topics) and which
+only the server answers is one list, <code>ROUTES</code> in <code>@markstage/core/dev-routes</code> (packages/core/src/dev-routes.mjs). The
+editor does not send a server-only call in dev (it would be a 404 in the browser console), and a test reads every call
+the editor makes and fails for one that is in no line of the list: a new call is put there on purpose, as a dev route
+(built in <code>packages/astro/src/api*.mjs</code>) or as server only. In dev, <code>GET ai</code> answers <code>{on: false, reason: 'dev', why,
+kinds: []}</code> and <code>GET collections/:c/schema</code> answers <code>{entry: null}</code> for a Markdown collection.</li></ul>
 <h2 id="auth">Auth</h2>
 <div class="table-wrap"><table><thead><tr><th scope="col">Method + path</th><th scope="col">Body</th><th scope="col">Answer</th></tr></thead><tbody><tr><td><code>GET release</code></td><td></td><td><code>{line}</code> for anyone (the footer's release line); <code>{version, build, builtAt, commit, line}</code> once signed in</td></tr><tr><td><code>GET auth/me</code></td><td></td><td><code>{user: User|null, csrfToken|null, setupRequired: bool, devMode: bool, server: {version, commit}|null}</code>; <code>server</code> (what Markstage runs: the server package's version and the install's commit, 12 hex, or null) only when signed in</td></tr><tr><td><code>POST auth/setup</code> <em>(pre-auth)</em></td><td><code>{setupCode, email, name, password}</code></td><td><code>201 {user, csrfToken}</code> + cookie. Only while no owner exists; the code comes from <code>markstage-server setup-code</code></td></tr><tr><td><code>POST auth/login</code> <em>(pre-auth)</em></td><td><code>{email, password}</code></td><td><code>{user, csrfToken}</code> + cookie, or <code>{twoFactorRequired: true, challenge}</code> when 2FA is on</td></tr><tr><td><code>POST auth/login/2fa</code> <em>(pre-auth)</em></td><td><code>{challenge, code}</code> or <code>{challenge, recoveryCode}</code></td><td><code>{user, csrfToken}</code> + cookie</td></tr><tr><td><code>POST auth/logout</code></td><td></td><td><code>{ok: true}</code>, session revoked server-side, cookie cleared</td></tr><tr><td><code>POST auth/accept-invite</code> <em>(pre-auth)</em></td><td><code>{email, setupCode, password, name?}</code></td><td><code>{user, csrfToken}</code> + cookie</td></tr><tr><td><code>POST auth/password</code></td><td><code>{currentPassword, newPassword}</code></td><td><code>{ok, csrfToken}</code>; all other sessions of the user are revoked, this one rotated</td></tr><tr><td><code>GET auth/sessions</code></td><td></td><td><code>[{id, current, createdAt, lastSeenAt, ip, userAgent}]</code> (own sessions)</td></tr><tr><td><code>DELETE auth/sessions/:sid</code></td><td></td><td><code>{ok}</code> revoke one of the own sessions</td></tr><tr><td><code>POST auth/2fa/setup</code></td><td><code>{password}</code></td><td><code>{secret, otpauthUri}</code> (pending until enabled; show as QR + text)</td></tr><tr><td><code>POST auth/2fa/enable</code></td><td><code>{code}</code></td><td><code>{recoveryCodes: [10 strings]}</code> shown once</td></tr><tr><td><code>POST auth/2fa/disable</code></td><td><code>{password, code}</code></td><td><code>{ok}</code></td></tr><tr><td><code>POST auth/2fa/recovery-codes</code></td><td><code>{password, code}</code></td><td><code>{recoveryCodes}</code> (old ones stop working)</td></tr></tbody></table></div>
 <ul><li>Login failures always answer <code>401 {error:'unauthorized', message:'Wrong email or password.'}</code> (same words for an
@@ -168,8 +174,8 @@ schema may not list them; a site that edits these files in Keystatic too should 
 site's <code>src/content.config.ts</code>: a dropdown for an enum, every section kind in &quot;Add section&quot;, defaults, and
 <code>markstage-server validate</code>, a free check of the entries. docs/API-SCHEMA.md.</p>
 <p><code>GET collections/:c/schema</code> → <code>{entry: Field}</code> (core's schema descriptor: <code>{type: 'object', fields}</code>, with
-<code>array</code>, <code>conditional</code>, <code>text</code>, <code>select</code>, <code>image</code>, <code>relationship</code>… fields). <code>404 {error: 'no-schema'}</code> when the
-collection has none.</p>
+<code>array</code>, <code>conditional</code>, <code>text</code>, <code>select</code>, <code>image</code>, <code>relationship</code>… fields). <code>{entry: null}</code> when the
+collection has none (an answer, so the editor's call is not a 404 in the browser console).</p>
 <p><code>GET collections</code> → <code>[{id, label, format: 'md'|'json', hasStatus: bool, counts: {all, draft, scheduled, published,
 trash}, can: {create}}]</code>.</p>
 <p><code>GET collections/:c/entries</code> → list. Query (all optional, all reflected in the editor's URL):
@@ -468,7 +474,7 @@ sourceUrl}</code>, or for a picture fetched from a web address (an import from a
 upload with <code>?source=&lt;address&gt;</code>) <code>{provider: 'web', label: &lt;host&gt;, sourceUrl}</code>, so its licence can be checked later). <code>path</code> is the
 repo-relative file (<code>src/assets/uploads/2026/10/name.webp</code>), <code>url</code> is what to put in content (from the site config).
 Uploads: JPEG, PNG, GIF, WebP and AVIF images, and PDF documents, by content sniffing (the extension and
-<code>Content-Type</code> are ignored). SVG, HTML and everything else is <code>415</code>, with what can be uploaded. An iPhone photo
+<code>Content-Type</code> are ignored). HTML and everything else is <code>415</code>, with what can be uploaded. An SVG is cleaned (scripts, event handlers, <code>foreignObject</code>, animation and every outside address removed, docs/SECURITY.md &quot;SVG pictures&quot;), stored as the cleaned file, and the answer has <code>cleaned: [what was removed]</code> when anything was; one that cannot be made safe is <code>415</code> in words. <code>media.svg: false</code> in the config refuses SVG. An iPhone photo
 (HEIC) becomes a JPEG when the server's image library can read HEIC (sharp built with libheif and an HEVC decoder;
 the prebuilt sharp cannot) or through <code>media.heicCommand</code> (e.g. libheif's <code>heif-dec {in} {out}</code>, docs/DEPLOY.md),
 else <code>415</code> with how to send a JPEG instead. A PDF is stored as it is (never
@@ -477,7 +483,7 @@ re-encoded), served by <code>GET media/:mid/file</code> as an attachment, and ha
 (metadata stripped, longest side capped at 2560 px). The file is committed. Alt text is required before use in
 content (the editor enforces it; the library stores a default alt).</p>
 <h3 id="importing-media">Importing media</h3>
-<p>Many files at once, each through the upload pipeline above (sniffed, never SVG, HEIC read, re-encoded, under
+<p>Many files at once, each through the upload pipeline above (sniffed, an SVG cleaned, HEIC read, re-encoded, under
 <code>YYYY/MM/</code>), all of them in one commit by the person importing, audited as <code>media.import</code> (each file, and the commit
 with its files). Each is a dry run first. Authors and up (<code>media.import</code>).</p>
 <div class="table-wrap"><table><thead><tr><th scope="col">Method + path</th><th scope="col">Body</th><th scope="col">Answer</th></tr></thead><tbody><tr><td><code>POST media/import/urls</code></td><td><code>{urls: [...], dry?}</code> (1 to 50 picture addresses)</td><td>dry: <code>{items: [{url, problem?}]}</code> (each address checked, nothing fetched: not public, not http(s), a repeat); else <code>{job: {id}, items}</code>: a <code>media-import</code> job fetches each good address through the guard (docs/SECURITY.md &quot;Fetching from the web&quot;; at most the upload size, 15 s each) and commits <code>Import N media files from the web</code>. The job's log names each file or why it was left out</td></tr><tr><td><code>POST media/import/zip?filename=&amp;dry=1</code></td><td>the .zip bytes (at most <code>media.importMaxBytes</code>, 64 MB by default, 500 files; streamed to <code>&lt;dataDir&gt;/tmp</code> and read in place, never whole in memory; <code>409 busy</code> while another media or Library import runs)</td><td>dry: <code>{items: [{name, bytes, problem?}]}</code> (folders, hidden files and <code>__MACOSX</code> left out; encrypted, unusual packing or a file over the upload size named); else <code>{job: {id}, items}</code>: commits <code>Import N media files from &lt;name&gt;</code></td></tr></tbody></table></div>
@@ -486,14 +492,16 @@ nothing could be imported. On the server, <code>markstage-server media import &l
 --as &lt;email&gt;</code> does the same without a job (a folder's sub-folders too; a .txt file is one address per line).</p>
 <h3 id="indexing-existing-files">Indexing existing files</h3>
 <p>A site that had its pictures before Markstage has them under the media folder (config <code>media.dir</code>) with no row in
-the library, so Images &amp; files shows none. <code>POST media/index</code> <code>{dry?}</code> (owner and administrators, <code>media.index</code>)
+the library, so Images &amp; files shows none. <code>POST media/index</code> <code>{dry?, cleanSvg?}</code> (owner and administrators, <code>media.index</code>)
 walks that folder (sub-folders too, hidden files left out) and registers every file the library does not list yet,
 in place: nothing is copied, moved or committed. A row gets what the file tells: the type from its bytes (never the
 name), its size, an image's width and height from the header, the file's modified time as <code>uploadedAt</code>; no uploader,
-no alt text. A file already listed, one of a kind the site does not take (SVG, text, unknown bytes) or a link that
-leaves the repo is left out and named. Answer: <code>{found, added: [{path, type, bytes, width, height, used}], known,
-skipped: [{path, reason}], dry}</code> (<code>used</code>: how many entries name the file, found as for an upload). Safe to run again.
-Audited as <code>media.index</code> when it adds. On the server, <code>markstage-server media index [--dry]</code> does the same. The empty
+no alt text. A file already listed, one of a kind the site does not take (text, unknown bytes) or a link that
+leaves the repo is left out and named. An SVG that is byte for byte what the cleaner would write is listed as it is; any other is left out
+with why, unless <code>cleanSvg: true</code> (CLI <code>--clean-svg</code>) cleans it in place first (rewritten in the working copy, not committed).
+Answer: <code>{found, added: [{path, type, bytes, width, height, used}], known,
+skipped: [{path, reason}], cleaned: [{path, removed}], dry}</code> (<code>used</code>: how many entries name the file, found as for an upload). Safe to run again.
+Audited as <code>media.index</code> when it adds. On the server, <code>markstage-server media index [--dry] [--clean-svg]</code> does the same. The empty
 Images &amp; files screen offers it to an owner or administrator (&quot;Find the site's existing files&quot;).</p>
 <h3 id="stock-photos">Stock photos</h3>
 <p>When the server config has <code>stock</code> (Unsplash or Pexels, with the site's own key), the media library can search it.

@@ -68,6 +68,8 @@ export function mountItem(body: HTMLElement, id: string, d: Deps): void {
     } else {
       if (it.formLabel || it.form) rows.push(['Form', value(it.formLabel ?? it.form!, 'form')]);
       for (const f of it.fields) rows.push([f.label, f.value ? shown(f.value, f.label.toLowerCase()) : el('span.ms-adm-none', '—')]);
+      // the files the visitor attached: each a download, with the plain warning
+      if (it.files?.length) rows.push(['Files', el('div.ms-inbox__files', ...it.files.map((f) => el('a.ms-btn.ms-btn--sm', { href: api.fileUrl(f), download: f.name, 'aria-label': `Download ${f.name}` }, `Download ${f.name}`)), el('div.ms-adm-sub', 'Not scanned for viruses: open it as you would any attachment.'))]);
     }
     if (it.kind === 'message' && it.imported) rows.push(['Imported from', it.imported.from === 'wordpress' ? 'WordPress' : it.imported.from]);
     // the team mail: said only when it did not simply go

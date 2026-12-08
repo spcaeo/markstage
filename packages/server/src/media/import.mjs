@@ -110,7 +110,7 @@ export function createMediaImport(app, { storeImage, toPublic }) {
   /** What a file's first bytes say about taking it: a problem in words, or null (the upload's own rules, in short). */
   function kindProblem(head) {
     const found = sniff(head);
-    if (found.svg) return 'SVG is not accepted (it can carry scripts), left out';
+    if (found.svg) return config.media.svg === false ? 'SVG is not accepted on this site (it can carry scripts), left out' : null;
     if (found.heic) return null;
     if (!found.type) return 'not an image or PDF, left out';
     if (TYPES[found.type].document && config.media.documents === false) return 'documents (PDF) are not accepted on this site, left out';

@@ -95,14 +95,40 @@ markstage-server redirects import <file> [--from rankmath|redirection|ids] [--re
 
 (The API is `POST /site/redirects/import`, docs/API.md "Redirects".)
 
-- **Rank Math** (Redirections, Import & Export, Export) and **Redirection** (Tools, Import/Export, CSV): the command reads
-  the columns of either (`source`, `target` or `destination`, the type or code, the status) and tolerates the order and
-  the names of the columns. A source or target that is a full address on the site (`siteUrl`) becomes a path.
+- **Rank Math** (Redirections, Import & Export, Export), **Redirection** (Tools, Import/Export, CSV) and a **CSV
+  built from WPGraphQL** are read by one reader, which finds the columns by name. `--from rankmath` and `--from redirection`
+  are the same reader, and with no `--from` it works out the format from the file. Only the old and the new address are
+  required; the other columns are used when they are there. The sample header lines:
+
+  | Export | Header line | Notes |
+  |---|---|---|
+  | Rank Math's own CSV (sample from its documented columns, not yet checked against a real export) | `id,sources,url_to,header_code,hits,status,created,updated,last_accessed` | `sources` is PHP-serialized text (`a:1:{i:0;a:2:{s:7:"pattern";…s:10:"comparison";s:5:"exact";}}`); the pattern and how it matches are read out. A source may hold several patterns: each becomes a row. |
+  | Redirection's CSV | `source,target,regex,code,type,match,hits,title,status` | `code` is the HTTP code; `type` is the word `url`. `regex` is `1` for a pattern. |
+  | A CSV built from the WPGraphQL Rank Math fields (not a file Rank Math or WPGraphQL writes itself: a script queries Rank Math's redirections through GraphQL and saves the rows) | `id,status,type,sources,to` (or `destination` for `to`) | `type` is the GraphQL enum, `REDIRECT_301`, `REDIRECT_302`, `REDIRECT_307` or `REDIRECT_308` (or `CONTENT_DELETED_410`, `UNAVAILABLE_451`). `sources` is one or more `COMPARISON:pattern` joined by ` ; ` (`EXACT:old-page/ ; EXACT:older-page/`), where the comparison is Rank Math's (`EXACT`, `CONTAINS`, `START`, `END`, `REGEX`) and the pattern may have no leading slash; a plain path or a JSON list also works. `to` is a full address on the site or a path. `status` is `ACTIVE` or `INACTIVE`. |
+
+  Column names are matched without regard to case, spaces, dashes and underscores (`header_code`, `Header Code` and
+  `headercode` are one name). Every name the reader knows:
+
+  | What | Column names it accepts |
+  |---|---|
+  | the old address (needed) | `source`, `sources`, `source_url`, `url_from`, `from`, `old_url`, `old_uri`, `url`, `request_url` |
+  | the new address (needed) | `target`, `destination`, `destination_url`, `url_to`, `to`, `new_url`, `redirect_to`, `action_data` |
+  | the HTTP status | `code`, `type`, `header_code`, `http_code`, `status_code`, `redirect_type`, `redirection_type` |
+  | on or off | `status`, `enabled`, `state`, `active` (a row that is `disabled`, `inactive`, `deactivated`, `trash` or `0` is left out) |
+  | a pattern flag | `regex`, `is_regex` (`1`, `true` or `yes` is a pattern) |
+  | how the old address matches | `comparison`, `match`, `match_type` (only `exact` is imported) |
+
+  The status is read by the three-digit number in the cell, so `301`, `REDIRECT_301` and `301 Moved Permanently` all mean
+  301. A cell with no number, such as Redirection's `url`, means 301. Redirects with 301, 302, 303, 307 and 308 are
+  imported. A source or target that is a full address on the site (`siteUrl`) becomes a path.
+- **A page that is gone** (a 410, or a 451 "unavailable for legal reasons") is not a redirect: it has no new address.
+  The redirects store holds redirects only, so such a row is not imported. It is named in the report as "a 410 (gone):
+  the page was taken away, not moved", with its row number, so you can answer it with a 410 on the host.
 - **`ids`**: the old-id list the WordPress importer wrote (`markstage/import/wordpress.json`): every `/?p=123` and
   `/?page_id=123` to the new address, and the old paths it kept when the site had no hook.
 
 Only a plain old path to a new address is imported. A pattern (a regular expression, "starts with", "contains"), a row
-the plugin had switched off, a type that is not a redirect (a 410 says the page is gone), an old address on another site
+the plugin had switched off, a page that is gone (a 410 or a 451) or another type that is not a redirect, an old address on another site
 or a new address that is not usable is **named** with its row number, never dropped without a word. An old address that
 the file already has keeps its place unless `--replace` is given. `--dry` shows what would be added and changed and
 writes nothing. The import is one commit.

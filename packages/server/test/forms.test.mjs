@@ -457,7 +457,7 @@ describe('forms config', () => {
     assert.equal(formsOf(undefined, fail), null);
     assert.throws(() => formsOf({ contact: { fields: {} } }, fail), /forms\.contact\.fields must name at least one field/);
     assert.throws(() => formsOf({ Contact: { fields: { a: {} } } }, fail), /"Contact" is not a form id/);
-    assert.throws(() => formsOf({ c: { fields: { a: { type: 'file' } } } }, fail), /forms\.c\.fields\.a\.type must be one of text, email, tel, textarea, url/);
+    assert.throws(() => formsOf({ c: { fields: { a: { type: 'video' } } } }, fail), /forms\.c\.fields\.a\.type must be one of text, email, tel, textarea, url, file/);
     assert.throws(() => formsOf({ c: { fields: { a: {} }, reply: { subject: 'x', text: 'y' } } }, fail), /reply needs an email field/);
     assert.throws(() => formsOf({ c: { fields: { a: {} }, honeypot: 'a' } }, fail), /honeypot must be the name of a posted value that is not a field/);
     assert.throws(() => formsOf({ c: { fields: { a: {} }, thanks: 'https://elsewhere.example/' } }, fail), /thanks must be a path on the site/);

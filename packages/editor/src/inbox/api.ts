@@ -62,9 +62,26 @@ export interface InboxNote {
   text: string;
 }
 
+/** A file the visitor attached: a download (never shown in the page), not scanned for viruses. */
+export interface InboxFile {
+  id: string;
+  /** the form's field it was sent in */
+  field: string;
+  /** a cleaned name with the extension of what the file really is: "brief.pdf" */
+  name: string;
+  type: string;
+  /** "PDF", "Word", … */
+  label: string;
+  size: number;
+  /** under the API: /inbox/<message>/files/<file> */
+  url: string;
+}
+
 export interface InboxDetail extends InboxItem {
   /** what the visitor filled in, in the form's order (name, email, phone, message, service, how soon, budget, page) */
   fields: { key: string; label: string; value: string }[];
+  /** the files the visitor attached (a form's file field) */
+  files?: InboxFile[];
   /** where it came from: referrer, landing page, UTM source and medium, IP, approximate location, browser */
   meta?: Record<string, string | null | undefined>;
   notes: InboxNote[];
@@ -113,5 +130,7 @@ export const change = (id: string, body: { status?: InboxStatus; assigneeId?: st
 /** "Send to Odoo again": one try now. Refused in the server's words: 409 (not for the CRM, or there already), 502 (not sent; `data.item` is the message now). */
 export const sendAgain = (id: string) => request<InboxDetail>(`inbox/${enc(id)}/crm`, json('POST', {}));
 export const addNote = (id: string, text: string) => request<InboxNote>(`inbox/${enc(id)}/notes`, json('POST', { text }));
+/** Where a file downloads from (a plain link: the browser sends the session cookie). */
+export const fileUrl = (f: InboxFile) => `${config().api.replace(/\/+$/, '')}${f.url}`;
 /** The CSV of what the filters show (a plain link: the browser downloads it with the session cookie). */
 export const csvUrl = (q: InboxQuery) => `${config().api.replace(/\/+$/, '')}/inbox.csv${qs({ ...q, page: undefined })}`;

@@ -164,6 +164,22 @@ test('an item: link and guid from the url template, RFC 822 date, excerpt, tags,
   assert.equal(kid(oldest, 'pubDate').text, 'Mon, 05 Jan 2026 00:00:00 GMT');
 });
 
+test('a feed date with no zone is read as UTC (or MARKSTAGE_TIME_ZONE), the same on every machine', async () => {
+  write('src/content/posts/zoneless.md', post("title: Zoneless\ndate: '2026-10-19T21:50:29'"));
+  const was = process.env.MARKSTAGE_TIME_ZONE;
+  const pub = async () => kid(kids(rss((await files(head(feed())))[0].text), 'item').find((i) => kid(i, 'title').text === 'Zoneless'), 'pubDate').text;
+  try {
+    delete process.env.MARKSTAGE_TIME_ZONE;
+    assert.equal(await pub(), 'Mon, 19 Oct 2026 21:50:29 GMT');
+    process.env.MARKSTAGE_TIME_ZONE = 'Asia/Kolkata';
+    assert.equal(await pub(), 'Mon, 19 Oct 2026 16:20:29 GMT');
+  } finally {
+    if (was === undefined) delete process.env.MARKSTAGE_TIME_ZONE;
+    else process.env.MARKSTAGE_TIME_ZONE = was;
+    fs.rmSync(dir('src/content/posts/zoneless.md'));
+  }
+});
+
 test('an author the site does not know, and an entry with no excerpt or date, leave those tags out', async () => {
   const channel = rss((await files(head(feed())))[0].text);
   const newest = kids(channel, 'item').find((i) => kid(i, 'title').text === 'Newest post');

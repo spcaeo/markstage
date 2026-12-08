@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { checkTokens, rawColours, rawSizes, regionsOf } from '../src/check-tokens.mjs';
+import { checkTokens, followChain, rawColours, rawSizes, regionsOf, sizeTest } from '../src/check-tokens.mjs';
 
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ms-tokens-')));
 const put = (rel, text) => {
@@ -73,7 +73,7 @@ test('a site that follows the layers has no problem: the clean component and the
 });
 
 test('raw colours and sizes in a component are named with the file and line', () => {
-  const r = check({ include: ['src/components'], exclude: ['src/components/Good.astro', 'src/components/Script.astro'] });
+  const r = check({ include: ['src/components'], exclude: ['src/components/Good.astro', 'src/components/Script.astro'], sizes: true });
   const text = r.problems.map((p) => `${p.file}:${p.line} ${p.rule}: ${p.message}`).join('\n');
   assert.match(text, /Bad\.astro:1 raw: color: #fff is a colour typed in a component/);
   assert.match(text, /Bad\.astro:1 raw: margin: 14px is a size typed in a component/);
@@ -105,7 +105,8 @@ test('every var() must be defined (a stylesheet, the tokens, an inline style or 
 
 test('a plain stylesheet is checked too, with its comments ignored; sizes can be switched off and a hairline widened', () => {
   const css = check({ include: ['src/styles'] });
-  assert.deepEqual(by(css), ['src/styles/page.css:4 raw']);
+  assert.deepEqual(by(css), [], 'a layout width is not checked by default');
+  assert.deepEqual(by(check({ include: ['src/styles'], sizes: true })), ['src/styles/page.css:4 raw']);
   assert.deepEqual(by(check({ include: ['src/styles'], sizes: false })), []);
   assert.deepEqual(by(check({ include: ['src/styles'], allow: ['0', '1px', '40rem'] })), []);
 });
@@ -160,4 +161,148 @@ test('the command reads design from markstage.config, prints file:line, returns 
   } finally {
     fs.rmSync(site, { recursive: true, force: true });
   }
+});
+
+/** A throwaway site of its own: the tokens file and a component or two, then the check on it. */
+const withSite = (files, options, fn) => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ms-tokens-own-')));
+  try {
+    for (const [rel, text] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+      fs.writeFileSync(path.join(dir, rel), text);
+    }
+    return fn(checkTokens({ root: dir, tokens: 'src/styles/tokens.css', options }));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+const THEME = `:root {
+  /* base tokens: raw values are what they are for */
+  --blue-500: #2457f5;
+  --color-primary: var(--blue-500);
+  --color-surface: #f4f5f7;
+  /* component tokens */
+  --card-bg: var(--color-surface);
+  --card-edge: #abcdef;
+  --card-glow: rgb(10 20 30 / 0.4);
+  --card-ring: color-mix(in srgb, var(--color-primary) 30%, transparent);
+  --card-raw: var(--blue-500);
+  --btn-pad: 12px;
+}
+`;
+
+test('a component token in the tokens file must point at a semantic colour: a raw colour, rgb() or a primitive is named', () => {
+  withSite({ 'src/styles/tokens.css': THEME }, { include: [], componentTokens: ['--card-'] }, (r) => {
+    assert.deepEqual(by(r), ['src/styles/tokens.css:8 semantic', 'src/styles/tokens.css:9 semantic', 'src/styles/tokens.css:11 semantic']);
+    assert.match(r.problems[0].message, /--card-edge is the colour #abcdef typed in a component/);
+    assert.match(r.problems[1].message, /--card-glow is the colour rgb\(\) typed in a component/);
+    assert.match(r.problems[2].message, /--card-raw points at --blue-500, which is not a semantic colour/);
+    assert.equal(r.tokens, 9);
+  });
+  // without the setting, the tokens file is left alone: base tokens may hold raw values
+  withSite({ 'src/styles/tokens.css': THEME }, { include: [] }, (r) => assert.deepEqual(r.problems, []));
+  // a prefix names tokens only: --card-* is not one when --btn- is named
+  withSite({ 'src/styles/tokens.css': THEME }, { include: [], componentTokens: ['--btn-'], sizes: true }, (r) => assert.deepEqual(by(r), ['src/styles/tokens.css:12 raw']));
+  // with the semantic rule off a raw colour in a component token is still raw
+  withSite({ 'src/styles/tokens.css': THEME }, { include: [], componentTokens: ['--card-'], semantic: false }, (r) => assert.deepEqual(by(r), ['src/styles/tokens.css:8 raw', 'src/styles/tokens.css:9 raw']));
+});
+
+test('a section of the tokens file can be marked as component tokens with a comment instead of a prefix list', () => {
+  const css = ':root {\n  --blue: #2457f5;\n  --color-a: var(--blue);\n  /* markstage:component-tokens */\n  --card-edge: #abcdef;\n  --tile-edge: red;\n  /* markstage:base-tokens */\n  --raw-again: #123456;\n}\n';
+  withSite({ 'src/styles/tokens.css': css }, { include: [] }, (r) => assert.deepEqual(by(r), ['src/styles/tokens.css:5 semantic', 'src/styles/tokens.css:6 semantic']));
+});
+
+test('sizes: a per-property setting checks typography, spacing, radius and shadows by default, and not layout', () => {
+  const t = sizeTest(undefined);
+  for (const p of ['font-size', 'line-height', 'letter-spacing', 'margin', 'margin-top', 'padding-inline', 'gap', 'border-radius', 'box-shadow', '--card-pad']) assert.equal(t(p), true, p);
+  for (const p of ['width', 'max-width', 'min-height', 'top', 'left', 'inset', 'inset-inline', 'transform', 'translate', 'color']) assert.equal(t(p), false, p);
+  assert.equal(sizeTest(true)('width'), true);
+  assert.equal(sizeTest(false)('margin'), false);
+  const own = sizeTest({ check: ['margin*', 'gap'], ignore: ['margin-left'] });
+  assert.deepEqual(['margin', 'margin-top', 'margin-left', 'gap', 'padding'].map(own), [true, true, false, true, false]);
+  assert.equal(sizeTest({ ignore: ['--*-w'] })('--card-w'), false, 'a list that is left out keeps its default');
+  assert.equal(sizeTest({ ignore: ['--*-w'] })('padding'), true);
+});
+
+test('sizes: the default check flags a spacing, a font size and a shadow but lets layout widths, offsets and transforms through', () => {
+  const css = '.a {\n  font-size: 14px;\n  letter-spacing: 0.5px;\n  padding: 12px;\n  border-radius: 6px;\n  box-shadow: 0 4px 8px var(--color-x);\n  width: 320px;\n  max-width: 40rem;\n  top: 12px;\n  inset: 0 8px;\n  transform: translate(10px, 4px);\n  translate: 3px;\n}\n';
+  const files = { 'src/styles/tokens.css': ':root { --color-x: #000; }\n', 'src/a.css': css };
+  withSite(files, {}, (r) => assert.deepEqual(r.problems.map((p) => p.message.split(':')[0]), ['font-size', 'letter-spacing', 'padding', 'border-radius', 'box-shadow']));
+  withSite(files, { sizes: { check: ['padding*'], ignore: [] } }, (r) => assert.deepEqual(r.problems.map((p) => p.message.split(':')[0]), ['padding']));
+  withSite(files, { sizes: true }, (r) => assert.equal(r.problems.length, 11));
+});
+
+test('semantic: a var() chain is followed to the semantic colour, with a depth limit and loop detection', () => {
+  const tokens = `:root {
+  --blue: #2457f5;
+  --color-surface-grey: var(--blue);
+  --tone-grey: var(--color-surface-grey);
+  --tone-deep: var(--tone-grey);
+  --tone-raw: #333;
+  --tone-mid: var(--tone-raw);
+  --loop-a: color-mix(in srgb, var(--loop-b) 50%, var(--color-surface-grey));
+  --loop-b: var(--loop-a);
+  --c1: var(--c2); --c2: var(--c3); --c3: var(--c4); --c4: var(--c5); --c5: var(--c6); --c6: var(--c7); --c7: var(--c8); --c8: var(--c9); --c9: var(--color-surface-grey);
+}
+`;
+  const comp = `.t {
+  --tech-bg: var(--tone-grey);
+  --tech-deep: var(--tone-deep);
+  --tech-mix: color-mix(in srgb, var(--tone-grey) 20%, var(--color-surface-grey));
+  --tech-bad: var(--tone-mid);
+  --tech-mixbad: color-mix(in srgb, var(--tone-grey) 20%, var(--tone-mid));
+  --tech-loop: var(--loop-a);
+  --tech-deepchain: var(--c1);
+  --tech-undefined: var(--nothing-here);
+}
+`;
+  withSite({ 'src/styles/tokens.css': tokens, 'src/a.css': comp }, {}, (r) => {
+    assert.deepEqual(r.problems.map((p) => `${p.line} ${p.rule}`), ['5 semantic', '6 semantic', '7 semantic', '8 semantic', '9 unknown']);
+    assert.match(r.problems[0].message, /--tech-bad points at --tone-mid, which leads \(--tone-mid → --tone-raw\) to #333, not to a semantic colour/);
+    assert.match(r.problems[1].message, /--tech-mixbad mixes in --tone-mid, which leads/);
+    assert.match(r.problems[2].message, /--tech-loop uses --loop-a, whose var\(\) chain loops \(--loop-a → --loop-b → --loop-a\)/);
+    assert.match(r.problems[3].message, /--tech-deepchain uses --c1, whose var\(\) chain is longer than 8 steps/);
+  });
+  const defs = new Map([['--a', 'var(--b)'], ['--b', 'var(--color-x)'], ['--p', 'var(--q)'], ['--q', 'var(--p)']]);
+  assert.equal(followChain('--a', defs, '--color-'), null);
+  assert.equal(followChain('--color-x', defs, '--color-'), null);
+  assert.equal(followChain('--p', defs, '--color-').kind, 'cycle');
+});
+
+test('the config accepts sizes as {check, ignore} and componentTokens, and refuses a wrong shape', async () => {
+  const { tokenSettings } = await import('../src/check-tokens-cli.mjs');
+  const sizes = { check: ['font-size', 'margin*'], ignore: ['width'] };
+  assert.deepEqual(tokenSettings({ tokens: 'a.css', check: { sizes, componentTokens: ['--card-'] } }).options, { sizes, componentTokens: ['--card-'] });
+  assert.throws(() => tokenSettings({ tokens: 'a.css', check: { sizes: 'yes' } }), /sizes must be true, false, or/);
+  assert.throws(() => tokenSettings({ tokens: 'a.css', check: { sizes: { nope: [] } } }), /sizes\.nope is not a setting/);
+  assert.throws(() => tokenSettings({ tokens: 'a.css', check: { sizes: { check: 'margin' } } }), /sizes\.check must be a list/);
+  assert.throws(() => tokenSettings({ tokens: 'a.css', check: { componentTokens: ['card'] } }), /componentTokens must be a list of custom-property prefixes/);
+});
+
+test('a custom property defined twice in one block is named: the later one silently wins over the first', () => {
+  const css = ':root {\n  --chip-pad: 0.5rem;\n  --color-a: #2457f5;\n  --chip-pad: 2rem;\n}\n.card {\n  --chip-pad: 1rem;\n}\n@media (min-width: 40rem) {\n  :root { --chip-pad: 1rem; }\n}\n';
+  withSite({ 'src/styles/tokens.css': css }, { include: [], sizes: false }, (r) => {
+    // only the second --chip-pad of :root: the one in .card and the one in @media are other blocks, which may override on purpose
+    assert.deepEqual(by(r), ['src/styles/tokens.css:4 duplicate']);
+    assert.match(r.problems[0].message, /--chip-pad is defined twice in one block \(first on line 2\)/);
+  });
+  // in a component too, a <style> block and a plain stylesheet alike; a value with a brace in a string does not confuse the blocks
+  withSite(
+    {
+      'src/styles/tokens.css': ':root { --color-a: #2457f5; }\n',
+      'src/components/Dup.astro': '<div class="x"></div>\n<style>\n  .x {\n    --x-gap: var(--color-a);\n    content: "{";\n    --x-gap: var(--color-a);\n  }\n</style>\n',
+      'src/styles/page.css': '.y { --y-a: 1; }\n.z { --y-a: 2; }\n',
+    },
+    { sizes: false },
+    (r) => assert.deepEqual(by(r), ['src/components/Dup.astro:6 duplicate']),
+  );
+});
+
+test('the duplicate check is linear: a large tokens file with many blocks and properties is read at once', () => {
+  const big = Array.from({ length: 4000 }, (_, i) => `.b${i} {\n${Array.from({ length: 20 }, (_, j) => `  --p-${j}: ${j}px;`).join('\n')}\n}\n`).join('');
+  withSite({ 'src/styles/tokens.css': big }, { include: [], sizes: false }, (r) => assert.deepEqual(r.problems, []));
+  const started = Date.now();
+  withSite({ 'src/styles/tokens.css': big + ':root {\n  --q: 1;\n  --q: 2;\n}\n' }, { include: [], sizes: false }, (r) => assert.equal(r.problems.length, 1));
+  assert.ok(Date.now() - started < 3000, `took ${Date.now() - started} ms`);
 });

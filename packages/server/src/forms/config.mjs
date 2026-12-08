@@ -22,18 +22,30 @@
 //                                           (forms/leads.mjs), signed with <env>_SECRET from the environment; vid and
 //                                           test name posted values (the visitor id the page sends, and "1" for a
 //                                           team's own test lead)
-//       human: { kind: 'turnstile', siteKey: '0x…', env: 'TURNSTILE', field: 'cf-turnstile-response', action: 'contact' },
-//                                           opt-in: Cloudflare Turnstile's human check (forms/human.mjs): a message
-//                                           without a good pass is kept as spam; the secret is <env>_SECRET in the
-//                                           environment, the site key (public) is what the page shows the widget with
+//       human: { kind: 'turnstile' | 'recaptcha-v3' | 'hcaptcha', siteKey: '0x…', env: 'TURNSTILE', field: 'cf-turnstile-response',
+//                action: 'contact', minScore: 0.5 },
+//                                           opt-in: a human check (forms/human.mjs): a message without a good pass is
+//                                           kept as spam; the secret is <env>_SECRET in the environment, the site key
+//                                           (public) is what the page shows the widget with; minScore (reCAPTCHA v3
+//                                           only, default 0.5) is the lowest score of a person
 //     },
 //   }
+import { DEFAULT_ACCEPT, DEFAULT_DAY_MB, DEFAULT_FILE_BYTES, DEFAULT_KEEP_DAYS, FILE_TYPES, MAX_FILE_BYTES } from './files.mjs';
+import { HUMAN_KINDS } from './human.mjs';
+
 const FORM_ID = /^[a-z][a-z0-9-]{0,39}$/;
 const KEY = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
-const TYPES = ['text', 'email', 'tel', 'textarea', 'url'];
+const TYPES = ['text', 'email', 'tel', 'textarea', 'url', 'file'];
 export const META = ['page', 'referrer', 'landing', 'referringDomain', 'utmSource', 'utmMedium', 'utmCampaign'];
 const LIMIT = "You've already submitted a request today. Please try again tomorrow.";
+const MAX_FILE_FIELDS = 5;
 const ENV_PREFIX = /^[A-Z][A-Z0-9_]{0,30}$/;
+// the shape of each human check's public site key
+const SITE_KEY = {
+  turnstile: /^[0-9A-Za-z_-]{10,100}$/,
+  'recaptcha-v3': /^6L[0-9A-Za-z_-]{38}$/,
+  hcaptcha: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+};
 
 /** forms.<id>.crm: where its messages go as leads (Odoo only for now). The secrets are named here, never given. */
 function crmOf(c, where, has, fields, fail) {
@@ -87,24 +99,39 @@ function leadsOf(c, where, has, fail) {
   return { kind: 'skald', url: url.href, action, env, vid: posted('vid'), test: posted('test') };
 }
 
-/** forms.<id>.human: the human check (Cloudflare Turnstile only for now). The secret is named here, never given. */
+/** forms.<id>.human: the human check (Turnstile, reCAPTCHA v3 or hCaptcha). The secret is named here, never given. */
 function humanOf(c, where, has, fail) {
   if (c === undefined || c === null) return null;
+  const kinds = Object.keys(HUMAN_KINDS);
+  const list = kinds.map((k) => `'${k}'`).join(', ');
   if (typeof c !== 'object' || Array.isArray(c)) fail(`${where}.human must be an object: { kind: 'turnstile', siteKey }.`);
-  const known = ['kind', 'siteKey', 'env', 'field', 'action'];
+  const known = ['kind', 'siteKey', 'env', 'field', 'action', 'minScore'];
   for (const k of Object.keys(c)) if (!known.includes(k)) fail(`${where}.human.${k}: unknown (${known.join(', ')}). The secret comes from the environment.`);
-  if (c.kind !== 'turnstile') fail(`${where}.human.kind must be 'turnstile'.`);
-  if (typeof c.siteKey !== 'string' || !/^[0-9A-Za-z_-]{10,100}$/.test(c.siteKey)) fail(`${where}.human.siteKey must be the widget's site key (the public one, e.g. "0x4AAAA…"), never its secret.`);
-  // a site key is 24 characters, a secret 35: a secret pasted here would be published with the site's repo
-  if (c.siteKey.length > 30) fail(`${where}.human.siteKey looks like the secret key (it is too long for a site key). The secret goes only in the server's environment (${c.env ?? 'TURNSTILE'}_SECRET).`);
-  const env = c.env ?? 'TURNSTILE';
-  if (typeof env !== 'string' || !ENV_PREFIX.test(env)) fail(`${where}.human.env must be the prefix of the environment variable (capitals, digits and _), e.g. "TURNSTILE" for TURNSTILE_SECRET.`);
-  const field = c.field ?? 'cf-turnstile-response';
+  if (!kinds.includes(c.kind)) fail(`${where}.human.kind must be one of ${list}.`);
+  const kind = HUMAN_KINDS[c.kind];
+  const env = c.env ?? kind.env;
+  const secretWords = `The secret goes only in the server's environment (${env}_SECRET).`;
+  if (typeof c.siteKey !== 'string' || !SITE_KEY[c.kind].test(c.siteKey)) fail(`${where}.human.siteKey must be the widget's site key (the public one). If that is the secret key (it looks like the secret key), ${secretWords}`);
+  // a Turnstile site key is 24 characters, its secret 35; an hCaptcha site key is a UUID, its secret 0x… or ES_…: a
+  // secret pasted here would be published with the site's repo. (A reCAPTCHA site key and secret look alike: the
+  // server also refuses a secret that equals the site key.)
+  if (c.kind === 'turnstile' && c.siteKey.length > 30) fail(`${where}.human.siteKey looks like the secret key (it is too long for a site key). ${secretWords}`);
+  if (typeof env !== 'string' || !ENV_PREFIX.test(env)) fail(`${where}.human.env must be the prefix of the environment variable (capitals, digits and _), e.g. "${kind.env}" for ${kind.env}_SECRET.`);
+  const field = c.field ?? kind.field;
   if (typeof field !== 'string' || !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(field) || has(field)) fail(`${where}.human.field must be the name of a posted value that is not a field.`);
-  // the widget's action, when the page sets one: a pass made for another action is refused
+  // the widget's action, when the page sets one: a pass made for another action is refused (hCaptcha has none)
   const action = c.action ?? null;
-  if (action !== null && (typeof action !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/.test(action))) fail(`${where}.human.action must be the widget's action (letters, digits, _ and -, at most 32), e.g. "contact".`);
-  return { kind: 'turnstile', siteKey: c.siteKey, env, field, action };
+  if (action !== null && (c.kind === 'hcaptcha' || typeof action !== 'string' || !/^[A-Za-z0-9_/-]{1,32}$/.test(action))) fail(`${where}.human.action must be the widget's action (letters, digits, _, / and -, at most 32), e.g. "contact"; hCaptcha has none.`);
+  // reCAPTCHA v3 scores an action: without one named, a pass made for any other page of the site would be taken
+  if (c.kind === 'recaptcha-v3' && action === null) fail(`${where}.human.action is required for 'recaptcha-v3': the name the page gives grecaptcha.execute (letters, digits, _ and /), e.g. "contact".`);
+  const out = { kind: c.kind, siteKey: c.siteKey, env, field, action };
+  if (c.kind === 'recaptcha-v3') {
+    // reCAPTCHA v3 scores a visit from 0 (a bot) to 1 (a person); under minScore it is kept as spam
+    const minScore = c.minScore === undefined ? 0.5 : c.minScore;
+    if (typeof minScore !== 'number' || !(minScore >= 0 && minScore <= 1)) fail(`${where}.human.minScore must be a number from 0 to 1 (default 0.5).`);
+    out.minScore = minScore;
+  } else if (c.minScore !== undefined) fail(`${where}.human.minScore: only for 'recaptcha-v3' (the other checks do not score).`);
+  return out;
 }
 
 const text = (v, what, fail, max = 2000) => {
@@ -112,18 +139,75 @@ const text = (v, what, fail, max = 2000) => {
   return v;
 };
 
+/**
+ * forms.<id>.variants: one form with several shapes (a footer form, a quote popup, an exit popup), told apart by the value
+ * of the posted field `variantBy`. Each variant says which fields it requires (replacing the fields' own `required`) and
+ * the shortest length of some (over the field's own `min`).
+ */
+function variantsOf(f, where, fields, fail) {
+  const has = (k) => fields.some((x) => x.key === k);
+  const hasText = (k) => fields.some((x) => x.key === k && x.type !== 'file');
+  if (f.variants === undefined && f.variantBy === undefined) return { variantBy: null, variants: null };
+  if (f.variants === undefined) fail(`${where}.variantBy needs variants: { <value of ${f.variantBy}>: { required: [...], min: {...} } }.`);
+  if (typeof f.variantBy !== 'string' || !f.variantBy) fail(`${where}.variants needs variantBy: the name of the field whose value says which variant a post is (e.g. "form_type").`);
+  if (!hasText(f.variantBy)) fail(`${where}.variantBy: "${f.variantBy}" is not one of its text fields.`);
+  if (!f.variants || typeof f.variants !== 'object' || Array.isArray(f.variants) || !Object.keys(f.variants).length) fail(`${where}.variants must name at least one variant.`);
+  const names = Object.keys(f.variants);
+  if (names.length > 20) fail(`${where}.variants: at most 20 variants.`);
+  const out = {};
+  for (const name of names) {
+    const v = f.variants[name];
+    const at = `${where}.variants.${name}`;
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(name)) fail(`${where}.variants: "${name}" is not a variant name (letters, digits, _ and -, at most 40).`);
+    if (!v || typeof v !== 'object' || Array.isArray(v)) fail(`${at} must be an object: { required: [...], min: {...} }.`);
+    for (const k of Object.keys(v)) if (!['required', 'min'].includes(k)) fail(`${at}.${k}: unknown (required, min).`);
+    let required = null;
+    if (v.required !== undefined) {
+      if (!Array.isArray(v.required)) fail(`${at}.required must be a list of field names.`);
+      for (const k of v.required) if (typeof k !== 'string' || !has(k)) fail(`${at}.required: "${k}" is not one of its fields.`);
+      required = [...new Set(v.required)];
+    }
+    const min = {};
+    for (const [k, n] of Object.entries(v.min ?? {})) {
+      const field = fields.find((x) => x.key === k && x.type !== 'file');
+      if (!field) fail(`${at}.min.${k}: "${k}" is not one of its text fields.`);
+      if (!Number.isInteger(n) || n < 0 || n > field.max) fail(`${at}.min.${k} must be a length from 0 to ${field.max} (the field's max).`);
+      min[k] = n;
+    }
+    out[name] = { required, min };
+  }
+  return { variantBy: f.variantBy, variants: out };
+}
+
+/** A field of type 'file': what kinds it takes (from the bytes, never the name) and how big. */
+function fileFieldOf(key, f, where, fail) {
+  for (const k of ['min', 'max', 'options']) if (f[k] !== undefined) fail(`${where}.${key}.${k} does not apply to a file field (use accept and maxBytes).`);
+  const accept = f.accept ?? DEFAULT_ACCEPT;
+  if (!Array.isArray(accept) || !accept.length || accept.some((a) => !Object.hasOwn(FILE_TYPES, a))) fail(`${where}.${key}.accept must be a list of the kinds allowed: ${Object.keys(FILE_TYPES).join(', ')}. Markstage can check only these (never SVG, HTML or programs).`);
+  const maxBytes = f.maxBytes ?? DEFAULT_FILE_BYTES;
+  if (!Number.isInteger(maxBytes) || maxBytes < 1 || maxBytes > MAX_FILE_BYTES) fail(`${where}.${key}.maxBytes must be a size in bytes from 1 to ${MAX_FILE_BYTES} (25 MB).`);
+  return { key, label: f.label === undefined ? key : text(f.label, `${where}.${key}.label`, fail, 80), type: 'file', required: f.required === true, min: 0, max: 0, options: null, accept: [...new Set(accept)], maxBytes };
+}
+
 function fieldOf(key, f, where, fail) {
   if (!KEY.test(key)) fail(`${where}: "${key}" is not a field name (letters, digits and _).`);
   if (!f || typeof f !== 'object' || Array.isArray(f)) fail(`${where}.${key} must be an object: { label, type, required }.`);
   const type = f.type ?? (key === 'email' ? 'email' : 'text');
   if (!TYPES.includes(type)) fail(`${where}.${key}.type must be one of ${TYPES.join(', ')}.`);
+  if (type === 'file') return fileFieldOf(key, f, where, fail);
+  for (const k of ['accept', 'maxBytes']) if (f[k] !== undefined) fail(`${where}.${key}.${k} is only for a field of type 'file'.`);
+  // a phone number in international form (forms/phone.mjs), and the field its country is kept in
+  if (f.format !== undefined && type !== 'tel') fail(`${where}.${key}.format is only for a field of type 'tel'.`);
+  if (f.format !== undefined && f.format !== 'e164') fail(`${where}.${key}.format must be 'e164' (the international form, +14165550100).`);
+  if (f.countryField !== undefined && f.format !== 'e164') fail(`${where}.${key}.countryField needs format: 'e164' (the country is read against the number's country code).`);
+  if (f.countryField !== undefined && (typeof f.countryField !== 'string' || !KEY.test(f.countryField))) fail(`${where}.${key}.countryField must be the name of another field of the form, where the country code is kept.`);
   const max = f.max ?? (type === 'textarea' ? 5000 : 200);
   const min = f.min ?? 0;
   if (!Number.isInteger(max) || max < 1 || max > 20000) fail(`${where}.${key}.max must be a length from 1 to 20000.`);
   if (!Number.isInteger(min) || min < 0 || min > max) fail(`${where}.${key}.min must be a length up to max.`);
   const options = f.options ?? null;
   if (options !== null && (!Array.isArray(options) || options.some((o) => typeof o !== 'string'))) fail(`${where}.${key}.options must be a list of the values allowed.`);
-  return { key, label: f.label === undefined ? key : text(f.label, `${where}.${key}.label`, fail, 80), type, required: f.required === true, min, max, options };
+  return { key, label: f.label === undefined ? key : text(f.label, `${where}.${key}.label`, fail, 80), type, required: f.required === true, min, max, options, format: f.format ?? null, countryField: f.countryField ?? null };
 }
 
 function formOf(id, f, fail) {
@@ -133,9 +217,20 @@ function formOf(id, f, fail) {
   if (!f.fields || typeof f.fields !== 'object' || !Object.keys(f.fields).length) fail(`${where}.fields must name at least one field.`);
   const fields = Object.entries(f.fields).map(([k, v]) => fieldOf(k, v, `${where}.fields`, fail));
   const has = (k) => fields.some((x) => x.key === k);
+  // a text field: the sender's name, email and the like are never a file
+  const hasText = (k) => fields.some((x) => x.key === k && x.type !== 'file');
+  if (fields.filter((x) => x.type === 'file').length > MAX_FILE_FIELDS) fail(`${where} has more than ${MAX_FILE_FIELDS} file fields: at most ${MAX_FILE_FIELDS} file fields a form.`);
+  // a phone's countryField is another text field, and each one is the country of one phone only
+  const countries = new Set();
+  for (const p of fields.filter((x) => x.countryField)) {
+    if (p.countryField === p.key || !hasText(p.countryField)) fail(`${where}.fields.${p.key}.countryField: "${p.countryField}" is not one of its text fields (another one than the phone).`);
+    if (countries.has(p.countryField)) fail(`${where}.fields.${p.key}.countryField: "${p.countryField}" is already the country of another phone field.`);
+    countries.add(p.countryField);
+  }
   const pick = (k, dflt) => {
-    const v = f[k] ?? (has(dflt) ? dflt : null);
-    if (v !== null && !has(v)) fail(`${where}.${k}: "${v}" is not one of its fields.`);
+    if (f[k] === undefined && dflt && has(dflt) && !hasText(dflt)) fail(`${where}.fields.${dflt} is a file: the sender's ${k} must be a text field.`);
+    const v = f[k] ?? (hasText(dflt) ? dflt : null);
+    if (v !== null && !hasText(v)) fail(`${where}.${k}: "${v}" is not one of its text fields.`);
     return v;
   };
   const meta = {};
@@ -168,7 +263,7 @@ function formOf(id, f, fail) {
     fields,
     name: pick('name', 'name'),
     email: pick('email', 'email'),
-    service: f.service !== undefined ? pick('service', null) : has('service') ? 'service' : has('service_type') ? 'service_type' : null,
+    service: f.service !== undefined ? pick('service', null) : hasText('service') ? 'service' : hasText('service_type') ? 'service_type' : null,
     meta,
     honeypot: extra('honeypot'),
     started: extra('started'),
@@ -181,7 +276,10 @@ function formOf(id, f, fail) {
     reply,
     team: { subject: f.team?.subject === undefined ? '{siteName}: a message from {name} ({form})' : text(f.team.subject, `${where}.team.subject`, fail, 200) },
     keepDays: f.keepDays === undefined || f.keepDays === null ? null : num('keepDays', null, 1, 36500),
-    crm: crmOf(f.crm, where, has, fields, fail),
+    ...variantsOf(f, where, fields, fail),
+    fileDayMB: f.fileDayMB === undefined ? DEFAULT_DAY_MB : num('fileDayMB', DEFAULT_DAY_MB, 1, 100000),
+    fileKeepDays: f.fileKeepDays === undefined ? DEFAULT_KEEP_DAYS : num('fileKeepDays', DEFAULT_KEEP_DAYS, 1, 36500),
+    crm: crmOf(f.crm, where, hasText, fields, fail),
     leads: leadsOf(f.leads, where, has, fail),
     human: humanOf(f.human, where, has, fail),
   };

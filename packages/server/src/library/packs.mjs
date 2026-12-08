@@ -11,6 +11,7 @@ import path from 'node:path';
 import { isInside } from '../config.mjs';
 import { HttpError, badRequest, forbidden, newId, nowIso } from '../util.mjs';
 import { TYPES, dimensions, sniff } from '../media/sniff.mjs';
+import { cleanSvg } from '../media/svg.mjs';
 import { KINDS } from './items.mjs';
 
 export const PACK = 'markstage-pack';
@@ -105,9 +106,21 @@ export function createPacks(app, lib) {
       const p = String(e?.path ?? '');
       const buf = Buffer.from(String(e?.base64 ?? ''), 'base64');
       const found = sniff(buf);
+      // the extension of a stored file is what the bytes are, as an upload's is: a PDF called evil.html would otherwise be
+      // served as a page by a site that publishes its media folder
+      const ext = path.extname(p).slice(1).toLowerCase();
+      const own = found.svg ? ['svg'] : found.type ? (found.type === 'image/jpeg' ? ['jpg', 'jpeg'] : [TYPES[found.type].ext]) : [];
       if (!MEDIA_PATH.test(p) || p.split('/').includes('..')) problems.push(`${p.slice(0, 100)}: not a media path, left out`);
       else if (sha(buf) !== e.sha256) problems.push(`${p}: damaged (its checksum does not match), left out`);
-      else if (!found.type || found.svg || buf.length > config.media.maxBytes) problems.push(`${p}: not an image or document this site takes, left out`);
+      else if ((found.svg || found.type) && !own.includes(ext)) problems.push(`${p}: the file is ${found.svg ? 'an SVG' : TYPES[found.type].ext.toUpperCase()} but its name ends .${ext || '(nothing)'}; a media file is named for what it is (.${own[0]}), left out`);
+      else if (found.svg && config.media.svg !== false && buf.length <= config.media.maxBytes) {
+        // an SVG is cleaned as an upload's is, never kept as the pack had it
+        try {
+          media.push({ path: p, buf: cleanSvg(buf).buffer, type: 'image/svg+xml', alt: typeof e.alt === 'string' ? e.alt.slice(0, 500) : '' });
+        } catch (err) {
+          problems.push(`${p}: ${err.message}, left out`);
+        }
+      } else if (!found.type || found.svg || buf.length > config.media.maxBytes) problems.push(`${p}: not an image or document this site takes, left out`);
       else media.push({ path: p, buf, type: found.type, alt: typeof e.alt === 'string' ? e.alt.slice(0, 500) : '' });
     }
     return { items, media, problems };

@@ -10,6 +10,7 @@ import { readRaw } from '../http.mjs';
 import { atLeast, can } from '../roles.mjs';
 import { HttpError, conflict, flag, forbidden, invalid, newId, notFound, nowIso, slugify } from '../util.mjs';
 import { TYPES, dimensions, sniff } from './sniff.mjs';
+import { cleanSvg } from './svg.mjs';
 import { bulkMediaRoutes } from './bulk.mjs';
 import { createMediaImport } from './import.mjs';
 import { replaceRoutes } from './replace.mjs';
@@ -84,6 +85,8 @@ export function mediaRoutes(router, app) {
     ctx.res.statusCode = 200;
     ctx.res.setHeader('Content-Type', row.type);
     ctx.res.setHeader('Cache-Control', 'private, max-age=300');
+    // an SVG opened on its own runs nothing and loads nothing, whatever it holds (it is cleaned on the way in as well)
+    if (TYPES[row.type]?.svg) ctx.res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox");
     // a document downloads (never drawn on the editor's origin); an image shows in the library
     ctx.res.setHeader('Content-Disposition', TYPES[row.type]?.document ? `attachment; filename="${row.filename.replace(/[^\w.-]/g, '_')}"` : 'inline');
     await pipeline(fs.createReadStream(abs), ctx.res);
@@ -124,13 +127,18 @@ export function mediaRoutes(router, app) {
   }
 
   /**
-   * An upload made ready to store: sniffed (never SVG), an iPhone photo turned into a JPEG, re-encoded (metadata
+   * An upload made ready to store: sniffed (an SVG is cleaned, never kept as it came), an iPhone photo turned into a JPEG, re-encoded (metadata
    * stripped, size capped). {out: {buffer, type, width?, height?}, base (the file name's stem), ext}. A release's
    * pictures go through it too (releases/items.mjs), so what goes live is what an upload would have stored.
    */
   async function prepareImage(raw, name) {
     const found = sniff(raw);
-    if (found.svg) throw new HttpError(415, 'unsupported-type', 'SVG files are not accepted (they can carry scripts). Use PNG, JPEG, WebP, AVIF or GIF.');
+    if (found.svg) {
+      if (media.svg === false) throw new HttpError(415, 'unsupported-type', 'SVG files are not accepted on this site (they can carry scripts). Use PNG, JPEG, WebP, AVIF or GIF.');
+      // cleaned, never kept as it came (media/svg.mjs): what was left out is said, and the stored file is the cleaned one
+      const clean = cleanSvg(raw);
+      return { out: { buffer: clean.buffer, type: 'image/svg+xml', width: clean.width, height: clean.height, cleaned: clean.removed }, base: (slugify(path.basename(name).replace(/\.[^.]*$/, '')) || 'image').slice(0, 80), ext: 'svg' };
+    }
     if (found.heic) return prepareImage(await fromHeic(raw), name.replace(/\.(heic|heif)$/i, '.jpg'));
     if (!found.type) throw new HttpError(415, 'unsupported-type', 'This kind of file cannot be uploaded. Images (JPEG, PNG, GIF, WebP, AVIF, iPhone HEIC) and PDF documents can.');
     const doc = TYPES[found.type].document;
@@ -186,8 +194,9 @@ export function mediaRoutes(router, app) {
         from?.id ?? null,
         credit ? JSON.stringify(credit) : null,
       );
-      audit.log(ctx, action, { target: id, detail: { path: rel, commit, bytes: out.buffer.length, ...(from ? { from: from.id } : {}), ...(credit ? { provider: credit.provider } : {}) } });
-      return db.prepare('SELECT * FROM media WHERE id = ?').get(id);
+      audit.log(ctx, action, { target: id, detail: { path: rel, commit, bytes: out.buffer.length, ...(out.cleaned?.length ? { cleaned: out.cleaned.length } : {}), ...(from ? { from: from.id } : {}), ...(credit ? { provider: credit.provider } : {}) } });
+      // an SVG: what was taken out of it, for the answer to the upload (not kept in the row)
+      return { ...db.prepare('SELECT * FROM media WHERE id = ?').get(id), ...(out.cleaned?.length ? { cleaned: out.cleaned } : {}) };
     });
   }
 
@@ -216,7 +225,7 @@ export function mediaRoutes(router, app) {
       const credit = from?.credit ? JSON.parse(from.credit) : source ? webCredit(source) : null;
       const row = await storeImage(ctx, raw, from && !ctx.query.get('keepName') ? `${from.filename.replace(/\.[^.]*$/, '')}-edited` : name, { from, alt, credit, action: from ? 'media.edit' : 'media.upload' });
       ctx.status = 201;
-      return toPublic(row);
+      return { ...toPublic(row), ...(row.cleaned ? { cleaned: row.cleaned } : {}) };
     },
     { rawBody: true },
   );
@@ -233,7 +242,7 @@ export function mediaRoutes(router, app) {
   // the site's existing files registered in place (nothing copied or committed); owner and administrators
   router.add('POST', '/media/index', (ctx) => {
     if (!can(ctx.user, 'media.index')) throw forbidden('Only an owner or administrator can index the site’s files.');
-    const r = indexExistingFiles(app, { dry: ctx.body?.dry === true });
+    const r = indexExistingFiles(app, { dry: ctx.body?.dry === true, cleanSvg: ctx.body?.cleanSvg === true });
     if (!r.dry && r.added.length) audit.log(ctx, 'media.index', { target: 'media', detail: { added: r.added.length, known: r.known, skipped: r.skipped.length } });
     return r;
   });

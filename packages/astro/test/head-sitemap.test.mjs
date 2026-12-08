@@ -24,6 +24,20 @@ test('the file lists the pages in path order, home first, with lastmod only wher
   assert.doesNotMatch(f.text, /xmlns:image/);
 });
 
+test('lastmod reads a date with no zone as UTC (or MARKSTAGE_TIME_ZONE), never the machine’s zone', () => {
+  const was = process.env.MARKSTAGE_TIME_ZONE;
+  const lastmod = () => /<lastmod>([^<]+)<\/lastmod>/.exec(sitemapFiles([page('/a/', { modified: '2026-10-19T21:50:29' })], { siteUrl: SITE })[0].text)[1];
+  try {
+    delete process.env.MARKSTAGE_TIME_ZONE;
+    assert.equal(lastmod(), '2026-10-19T21:50:29.000Z');
+    process.env.MARKSTAGE_TIME_ZONE = 'Asia/Kolkata';
+    assert.equal(lastmod(), '2026-10-19T16:20:29.000Z');
+  } finally {
+    if (was === undefined) delete process.env.MARKSTAGE_TIME_ZONE;
+    else process.env.MARKSTAGE_TIME_ZONE = was;
+  }
+});
+
 test('an address with letters outside ASCII is written encoded, and & < > are escaped', () => {
   const [f] = sitemapFiles([page('/café/'), page('/a&b/')], { siteUrl: SITE });
   assert.match(f.text, /<loc>https:\/\/www\.example\.com\/caf%C3%A9\/<\/loc>/);

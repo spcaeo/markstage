@@ -72,29 +72,51 @@ export function sendError(res, err) {
  */
 export const SAFE_PATH = /^\/(?![/\\])[^\s\x00-\x1f\x7f]{0,2000}$/;
 
-/** Read the whole body as a Buffer, refusing more than `limit` bytes (413) without buffering the rest. */
-export function readRaw(req, limit) {
+/**
+ * Read the whole body as a Buffer, refusing more than `limit` bytes (413) without buffering the rest. With `timeoutMs`
+ * a body that has not arrived in that time is given up on (408): what was read is dropped at once, and what still
+ * arrives is read and thrown away, so a stalled or slow upload holds no memory.
+ */
+export function readRaw(req, limit, { timeoutMs = 0 } = {}) {
   return new Promise((resolve, reject) => {
     const declared = Number(req.headers['content-length']);
     if (Number.isFinite(declared) && declared > limit) {
       req.resume();
       return reject(new HttpError(413, 'too-large', `The request is larger than ${Math.round(limit / 1024)} KB.`));
     }
-    const chunks = [];
+    let chunks = [];
     let size = 0;
     let done = false;
+    let timer = null;
+    const finish = (fn, value) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      chunks = [];
+      fn(value);
+    };
+    if (timeoutMs > 0) {
+      timer = setTimeout(() => {
+        req.resume();
+        finish(reject, new HttpError(408, 'timeout', 'The file took too long to arrive. Please try again.'));
+      }, timeoutMs);
+    }
     req.on('data', (chunk) => {
       if (done) return;
       size += chunk.length;
       if (size > limit) {
-        done = true;
         req.resume();
-        return reject(new HttpError(413, 'too-large', `The request is larger than ${Math.round(limit / 1024)} KB.`));
+        return finish(reject, new HttpError(413, 'too-large', `The request is larger than ${Math.round(limit / 1024)} KB.`));
       }
       chunks.push(chunk);
     });
-    req.on('end', () => !done && ((done = true), resolve(Buffer.concat(chunks))));
-    req.on('error', (e) => !done && ((done = true), reject(e)));
+    req.on('end', () => {
+      if (!done) {
+        const body = Buffer.concat(chunks);
+        finish(resolve, body);
+      }
+    });
+    req.on('error', (e) => finish(reject, e));
   });
 }
 

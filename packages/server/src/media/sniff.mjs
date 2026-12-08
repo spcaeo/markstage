@@ -1,5 +1,6 @@
 // Upload type detection from the bytes themselves (magic numbers). The file name and the Content-Type header are
-// never trusted. Raster images and PDF documents are accepted; SVG (scriptable XML), HTML and the rest are refused.
+// never trusted. Raster images and PDF documents are accepted; SVG (scriptable XML) is told apart so it can be cleaned (svg.mjs);
+// HTML and the rest are refused.
 // iPhone photos (HEIC) are recognised so they can be converted, or refused in plain words.
 
 const starts = (buf, bytes, at = 0) => bytes.every((b, i) => buf[at + i] === b);
@@ -11,6 +12,8 @@ export const TYPES = {
   'image/gif': { ext: 'gif' },
   'image/webp': { ext: 'webp' },
   'image/avif': { ext: 'avif' },
+  // never taken as it comes: media/svg.mjs cleans it first (sniff() itself still says `svg: true`, never a type)
+  'image/svg+xml': { ext: 'svg', svg: true },
   // a download (a brochure, a price list): stored as it is, never re-encoded or shown inline by the server
   'application/pdf': { ext: 'pdf', document: true },
 };

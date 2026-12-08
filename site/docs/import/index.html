@@ -304,8 +304,8 @@ has the Rank Math title, description, robots, share picture and canonical (on th
 Links to the part's own pages go to their new paths; links to other parts go to the public address. Planning it again
 found all 7 unchanged and the 53 pictures already here.</p>
 <p>What it does not show yet: the first export had no embeds (videos, maps), and its posts were the HTML WordPress shows, not
-the block markup Tools › Export writes, which the fixtures cover. SVG pictures are never brought in (they can carry
-scripts): save them as PNG or WebP before the old site goes away.</p>
+the block markup Tools › Export writes, which the fixtures cover. SVG pictures are brought in like any other picture, cleaned first (scripts, event handlers and outside addresses
+are removed: docs/SECURITY.md &quot;SVG pictures&quot;).</p>
 <h2 id="the-mapping">The mapping</h2>
 <p>Each field goes to the key your collection uses, read from the site's own config: its title, date, author, tags and
 excerpt roles (<code>fields</code>), its first image setting (the cover and its alt), a <code>categories</code> tags setting, and its
@@ -339,7 +339,7 @@ private, link-local (169.254.169.254) and other reserved addresses are refused, 
 &quot;Fetching from the web&quot;).</li><li><strong>Limits.</strong> An API answer at most 20 MB and 20 seconds, a whole read at most 64 MB and 5 minutes, 50 pages of 100
 per list; at most 5,000 entries and 5,000 files an import; an upload as big as the media import allows (64 MB by
 default, <code>library.importMaxBytes</code>); a picture as big as an upload (<code>media.maxBytes</code>), 15 seconds each.</li><li><strong>Content types are checked.</strong> An API answer must be JSON; a picture must say it is an image or a PDF, and then the
-upload's pipeline sniffs it (never SVG) and re-encodes it.</li><li><strong>Nothing that runs comes in.</strong> HTML is read into Markdown: scripts, styles, forms, frames and event attributes
+upload's pipeline sniffs it, cleans an SVG and re-encodes the rest.</li><li><strong>Nothing that runs comes in.</strong> HTML is read into Markdown: scripts, styles, forms, frames and event attributes
 are dropped (and noted), links keep http(s), mailto, tel or relative addresses only.</li><li><strong>A credential is used once.</strong> An application password, a Content API key or a Prismic token is used for the one
 read the plan makes, sent only to the source's own address (a redirect elsewhere is asked without it), taken out
 of any error, and kept nowhere: not in the database, a log, the audit or the plan. On the command line it is read

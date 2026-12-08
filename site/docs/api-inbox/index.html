@@ -151,7 +151,7 @@ wrong in plain words). <code>400</code> for an unknown channel; <code>409 not-se
 there the rest of Markstage answers <code>404</code>. Each form is described in the site's markstage.config <code>forms</code> (or
 config.json <code>forms</code>; docs/CONFIG.md): its fields, the visitor context kept beside them, the spam checks, the daily
 limit and the mail. Messages are kept in the data dir, never in the content repo.</p>
-<p><code>POST &lt;basePath&gt;/forms/&lt;id&gt;</code> (site host; form-encoded or JSON, at most 64 KB):</p>
+<p><code>POST &lt;basePath&gt;/forms/&lt;id&gt;</code> (site host; form-encoded or JSON, at most 64 KB; <code>multipart/form-data</code> when the form has a file field, below):</p>
 <ul><li><strong>Origin</strong> must be <code>https://</code> one of <code>siteHosts</code> (<code>403</code> otherwise, audited <code>security.origin</code>).</li><li><strong>Limits:</strong> at most <code>perDay</code> (3) messages a day from one address or for one email address, any case (<code>429</code>
 <code>{status: 429, error: limitMessage}</code>). The address is the connection's, or the hop a trusted proxy appended
 (<code>trustProxy</code>); a posted <code>ip</code> is ignored. Spam counts against a cap of 20 a day from one address and 60 a day
@@ -166,22 +166,66 @@ told or mailed. The reasons (column <code>spam</code>): <code>honeypot</code>, t
 the page: a script posting straight to the form, Origin forged); <code>too-fast</code>, a <code>started</code> time less than
 <code>minSeconds</code> (3) ago (a start time up to a day ahead of the server's clock is a visitor's clock running fast and
 goes through; further ahead is <code>no-page</code>); <code>no-human</code>, the form has <code>human</code> and the post has no good pass (below),
-the one spam answered <code>400</code> instead (see there).</li><li><strong>The human check</strong> (<code>human</code>, opt-in, Cloudflare Turnstile; forms/human.mjs): the page shows Cloudflare's widget
-with the public <code>siteKey</code>, and the widget posts a one-time pass as <code>cf-turnstile-response</code> (<code>human.field</code>). Before
-the message is stored Markstage asks Cloudflare (siteverify, 5 s at most) with <code>&lt;env&gt;_SECRET</code> from the environment
-(<code>TURNSTILE_SECRET</code> by default) and the visitor's address. No pass, or one Cloudflare refuses (bad, old, used
-twice) or one made for another host than <code>siteHosts</code>, or for another widget action than <code>human.action</code>: kept as
-<code>no-human</code> spam, nobody mailed, and answered <code>400 {error: &quot;Our spam check did not go through. Please reload the
-page and send the form again.&quot;}</code>, never a thank-you, because a real visitor may be behind it (a pass that expired
-while the page slept, a page older than the check); telling a bot so is no help to it, it still needs a pass.
-Cloudflare's error codes decide, its HTTP status only when it gives none. Cloudflare out of reach, or our secret
-missing or wrong: the message goes through as usual, so a real visitor is never lost to an outage, and its history
-says &quot;let through without the human check&quot; and why. Cloudflare is only asked when nothing else gave the bot away, and not at all from an address or network over
-its day's cap (<code>429</code> first).
-The secret is never logged, audited or kept; Cloudflare's test secrets (<code>1x…AA</code> passes, <code>2x…AA</code> fails) work on a
-local machine.</li><li><strong>Fields:</strong> only the form's own fields are kept (anything else posted is dropped). Text loses control characters,
-one-line fields lose line breaks; <code>required</code>, <code>min</code>, <code>max</code>, <code>type</code> (<code>email</code>, <code>tel</code>: 7 to 15 digits, and a +1 number must have an area code and exchange that can exist, <code>url</code>: http(s))
-and <code>options</code> are checked: <code>400 {status: 400, error, fields: {key: message}}</code>.</li><li><strong>Then:</strong> the message is stored, and only then <code>200 {status: 200, message}</code> (a page with no script,
+the one spam answered <code>400</code> instead (see there).</li><li><strong>The human check</strong> (<code>human</code>, opt-in; <code>kind</code> <code>'turnstile'</code> (Cloudflare), <code>'recaptcha-v3'</code> (Google) or <code>'hcaptcha'</code>;
+forms/human.mjs): the page shows the vendor's widget with the public <code>siteKey</code>, and the widget posts a one-time pass
+as <code>cf-turnstile-response</code>, <code>g-recaptcha-response</code> or <code>h-captcha-response</code> (<code>human.field</code>). Before the message is
+stored Markstage asks the vendor (its own fixed address, 5 s at most) with <code>&lt;env&gt;_SECRET</code> from the environment
+(<code>TURNSTILE_SECRET</code>, <code>RECAPTCHA_SECRET</code> or <code>HCAPTCHA_SECRET</code> by default) and the visitor's address (hCaptcha also
+gets the site key). No pass, or one the vendor refuses (bad, old, used twice) or one made for another host than
+<code>siteHosts</code>, or for another widget action than <code>human.action</code>, or (reCAPTCHA v3) a score under <code>human.minScore</code>
+(0 is a bot, 1 a person; default 0.5): kept as <code>no-human</code> spam, nobody mailed, and answered <code>400 {error: &quot;Our spam
+check did not go through. Please reload the page and send the form again.&quot;}</code>, never a thank-you, because a real
+visitor may be behind it (a pass that expired while the page slept, a page older than the check, a score that
+was too low); telling a bot so is no help to it, it still needs a pass. A low score's history names the score,
+so the team can tune <code>minScore</code>. The check fails shut: the message goes through unchecked ONLY when the vendor is
+unreachable, slow or answering 5xx, or the answer names a fault of ours (<code>missing-input-secret</code>, <code>invalid-input-secret</code>,
+<code>invalid-parsed-secret</code>; <code>sitekey-secret-mismatch</code>, <code>not-using-dummy-passcode</code> and <code>internal-error</code> are a bot's doing as often as ours,
+so they count as a bot), or our secret is missing, wrong, or a vendor
+test secret on a live server, or a reCAPTCHA reply has no score (a key that is not a v3 key); its history then says
+&quot;let through without the human check&quot; and why, and Site health shows it. Every other code, any answer that is not JSON
+or not a clear yes, a 4xx with no code, and a success that names no site (or, for reCAPTCHA, no action) is a bot. The vendor is only asked when nothing else gave the bot
+away, and not at all from an address or network over its day's cap (<code>429</code> first). The page's policy for the
+widget comes from <code>humanCheckSources(kind)</code> (<code>@markstage/core/csp</code>, docs/DEPLOY.md &quot;The human check&quot;).
+The secret is never logged, audited or kept; the vendors' own test secrets (Turnstile <code>1x…AA</code> passes and <code>2x…AA</code>
+fails, hCaptcha <code>0x</code> and 40 zeros) work on a local or test server, and on a live one (<code>production</code>) they turn the check
+off with &quot;a vendor test secret is set&quot; in the history (they would pass anyone and skip the site and action checks).
+Site health lists each form's check: on, off (no secret) or running a test secret, and how many messages skipped it in
+the last day.
+Threats, each with a test (<code>test/forms-human.test.mjs</code>, <code>test/forms-human-kinds.test.mjs</code>, core <code>csp-human.test.mjs</code>):
+<div class="table-wrap"><table><thead><tr><th scope="col">Threat</th><th scope="col">What stops it</th></tr></thead><tbody><tr><td>The secret leaks (repo, page, logs, answers)</td><td>It is read from the environment only; the config refuses a <code>secret</code> key and a secret pasted as the site key (hCaptcha's UUID shape, Turnstile's length), and a secret equal to the site key is refused at run time; no message, history line, audit line or answer carries it</td></tr><tr><td>A pass sent to the wrong place</td><td>The vendor's address is fixed in code, and a redirect is refused, so the secret goes nowhere else</td></tr><tr><td>A forged, missing, reused, expired or over-long pass</td><td>Refused by the vendor (or never sent to it when empty or over the longest pass): spam</td></tr><tr><td>A pass made for another site or form</td><td>The answer's host must be one of <code>siteHosts</code>, its action the form's <code>action</code></td></tr><tr><td>A low-scoring visit (reCAPTCHA v3)</td><td>Under <code>minScore</code>: spam; no score at all: a set-up slip, let through and said</td></tr><tr><td>A vendor outage or a wrong secret</td><td>Let through and said (and shown in Site health), so no lead is lost; an attacker cannot cause it</td></tr><tr><td>A vendor change, an odd code or a garbage reply used to get past the check</td><td>Fails shut: only network errors, timeouts, 5xx and a closed list of codes that are ours (a secret missing or wrong) let a message through; everything else, including a reply over 64 KB or not JSON, is a bot</td></tr><tr><td>A vendor test secret left on a live server</td><td><code>production</code> turns the check off in words, history and Site health instead of passing everyone silently</td></tr><tr><td>A pass for the right site but no action (reCAPTCHA), or an answer with no site</td><td>The config must name an <code>action</code> for reCAPTCHA v3; an answer naming no site is a failed check</td></tr><tr><td>A flood used to cost vendor calls</td><td>No call for a post already given away, or from an address or network over its day's cap</td></tr><tr><td>The page's policy blocks the widget, or is opened too wide</td><td><code>humanCheckSources</code> gives the vendor's own origins (Google's only under <code>/recaptcha/</code>), https only</td></tr></tbody></table></div></li><li><strong>File upload</strong> (a field with <code>type: 'file'</code>; forms/files.mjs, forms/multipart.mjs): the visitor's browser posts the
+form as <code>multipart/form-data</code>. A form's body may then be 64 KB of text plus each file field's <code>maxBytes</code> (5 MB by
+default, 25 MB at most); a form with no file field keeps its 64 KB. Each file field takes one file, whose kind is
+told <strong>from its bytes</strong> (never its name or the Content-Type the browser sent) and must be one of the field's
+<code>accept</code> kinds: <code>pdf</code>, <code>docx</code>, <code>xlsx</code>, <code>pptx</code>, <code>png</code>, <code>jpg</code>, <code>webp</code>, <code>gif</code>, <code>txt</code>. Anything else (SVG, HTML, scripts,
+programs, other archives, Office files with macros, ActiveX or programs inside) is answered <code>400 {fields: {&lt;name&gt;:
+&quot;…: this kind of file is not accepted. Send PDF, Word, …&quot;}}</code> and nothing is kept. A file is kept as
+<code>&lt;dataDir&gt;/form-files/&lt;random id&gt;</code> (mode 0600, the folder 0700, never in the site's repo or web root, never named
+after the visitor's file), with a row (<code>form_files</code>: message, field, a cleaned name, the kind, size, sha256). The
+message's field holds the words <code>brief.pdf (PDF, 1.2 MB)</code>, which the Inbox, the CSV and the team mail show; the
+name is cleaned (no folders, dots in front, control or direction-changing characters; the extension comes from the
+bytes). The Inbox message detail has <code>files: [{id, field, name, type, label, size, url}]</code>, and <code>GET /inbox/:mid/files/:fid</code>
+(editors and above) answers the bytes <strong>only as a download</strong>: the type found in the bytes, <code>Content-Disposition:
+attachment</code>, <code>X-Content-Type-Options: nosniff</code>, <code>Content-Security-Policy: sandbox; default-src 'none'</code>, <code>no-store</code>;
+audited <code>inbox.file</code> by id (never the file's name). The team mail says a file is in the Inbox and links the
+message; the file is not mailed. A file is <strong>not scanned for viruses</strong>: the team opens it as it would any
+attachment. Spam keeps no file (a bot's upload is dropped before it is looked at). A file goes with its message: a
+person deleting it, <code>keepDays</code>, the 30 days of spam; a file left with no message (a crash) goes at the next hourly
+sweep once it is ten minutes old. A file is also kept for a while, not for ever: after <code>fileKeepDays</code> (90 by default)
+the file goes and its message stays, with a line in its history. The backup copies <code>form-files/</code> too (docs/OPERATIONS.md). The front server must let
+the body through for each form that takes a file, and only for it (<code>client_max_body_size</code> in one <code>location</code> per such
+form, docs/DEPLOY.md &quot;Forms&quot;). Past a form's file space, or when the disk is nearly full (under 10% free), a message is
+still kept but WITHOUT its file: the answer says so in plain words (<code>fileKept: false</code>, the message ends &quot;We could not
+keep your file right now…&quot;), the field says &quot;(not kept)&quot;, the history says why, and the administrators are told.
+On the page: a plain form needs <code>enctype=&quot;multipart/form-data&quot;</code> and <code>&lt;input type=&quot;file&quot; name=&quot;brief&quot; accept=&quot;.pdf,.docx&quot;&gt;</code>
+(the browser's <code>accept</code> only helps the visitor; the server checks the bytes); a script posts a <code>FormData</code> and
+leaves the <code>Content-Type</code> to the browser (it adds the boundary).
+Threats, each with a test (<code>test/forms-files.test.mjs</code>, <code>forms-multipart.test.mjs</code>, <code>forms-files-server.test.mjs</code>, <code>backup.test.mjs</code>):
+<div class="table-wrap"><table><thead><tr><th scope="col">Threat</th><th scope="col">What stops it</th></tr></thead><tbody><tr><td>A script, page or program sent under a harmless name or Content-Type (&quot;brief.pdf&quot; that is HTML)</td><td>The kind is read from the bytes against a short list; the name and the browser's type are ignored; text that starts with markup or <code>#!</code> is not &quot;text&quot;</td></tr><tr><td>SVG with script, HTML, a program</td><td>Not on the list, whatever the form's <code>accept</code> says; the config refuses any other kind</td></tr><tr><td>A macro Word file, an Office file with embedded objects, ActiveX or a program inside, a template or picture fetched from outside, a zip bomb</td><td>Office files are opened only to read every name in the zip (dot-named ones too), the small <code>.rels</code> parts (read as XML: character references decoded, attributes read as attributes, UTF-16 by its mark, any part that does not parse is a refusal) and Word's own parts (a DDE field is refused: found by one pass over the tags, the runs of a field joined and character references decoded, so <code>DD</code> + <code>EAUTO</code> in two runs is caught), never unpacked: <code>embeddings/</code>, <code>oleObject</code>, <code>activeX</code>, <code>vbaProject</code>, any <code>.bin</code> that is not Office's own printer settings, programs and <code>../</code> names are refused; a macro is also found by what its relationship says it is (so another part name does not hide it); a relationship that leaves the file (an attached template, an OLE link, a frame, a sub-document, an external workbook, a picture from a web address) is refused, only a plain hyperlink may; other archives are refused</td></tr><tr><td>Path traversal (<code>../../x</code>, a null byte, <code>\</code>) in the file name</td><td>The name is only a label (cleaned); the path is a random id; the id is checked before any file is opened (<code>../</code> in the id is a 404)</td></tr><tr><td>Opening a file in the editor runs it (XSS, content sniffing)</td><td>Served as a download with the type from the bytes, <code>nosniff</code>, a sandbox CSP and <code>no-store</code>; never inline</td></tr><tr><td>A huge upload fills memory</td><td>Each form's body limit is its own (64 KB plus its files); a declared size over it is <code>413</code> before reading; the text of a multipart post is at most 64 KB together; a size over a field's <code>maxBytes</code> is refused; the big posts being read at once may weigh 200 MB in all (<code>503</code>, and such a post is not counted against the hour); a body that stalls is cut off after 60 s (<code>408</code>) and what was read is dropped at once</td></tr><tr><td>A flood fills the disk or the bandwidth</td><td>Big posts per address (30 an hour) and per network (120): <code>429</code>. Each form keeps at most <code>fileDayMB</code> (200) MB of files a day, and one address, and one network (IPv4 /24, IPv6 /64), at most a quarter of it (never less than one largest file); the disk must have 10% free. Past any of them the message is KEPT without its file (never a refusal for a real visitor) and the administrators are told once an hour. Files go after <code>fileKeepDays</code> (90), so junk is not kept for ever or copied into every backup</td></tr><tr><td>A bad multipart body (no boundary, endless parts, encoded parts, a file in a text field, two files for one field, a file for a form with none)</td><td>Strict reader: at most 40 parts, 2 KB of headers, 100-character names; refused <code>400</code> in plain words</td></tr><tr><td>A refused message leaves its file behind, or a deleted message keeps one</td><td>A file is written and hashed before the message's write transaction (so a big write never holds the database lock), listed inside it, and removed if the message is not kept; deleting a message, <code>keepDays</code>, <code>fileKeepDays</code> and the sweep remove its files</td></tr><tr><td>A bot's upload</td><td>Spam checks run first: the file of a bot is not looked at and not kept</td></tr><tr><td>A visitor guesses a file's address</td><td>There is none: only signed-in editors can fetch a file, by message and id; another message's id, a made-up id or a signed-out request is <code>404</code> or <code>401</code></td></tr></tbody></table></div></li><li><strong>Fields:</strong> only the form's own fields are kept (anything else posted is dropped). Text loses control characters,
+one-line fields lose line breaks; <code>required</code>, <code>min</code>, <code>max</code>, <code>type</code> (<code>email</code>, <code>tel</code>: 7 to 15 digits, and a +1 number must have an area code and exchange that can exist; with <code>format: 'e164'</code> the international form with a real country code, kept as <code>+14165550100</code>, and with <code>countryField</code> the country beside it, checked against the code, <code>url</code>: http(s))
+and <code>options</code> are checked: <code>400 {status: 400, error, fields: {key: message}}</code>.
+A form with <code>variants</code> (docs/CONFIG.md &quot;Forms&quot;) reads the shape of a post from the field named by <code>variantBy</code> and checks the
+fields as that shape asks (its <code>required</code> list and <code>min</code> lengths); a missing or unknown shape is <code>400</code> on that field,
+&quot;Form: choose one of footer, quote, exit.&quot;</li><li><strong>Then:</strong> the message is stored, and only then <code>200 {status: 200, message}</code> (a page with no script,
 <code>Sec-Fetch-Mode: navigate</code>, gets <code>303</code> to <code>thanks</code>): the answer never waits on mail. Editors and above get a <code>form.message</code> notice, and the alert channels carry it: the email is the team mail (every
 field and where the visitor came from, <code>Reply-To</code> the visitor, subject <code>team.subject</code>). With <code>reply</code> (or one set
 in Settings → Forms, below), the visitor gets the thank-you mail through <code>notify.email</code>, from the alerts' sender
@@ -268,6 +312,48 @@ only on this machine; no sign-in in it), <code>&lt;env&gt;_DB</code>, <code>&lt;
 (<code>env</code> defaults to <code>ODOO</code>: the old theme's names). Without <code>_ENABLE=true</code> nothing is marked or sent, as before;
 anything else missing fails in words that name the variable. The values are never logged, audited, kept or
 answered: an error that quotes one has it replaced by <code>[hidden]</code>.</p>
+<h3 id="the-browser-script">The browser script</h3>
+<p>A site's form posts to its own host, <code>POST /markstage/forms/&lt;id&gt;</code>, and every site would write the same plumbing around it.
+<code>@markstage/astro/forms</code> (packages/astro/src/forms.mjs, no framework, no dependency) does it, and the company template
+uses it:</p>
+<pre data-lang="html"><code class="language-html">&lt;form method=&quot;post&quot; action=&quot;/markstage/forms/contact&quot; data-markstage-form data-ms-thanks=&quot;/thank-you/&quot;&gt;
+  &lt;label for=&quot;n&quot;&gt;Name&lt;/label&gt;&lt;input id=&quot;n&quot; name=&quot;name&quot; required data-error=&quot;Please tell us your name.&quot;&gt;
+  &lt;label for=&quot;e&quot;&gt;Email&lt;/label&gt;&lt;input id=&quot;e&quot; name=&quot;email&quot; type=&quot;email&quot; required data-error=&quot;That does not look like an email address.&quot;&gt;
+  &lt;label for=&quot;c&quot;&gt;Message&lt;/label&gt;&lt;textarea id=&quot;c&quot; name=&quot;comment&quot; required minlength=&quot;14&quot; data-error=&quot;Please write a little more.&quot;&gt;&lt;/textarea&gt;
+  &lt;button type=&quot;submit&quot;&gt;Send&lt;/button&gt;
+&lt;/form&gt;
+&lt;script&gt;import { initForms } from '@markstage/astro/forms'; initForms();&lt;/script&gt;</code></pre>
+<ul><li><strong>Fills what the server's checks read:</strong> <code>started</code> (the time the form first appeared, so a form in a popup counts from when
+it was shown), where the visitor is (<code>pageUrl</code>), where they came from (<code>referrerURL</code>, <code>referrerDomain</code>, from outside
+the site only), the first page of the visit (<code>landingURL</code>) and the UTM tags (<code>u_source</code>, <code>u_medium</code>, <code>u_campaign</code>). The
+first page and its referrer are kept for the visit in <code>sessionStorage</code>. Only <code>utm_*</code> parameters of an address are passed
+on (the page, the landing page, the referrer): any other query (a token, an email address), the <code>#part</code> and a sign-in
+in an address are dropped. A field called <code>action</code>, <code>reset</code> or <code>elements</code> cannot break the script (it reads the form's own
+properties from the prototypes), and a name sent twice (checkboxes, a multiple select) is sent twice. The server keeps the <strong>last</strong> value of a repeated
+name, as it always has: that keeps the usual hidden <code>no</code> plus checkbox <code>yes</code> pattern working (the box decides). A group
+of choices that must all be kept needs one name per choice (<code>topic_design</code>, <code>topic_build</code>). These are the default names of the <code>meta</code>, <code>started</code>
+and <code>honeypot</code> settings (docs/CONFIG.md &quot;Forms&quot;); <code>initForms({ names: {...} })</code> changes them.</li><li><strong>The honeypot:</strong> an input called <code>hp_website</code> in the markup is hidden from people, keyboard and screen readers; with none,
+the script adds one inside a hidden, <code>aria-hidden</code> box (<code>honeypot: false</code> turns that off).</li><li><strong>Checks before sending, in the site's words:</strong> <code>required</code>, <code>type=&quot;email&quot;</code>, <code>type=&quot;tel&quot;</code> and <code>minlength</code>, with the message
+in the field's <code>data-error</code> first (the script has plain English ones as a fallback, <code>words:</code>). A failing field gets
+<code>aria-invalid=&quot;true&quot;</code>, its message in a <code>[data-ms-error=&quot;&lt;name&gt;&quot;]</code> element (made after the field when the markup has
+none) joined to it with <code>aria-describedby</code>, and the first problem takes focus. Fields are checked when the form is sent,
+and again as the visitor types once one is marked; not when they leave a field, because a message appearing there
+would move the Send button the visitor is about to press.</li><li><strong>Posts</strong> form-encoded, or multipart when a file is chosen (a <code>type: 'file'</code> field, &quot;File upload&quot; above), with
+<code>Accept: application/json</code> and the browser's own <code>Origin</code>. The button is disabled and the form <code>aria-busy</code> while it
+goes. <strong>The answer is shown in place:</strong> a stored message shows the server's own <code>message</code> (from the form's settings) in
+<code>[data-ms-status]</code> (a polite <code>role=&quot;status&quot;</code> live region, made if the markup has none), clears the form and, with
+<code>data-ms-thanks=&quot;/thank-you/&quot;</code> (or <code>thanks:</code>), goes on to that page instead. A field's problem from the server (<code>fields</code>)
+is shown by the field like a local one. What is left (the daily limit, a failed bot check, a busy server) is the
+summary, in a <code>role=&quot;alert&quot;</code>; a lost connection says so plainly (<code>data-ms-failed</code> or <code>words.failed</code>), and what was
+typed stays.</li><li><strong>Hooks for what only the site knows:</strong> <code>beforeSend(body, form)</code> runs just before the post with the body
+(<code>FormData</code> or <code>URLSearchParams</code>) and may be async. Use it for a bot check's token (<code>body.set('g-recaptcha-response',
+await grecaptcha.execute(siteKey, { action: 'contact' }))</code>; Turnstile and hCaptcha put theirs in the form on their own),
+for a phone picker (<code>intl-tel-input</code> and the like: <code>body.set('phone', iti.getNumber()); body.set('country_code',
+iti.getSelectedCountryData().iso2.toUpperCase())</code>, for a field with <code>format: 'e164'</code> and <code>countryField: 'country_code'</code>),
+or for values the site keeps its own way. <code>onBusy(on, form)</code> changes the button's words.</li><li>Without the script a form is an ordinary post, and the server answers a page navigation with a redirect to the form's <code>thanks</code> page.</li></ul>
+<p>Proof: <code>packages/astro/test/forms.test.mjs</code> (the plain functions) and <code>packages/server/e2e/forms-script.e2e.mjs</code> (a real
+browser against a real server: the fields filled, local and server problems, a file and a phone number, the redirect,
+a daily limit, a lost connection, a bot's honeypot).</p>
         </div>
         <p class="small muted">Source: <a href="https://github.com/spcaeo/markstage/blob/main/docs/API-INBOX.md" target="_blank" rel="noopener">docs/API-INBOX.md</a> on GitHub. Something unclear? <a href="https://github.com/spcaeo/markstage/issues" target="_blank" rel="noopener">Open an issue</a>.</p>
         <nav class="pager" aria-label="More docs">

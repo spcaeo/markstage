@@ -1,6 +1,7 @@
 // Library packs (docs/API-LIBRARY.md "Packs"): export from one site, import into another as a dry run then for real,
 // byte for byte (items, pictures, the media they name), export again gives the same pack; clashes, damage, rights.
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
@@ -115,5 +116,18 @@ describe('Library packs', () => {
     } finally {
       await srvC.close();
     }
+  });
+  test('threat: a media file in a pack is named for what it is: a PDF called evil.html, a PNG called page.svg, an SVG called x.png are left out; a clean one is kept', async () => {
+    const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+    const entry = (name, data) => ({ path: name, base64: data.toString('base64'), sha256: sha(data), alt: '' });
+    const pdf = Buffer.from('%PDF-1.4\n<script>alert(document.cookie)</script>\n');
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><path d="M0 0"/></svg>');
+    const p = JSON.parse(pack);
+    p.media = [entry('2026/12/evil.html', pdf), entry('2026/12/doc.pdf', pdf), entry('2026/12/page.svg', makePng()), entry('2026/12/x.png', svg), entry('2026/12/noext', makePng()), entry('2026/12/logo.svg', svg), entry('2026/12/photo.JPG', Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(40)]))];
+    const dry = await importInto(edB, JSON.stringify(p), {}, '?dry=1');
+    assert.equal(dry.status, 200, dry.text);
+    const left = dry.json.problems.filter((x) => /named for what it is/.test(x)).map((x) => x.split(':')[0]).sort();
+    assert.deepEqual(left, ['2026/12/evil.html', '2026/12/noext', '2026/12/page.svg', '2026/12/x.png']);
+    assert.deepEqual(dry.json.media, 3, 'the PDF named .pdf, the SVG named .svg (cleaned) and the JPEG named .JPG');
   });
 });

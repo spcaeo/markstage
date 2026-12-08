@@ -1,15 +1,30 @@
 // `markstage check tokens` (docs/DESIGN-TOKENS.md): for a site with `design.tokens`, the colour, font and size pickers
-// only reach what the components read from the tokens file. This checks that they do, with three rules:
+// only reach what the components read from the tokens file. This checks that they do, with four rules:
 //   raw         no raw colour or size in a component: a colour (#fff, rgb(), hsl(), oklch(), a colour name) or a length
 //               (14px, 1.5rem) typed straight into a component's CSS is invisible to the pickers
 //   unknown     every var(--name) names a custom property that is defined somewhere (a var() with a fallback may name
 //               one that is not)
 //   semantic    every colour in a component token (a custom property a component declares) points at a semantic colour,
 //               var(--color-…), or is a color-mix() of one: never a raw colour or a primitive such as --blue-500
+//   duplicate   a custom property declared twice in one block (the later silently wins), in a component or a tokens file
 // The files are read as text: the <style> blocks and style="" attributes of .astro, .vue and .svelte files, and every
-// .css and .scss file, except the tokens files themselves (where the values live). Pure of any Astro: the bin calls it.
+// .css and .scss file. The tokens files themselves are where the values live, so a base token there may hold a raw value;
+// only the component tokens in them (named by `componentTokens`, or placed under a `markstage:component-tokens` comment)
+// are judged like a component's. A semantic colour is found by following var() chains (--a: var(--b): var(--color-x)).
+// Which lengths are checked is a per-property setting (`sizes`). Pure of any Astro: the bin calls it.
 import fs from 'node:fs';
 import path from 'node:path';
+
+/** The size settings when `sizes` gives none: typography, spacing, borders, radius and shadows are checked, layout is not. */
+export const SIZE_DEFAULTS = Object.freeze({
+  check: Object.freeze(['font', 'font-size', 'line-height', 'letter-spacing', 'word-spacing', 'text-indent', 'margin*', 'padding*', 'gap', 'row-gap', 'column-gap', 'grid-gap', 'border*', 'box-shadow', 'text-shadow', '--*']),
+  ignore: Object.freeze(['width', 'min-width', 'max-width', 'height', 'min-height', 'max-height', 'top', 'left', 'right', 'bottom', 'inset*', 'transform', 'translate', 'flex-basis', 'grid-template*', 'aspect-ratio', 'background-position', 'object-position', 'clip-path']),
+});
+// In a tokens file, a comment "markstage:component-tokens" (inside /* */) starts a section of component tokens, and
+// "markstage:base-tokens" ends it.
+export const SECTION_MARK = /\/\*\s*markstage:\s*(component|base)[- ]tokens\s*\*\//gi;
+/** How many var() hops a chain may take before the check gives up on it. */
+export const MAX_CHAIN = 8;
 
 export const CHECK_DEFAULTS = Object.freeze({
   /** where components live, relative to the site's root */
@@ -20,8 +35,13 @@ export const CHECK_DEFAULTS = Object.freeze({
   tokens: [],
   /** the prefix of a semantic colour; false turns the rule off (a site whose colour tokens have no common prefix) */
   semantic: '--color-',
-  /** check lengths too */
-  sizes: true,
+  /** custom properties in a tokens file that are component tokens, by name prefix ("--card-"): they must point at a semantic
+   *  colour like a component's. A section of a tokens file can be marked with a comment instead (see SECTION_MARK). */
+  componentTokens: [],
+  /** which lengths are checked: true (every property), false (none), or {check, ignore}: lists of property names, where * stands
+   *  for any characters ("margin*"). A property is checked when it matches `check` and does not match `ignore`; a custom
+   *  property is matched by its full name ("--card-pad"). */
+  sizes: SIZE_DEFAULTS,
   /** lengths a component may write (a hairline border) */
   allow: ['0', '1px'],
 });
@@ -42,7 +62,21 @@ const LENGTH = /(?<![\w.#-])[-+]?\d*\.?\d+(px|rem|em|vw|vh|vmin|vmax|dvh|svh|lvh
 /** Comments out: every character but a newline becomes a space, so line numbers stay. */
 const blank = (s) => s.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
 const blankLine = (s) => s.replace(/(^|[^:"'(])\/\/[^\n]*/g, (m, p) => p + ' '.repeat(m.length - p.length));
-const lineAt = (text, i) => text.slice(0, i).split('\n').length;
+/** Line numbers of a text, found by binary search over its newlines: one pass to index, then a lookup per question. */
+const lineIndex = (text) => {
+  const starts = [0];
+  for (let i = text.indexOf('\n'); i !== -1; i = text.indexOf('\n', i + 1)) starts.push(i + 1);
+  return (at) => {
+    let lo = 0;
+    let hi = starts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (starts[mid] <= at) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo + 1;
+  };
+};
 
 /** The CSS inside a file: [{css, line}] (line: where it starts, 1-based). */
 export function regionsOf(file, text) {
@@ -50,18 +84,20 @@ export function regionsOf(file, text) {
   if (STYLE_EXT.has(ext)) return [{ css: ext === '.scss' ? blankLine(blank(text)) : blank(text), line: 1 }];
   if (!MARKUP_EXT.has(ext)) return [];
   const out = [];
+  const lineOf = lineIndex(text);
   for (const m of text.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
     const at = m.index + m[0].indexOf('>') + 1;
-    out.push({ css: blank(m[1]), line: lineAt(text, at) });
+    out.push({ css: blank(m[1]), line: lineOf(at) });
   }
   // inline style="…" (not style={…}): its declarations as one rule
-  for (const m of text.matchAll(/\sstyle\s*=\s*"([^"{}]*)"/gi)) out.push({ css: blank(m[1]), line: lineAt(text, m.index) });
+  for (const m of text.matchAll(/\sstyle\s*=\s*"([^"{}]*)"/gi)) out.push({ css: blank(m[1]), line: lineOf(m.index) });
   return out;
 }
 
 /** The declarations of some CSS: [{prop, value, line}], where `line` is counted from the region's start. */
 export function declarationsOf(css) {
   const out = [];
+  const lineAt = ((lineOf) => (_, i) => lineOf(i))(lineIndex(css));
   for (const m of css.matchAll(/(?<![\w-])(--[\w-]+|[a-z-]+)\s*:\s*([^;{}]+?)\s*(?=;|}|$)/gi)) {
     const prop = m[1];
     const value = m[2];
@@ -69,6 +105,48 @@ export function declarationsOf(css) {
     if (/^(&|a|button|input|li|p|div|span|html|body|:)$/i.test(prop) && /\)\s*$/.test(value)) continue;
     out.push({ prop: prop.toLowerCase().startsWith('--') ? prop : prop.toLowerCase(), value, line: lineAt(css, m.index) });
   }
+  return out;
+}
+
+/**
+ * Custom properties declared twice in one block of some CSS: [{prop, line, first}] (lines counted from the region's
+ * start). The later declaration silently wins, so the first one is dead and anything tuned against it moves. A nested
+ * block (@media, a nested rule) is a block of its own: overriding there is how CSS is meant to work. One pass; quoted
+ * strings are skipped, so a brace or a semicolon inside one does not end a block.
+ */
+export function duplicatesOf(css) {
+  const out = [];
+  const blocks = [new Map()];
+  let line = 1;
+  let start = 0;
+  let startLine = 1;
+  const statement = (end) => {
+    const m = /^(\s*)(--[\w-]+)\s*:/.exec(css.slice(start, Math.min(end, start + 512)));
+    if (!m) return;
+    const at = startLine + (m[1].match(/\n/g)?.length ?? 0);
+    const seen = blocks.at(-1);
+    if (seen.has(m[2])) out.push({ prop: m[2], line: at, first: seen.get(m[2]) });
+    else seen.set(m[2], at);
+  };
+  for (let i = 0; i < css.length; i++) {
+    const c = css[i];
+    if (c === '\n') line++;
+    else if (c === '"' || c === "'") {
+      for (i++; i < css.length && css[i] !== c; i++) {
+        if (css[i] === '\\') i++;
+        else if (css[i] === '\n') line++;
+      }
+    } else if (c === '{' || c === '}' || c === ';') {
+      if (c === '{') blocks.push(new Map());
+      else {
+        statement(i);
+        if (c === '}' && blocks.length > 1) blocks.pop();
+      }
+      start = i + 1;
+      startLine = line;
+    }
+  }
+  statement(css.length);
   return out;
 }
 
@@ -122,14 +200,88 @@ function definedIn(text) {
   for (const m of text.matchAll(/setProperty\(\s*['"`](--[\w-]+)/g)) names.add(m[1]);
   return names;
 }
+/** A property-name pattern as a test: "margin*" matches margin and margin-top; no other character is special. */
+const globTest = (patterns) => {
+  const res = patterns.map((g) => new RegExp(`^${g.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`, 'i'));
+  return (name) => res.some((re) => re.test(name));
+};
+
+/** `sizes` (true, false or {check, ignore}) as a test of a property name: is its length checked? */
+export function sizeTest(sizes) {
+  if (sizes === false) return () => false;
+  if (sizes === true) return () => true;
+  const o = sizes && typeof sizes === 'object' ? sizes : {};
+  const check = globTest(o.check ?? SIZE_DEFAULTS.check);
+  const ignore = globTest(o.ignore ?? SIZE_DEFAULTS.ignore);
+  return (prop) => check(prop) && !ignore(prop);
+}
+
+/** Where the component-token sections of a tokens file are: [[markLine, endMarkLine]] (1-based). */
+function componentSections(text) {
+  const lineOf = lineIndex(text);
+  const marks = [...text.matchAll(SECTION_MARK)].map((m) => ({ on: m[1].toLowerCase() === 'component', line: lineOf(m.index) }));
+  const out = [];
+  let from = null;
+  for (const m of marks) {
+    if (m.on && from === null) from = m.line;
+    else if (!m.on && from !== null) {
+      out.push([from, m.line]);
+      from = null;
+    }
+  }
+  if (from !== null) out.push([from, Infinity]);
+  return out;
+}
+
+/**
+ * Follows the var() chain of a custom property until it reaches a semantic colour (a name that starts with `prefix`).
+ * Returns null when every colour the chain reaches is semantic (or it reaches no colour at all), else the first failure:
+ * {kind: 'end', chain, value} (a raw colour at the end), 'cycle' (it loops) or 'deep' (longer than MAX_CHAIN).
+ */
+export function followChain(name, defs, prefix, path = []) {
+  if (name.startsWith(prefix)) return null;
+  if (path.includes(name)) return { kind: 'cycle', chain: [...path, name] };
+  if (path.length >= MAX_CHAIN) return { kind: 'deep', chain: [...path, name] };
+  const value = defs.get(name);
+  if (value === undefined) return null; // not defined: the `unknown` rule says so
+  const chain = [...path, name];
+  const raw = rawColours('color', value);
+  if (raw.length) return { kind: 'end', chain, value: raw.join(', ') };
+  for (const r of refsOf(value)) {
+    const bad = followChain(r.name, defs, prefix, chain);
+    if (bad) return bad;
+  }
+  return null;
+}
+
+/** What is wrong with a custom property's colour: [] when it points at a semantic colour. */
+function judgeToken(prop, value, defs, o) {
+  const colours = rawColours(prop, value);
+  if (o.semantic === false) return colours.length ? [{ rule: 'raw', message: `${prop}: ${colours.join(', ')} is a colour typed in a component. Point it at a colour token so the colour pickers reach it.` }] : [];
+  const sem = (message) => ({ rule: 'semantic', message });
+  if (colours.length) return [sem(`${prop} is the colour ${colours.join(', ')} typed in a component. Point it at a semantic colour: var(${o.semantic}…) or a color-mix() of one.`)];
+  const mix = /color-mix\(/i.test(value);
+  for (const r of refsOf(value)) {
+    const bad = followChain(r.name, defs, o.semantic);
+    if (!bad) continue;
+    const via = bad.chain.join(' → ');
+    if (bad.kind === 'cycle') return [sem(`${prop} uses ${r.name}, whose var() chain loops (${via}), so it never reaches a semantic colour (${o.semantic}…).`)];
+    if (bad.kind === 'deep') return [sem(`${prop} uses ${r.name}, whose var() chain is longer than ${MAX_CHAIN} steps (${via}). Point it at var(${o.semantic}…) more directly.`)];
+    const verb = mix ? 'mixes in' : 'points at';
+    if (bad.chain.length === 1) return [sem(`${prop} ${verb} ${r.name}, which is not a semantic colour (${o.semantic}…). Point it at var(${o.semantic}…) so the colour pickers reach it.`)];
+    return [sem(`${prop} ${verb} ${r.name}, which leads (${via}) to ${bad.value}, not to a semantic colour (${o.semantic}…). Point it at var(${o.semantic}…) so the colour pickers reach it.`)];
+  }
+  return [];
+}
 
 /**
  * @param {{root: string, tokens: string, options?: Partial<typeof CHECK_DEFAULTS>}} o
  *   tokens: the tokens file (design.tokens), relative to the root
- * @returns {{problems: {file: string, line: number, rule: 'raw'|'unknown'|'semantic', message: string}[], files: number, tokens: number}}
+ * @returns {{problems: {file: string, line: number, rule: 'raw'|'unknown'|'semantic'|'duplicate', message: string}[], files: number, tokens: number}}
  */
 export function checkTokens({ root, tokens, options = {} }) {
   const o = { ...CHECK_DEFAULTS, ...options };
+  const sizeChecked = sizeTest(o.sizes);
   const tokenFiles = new Set([tokens, ...o.tokens].map((f) => f.replace(/^\.\//, '')));
   const under = (rel, list) => list.some((x) => rel === x.replace(/\/$/, '') || rel.startsWith(`${x.replace(/\/$/, '')}/`));
   const excluded = (rel) => under(rel, o.exclude);
@@ -137,34 +289,37 @@ export function checkTokens({ root, tokens, options = {} }) {
   for (const dir of o.include) walk(root, path.join(root, dir), excluded, files);
   const problems = [];
   const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+  const declsCache = new Map();
+  /** [{prop, value, line}] of a file, the line counted in the file */
+  const declsOf = (rel, text) => {
+    if (!declsCache.has(rel)) declsCache.set(rel, regionsOf(rel, text).flatMap((r) => declarationsOf(r.css).map((d) => ({ ...d, line: r.line + d.line - 1 }))));
+    return declsCache.get(rel);
+  };
 
   // the token layers: what each custom property is (a colour is a literal, or a var() of a colour)
   const tokenDefs = new Map();
+  const sections = new Map();
   for (const rel of tokenFiles) {
     if (!fs.existsSync(path.join(root, rel))) {
       problems.push({ file: rel, line: 1, rule: 'unknown', message: `The tokens file ${rel} does not exist.` });
       continue;
     }
-    for (const r of regionsOf(rel, read(rel))) for (const d of declarationsOf(r.css)) if (d.prop.startsWith('--') && !tokenDefs.has(d.prop)) tokenDefs.set(d.prop, d.value);
+    const text = read(rel);
+    sections.set(rel, componentSections(text));
+    for (const d of declsOf(rel, text)) if (d.prop.startsWith('--') && !tokenDefs.has(d.prop)) tokenDefs.set(d.prop, d.value);
   }
-  const isColour = (value, seen = new Set()) => {
-    if (rawColours('color', value).length) return true;
-    return refsOf(value).some((r) => {
-      if (seen.has(r.name)) return false;
-      seen.add(r.name);
-      const v = tokenDefs.get(r.name);
-      return v !== undefined && isColour(v, seen);
-    });
-  };
 
   // everything defined anywhere in the site's code: a var() may name any of it
   const defined = new Set(tokenDefs.keys());
+  // a chain may run through a custom property a component declares, too (the token layers come first)
+  const allDefs = new Map(tokenDefs);
   const texts = new Map();
   for (const rel of [...new Set([...files, ...tokenFiles])]) {
     if (!fs.existsSync(path.join(root, rel))) continue;
     const text = read(rel);
     texts.set(rel, text);
     for (const n of definedIn(blank(text))) defined.add(n);
+    for (const d of declsOf(rel, text)) if (d.prop.startsWith('--') && !allDefs.has(d.prop)) allDefs.set(d.prop, d.value);
   }
   // code outside the checked folders (a script that sets a property) defines too
   for (const dir of ['src']) {
@@ -186,34 +341,57 @@ export function checkTokens({ root, tokens, options = {} }) {
     for (const p of more) for (const n of definedIn(fs.readFileSync(p, 'utf8'))) defined.add(n);
   }
 
+  const isColour = (value, seen = new Set()) => {
+    if (rawColours('color', value).length) return true;
+    return refsOf(value).some((r) => {
+      if (seen.has(r.name)) return false;
+      seen.add(r.name);
+      const v = allDefs.get(r.name);
+      return v !== undefined && isColour(v, seen);
+    });
+  };
+
+  /** the rules for one declaration of a component, or of a component token in a tokens file */
+  const judge = (rel, d) => {
+    const add = (rule, message) => problems.push({ file: rel, line: d.line, rule, message });
+    const colours = rawColours(d.prop, d.value);
+    if (d.prop.startsWith('--') && (colours.length || (o.semantic !== false && isColour(d.value)))) for (const p of judgeToken(d.prop, d.value, allDefs, o)) add(p.rule, p.message);
+    else if (colours.length) add('raw', `${d.prop}: ${colours.join(', ')} is a colour typed in a component. Use a colour token, var(${o.semantic || '--color-'}…), so the colour pickers reach it.`);
+    if (sizeChecked(d.prop)) {
+      const sizes = rawSizes(d.value, o.allow);
+      if (sizes.length) add('raw', `${d.prop}: ${[...new Set(sizes)].join(', ')} is a size typed in a component. Use a size or spacing token, so the size pickers reach it.`);
+    }
+    for (const r of refsOf(d.value)) if (!r.fallback && !defined.has(r.name)) add('unknown', `${d.prop} uses var(${r.name}), which no stylesheet, token file or script defines.`);
+  };
+
+  /** a custom property declared twice in one block: the first is dead, and what was tuned against it moves */
+  const duplicates = (rel, text) => {
+    for (const r of regionsOf(rel, text)) {
+      for (const d of duplicatesOf(r.css)) {
+        problems.push({ file: rel, line: r.line + d.line - 1, rule: 'duplicate', message: `${d.prop} is defined twice in one block (first on line ${r.line + d.first - 1}); the later value silently wins. Keep one.` });
+      }
+    }
+  };
+
+  // the tokens files: a base token holds raw values, but a component token in one is judged like a component's
+  for (const rel of tokenFiles) {
+    if (!texts.has(rel)) continue;
+    duplicates(rel, texts.get(rel));
+    for (const d of declsOf(rel, texts.get(rel))) {
+      if (!d.prop.startsWith('--')) continue;
+      const named = o.componentTokens.some((x) => d.prop.startsWith(x));
+      const placed = sections.get(rel).some(([a, b]) => d.line > a && d.line < b);
+      if (named || placed) judge(rel, d);
+    }
+  }
+
   let checked = 0;
   for (const rel of files) {
     if (tokenFiles.has(rel)) continue;
     checked++;
     const text = texts.get(rel) ?? read(rel);
-    for (const region of regionsOf(rel, text)) {
-      for (const d of declarationsOf(region.css)) {
-        const line = region.line + d.line - 1;
-        const add = (rule, message) => problems.push({ file: rel, line, rule, message });
-        const isToken = d.prop.startsWith('--');
-        const colours = rawColours(d.prop, d.value);
-        if (isToken && o.semantic === false) {
-          // the semantic rule is off: a colour typed into a component token is still a raw colour
-          if (colours.length) add('raw', `${d.prop}: ${colours.join(', ')} is a colour typed in a component. Point it at a colour token so the colour pickers reach it.`);
-        } else if (isToken && (colours.length || isColour(d.value))) {
-          // a component token's colour: a semantic colour, or a color-mix() of one
-          const names = refsOf(d.value).map((r) => r.name);
-          if (colours.length) add('semantic', `${d.prop} is the colour ${colours.join(', ')} typed in a component. Point it at a semantic colour: var(${o.semantic}…) or a color-mix() of one.`);
-          else if (!names.some((n) => n.startsWith(o.semantic))) add('semantic', `${d.prop} points at ${names.join(', ')}, which is not a semantic colour (${o.semantic}…). Point it at var(${o.semantic}…) so the colour pickers reach it.`);
-          else if (names.some((n) => !n.startsWith(o.semantic) && isColour(tokenDefs.get(n) ?? ''))) add('semantic', `${d.prop} mixes in ${names.filter((n) => !n.startsWith(o.semantic)).join(', ')}, which is not a semantic colour (${o.semantic}…).`);
-        } else if (colours.length) add('raw', `${d.prop}: ${colours.join(', ')} is a colour typed in a component. Use a colour token, var(${o.semantic}…), so the colour pickers reach it.`);
-        if (o.sizes) {
-          const sizes = rawSizes(d.value, o.allow);
-          if (sizes.length) add('raw', `${d.prop}: ${[...new Set(sizes)].join(', ')} is a size typed in a component. Use a size or spacing token, so the size pickers reach it.`);
-        }
-        for (const r of refsOf(d.value)) if (!r.fallback && !defined.has(r.name)) add('unknown', `${d.prop} uses var(${r.name}), which no stylesheet, token file or script defines.`);
-      }
-    }
+    duplicates(rel, text);
+    for (const d of declsOf(rel, text)) judge(rel, d);
   }
   return { problems, files: checked, tokens: tokenDefs.size };
 }

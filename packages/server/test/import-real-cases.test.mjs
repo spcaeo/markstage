@@ -97,7 +97,7 @@ describe('what a real export taught: the plan', () => {
 
   const upload = (who, text) => planAndRun(srv, who, { source: 'wordpress' }, { name: 'example.WordPress.2024-05-10.xml', type: 'text/xml', data: text });
 
-  test('links keep their #part; an SVG icon on the old site is said to be one, once per entry', async () => {
+  test('links keep their #part; an SVG icon on the old site is brought in (cleaned), not just noted', async () => {
     const icon = `<img src="${site.base}/wp-content/uploads/2024/05/icon.svg" alt="">`;
     const text = wxr(site.base, {
       items: [
@@ -110,10 +110,11 @@ describe('what a real export taught: the plan', () => {
     assert.match(first, /\[the costs\]\(\/blog\/second-move\/#costs\)/);
     assert.match(first, /\[the top\]\(#top\)/);
     const notes = plan.review.filter((r) => r.entry === 'post-21');
-    assert.deepEqual(notes.map((n) => [n.kind, n.text]), [['image', 'An SVG picture on the old site (icon.svg) is still shown from there: SVG files are not brought in, since they can carry scripts. Save it as PNG or WebP and put that in its place.']]);
+    assert.deepEqual(notes.map((n) => [n.kind, n.text]), []);
     assert.equal(plan.counts.notConverted, 0);
     assert.equal(done.run.status, 'done');
-    assert.ok(!site.hits.some((h) => h.endsWith('icon.svg')), 'the SVG is never fetched');
+    assert.ok(site.hits.some((h) => h.endsWith('icon.svg')), 'the SVG is fetched, and goes through the upload pipeline (cleaned)');
+    assert.match(first, /icon\.svg/);
   });
 
   test('an export whose creator is not listed: the author is made, and the post comes in', async () => {

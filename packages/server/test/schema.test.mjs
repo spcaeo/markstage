@@ -91,7 +91,7 @@ describe('Keystatic schema', () => {
   });
   after(() => srv.close());
 
-  test('GET collections/:c/schema: the fields; 404 for a collection without one', async () => {
+  test('GET collections/:c/schema: the fields; `entry: null` for a collection without one', async () => {
     const r = await ed.get('/collections/pages/schema');
     assert.equal(r.status, 200);
     assert.equal(r.json.entry.type, 'object');
@@ -99,8 +99,8 @@ describe('Keystatic schema', () => {
     assert.equal(r.json.entry.fields.sections.item.type, 'conditional');
     assert.equal(r.json.entry.fields.sections.item.values.hero.fields.lead.rich, true, 'options from the site config reach the schema');
     const none = await ed.get('/collections/posts/schema');
-    assert.equal(none.status, 404);
-    assert.equal(none.json.error, 'no-schema');
+    assert.equal(none.status, 200, 'no schema is an answer, not a 404 in the console');
+    assert.deepEqual(none.json, { entry: null });
   });
 
   test('an inserted section is byte-identical to what Keystatic would save', async () => {

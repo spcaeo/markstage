@@ -7,13 +7,14 @@ export interface SocialDraft {
   twitterCard: string;
   twitterSite: string;
   image: string;
+  imageAlt: string;
   favicon: string;
   appleTouchIcon: string;
 }
 
 export const socialDraftOf = (doc: HeadDoc): SocialDraft => {
   const s = doc.head!.social;
-  return { siteName: s.siteName, locale: s.locale, twitterCard: s.twitterCard, twitterSite: s.twitterSite, image: s.image, favicon: s.icons.favicon, appleTouchIcon: s.icons.appleTouchIcon };
+  return { siteName: s.siteName, locale: s.locale, twitterCard: s.twitterCard, twitterSite: s.twitterSite, image: s.image, imageAlt: s.imageAlt ?? '', favicon: s.icons.favicon, appleTouchIcon: s.icons.appleTouchIcon };
 };
 
 /** The file's `social` for a draft: only what is set (the card shape only when it is not the usual one); null when nothing is. */
@@ -26,6 +27,7 @@ export function socialRaw(d: SocialDraft): Raw | null {
   // the handle is kept with its @, as the build writes it
   put('twitterSite', /^[A-Za-z0-9_]+$/.test(d.twitterSite.trim()) ? `@${d.twitterSite.trim()}` : d.twitterSite);
   put('image', d.image);
+  put('imageAlt', d.imageAlt);
   const icons: Raw = {};
   if (d.favicon.trim()) icons.favicon = d.favicon.trim();
   if (d.appleTouchIcon.trim()) icons.appleTouchIcon = d.appleTouchIcon.trim();

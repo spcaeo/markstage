@@ -62,9 +62,22 @@ export function mountHealth(host: HTMLElement, ctx: ScreenCtx) {
         el('dt', { id: 'ms-backups' }, 'Last backup'), el('dd', backupLine(h.backup)),
         el('dt', 'Alerts'), el('dd', alertsLine(h.alerts)),
         ...(h.addresses?.on ? [el('dt', 'Addresses'), el('dd', addressesLine(h.addresses, ctx, () => void load()))] : []),
+        ...(h.forms?.human?.length ? [el('dt', 'Bot check'), el('dd', humanLine(h.forms.human))] : []),
         ...(h.forms?.crm?.forms.length ? [el('dt', h.forms.crm.forms[0].name), el('dd', crmLine(h.forms.crm))] : []),
       ),
     );
+  }
+
+  /** Each form's bot check: running, or off and why (no secret, a test secret), and the messages that skipped it. */
+  function humanLine(list: api.HumanStatus[]): Node {
+    const names = { turnstile: 'Turnstile', 'recaptcha-v3': 'reCAPTCHA v3', hcaptcha: 'hCaptcha' };
+    return el('span', ...list.flatMap((f, i) => {
+      const skipped = f.skipped24h ? el('span.ms-adm-sub', ` · ${f.skipped24h} ${f.skipped24h === 1 ? 'message' : 'messages'} let through without it in the last day`) : null;
+      const line = f.state === 'on'
+        ? el('span', `${f.label} form: ${names[f.kind]} is on`, skipped)
+        : el('span.is-bad', { title: f.problem ?? undefined }, `${f.label} form: ${names[f.kind]} is NOT running. ${f.reason === 'test-secret' ? 'A test secret is set on this live server.' : f.reason === 'site-key' ? 'The secret set on this server is the public site key, not the secret key.' : 'No secret is set on this server.'} Ask whoever runs the server.`, skipped);
+      return i ? [el('br'), line] : [line];
+    }));
   }
 
   /** Each form that sends its messages to the CRM: on, or why not; and the messages that did not go. */

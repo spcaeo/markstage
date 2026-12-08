@@ -123,6 +123,16 @@ describe('on a server', () => {
     void was;
   });
 
+  test('import, a WPGraphQL export with --from rankmath: REDIRECT_301 and the like are redirects, a 410 is left out as "gone"', async () => {
+    const gql = ['id,sources,destination,type,status', '1,/gq-a/,/new-a/,REDIRECT_301,ACTIVE', '2,/gq-b/,/new-b/,REDIRECT_308,ACTIVE', '3,/gq-removed/,,CONTENT_DELETED_410,ACTIVE'].join('\n');
+    const dry = await ed.post('/site/redirects/import', { text: gql, format: 'rankmath', dry: true });
+    assert.equal(dry.status, 200, dry.text);
+    assert.deepEqual(dry.json.counts, { added: 2, changed: 0, same: 0, kept: 0, skipped: 1, chains: 0 });
+    assert.match(dry.json.skipped[0].why, /It is a 410 \(gone\)/);
+    const lines = importLines({ added: [{ from: '/gq-a/', to: '/new-a/' }], changed: [], same: [], kept: [], skipped: [{ row: 4, from: '/gq-removed/', why: 'It is a 410 (gone)' }], chains: 0, loops: [], dry: true });
+    assert.match(lines[1], /left out row 4 \(\/gq-removed\/\): It is a 410/);
+  });
+
   test('import: the new ones are added as one commit by the person, audited; the address the site already redirects elsewhere keeps its place', async () => {
     const before = fx.git('rev-list', '--count', 'HEAD').trim();
     const r = await ed.post('/site/redirects/import', { text: CSV });

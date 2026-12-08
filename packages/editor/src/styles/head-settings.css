@@ -168,6 +168,48 @@
   margin: 6px 0;
   padding-left: 18px;
 }
+.ms-hk__lists {
+  display: grid;
+  gap: 28px;
+  margin-top: 28px;
+}
+.ms-hk__list {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.ms-hk__list .ms-btn {
+  justify-self: start;
+}
+.ms-hk__subhead {
+  margin: 0;
+  color: var(--ms-text);
+  font-size: 14px;
+  font-weight: 650;
+}
+.ms-hk__row {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--ms-line-2);
+  border-radius: var(--ms-radius, 8px);
+}
+.ms-hk__rowname {
+  padding: 0 6px;
+  color: var(--ms-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.ms-hk__rowfields {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  margin-top: 4px;
+}
+.ms-hk__row > .ms-iconbtn {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+}
 .ms-hk__bar {
   margin-top: 24px;
 }

@@ -461,7 +461,14 @@ form itself is described in the site's markstage.config `forms` (docs/CONFIG.md 
 - `"trustProxy": true` behind nginx, so the daily limit counts the visitor's address (the hop nginx appends), not
   nginx's. A posted address is never used.
 - nginx passing `/markstage/` on the site host to Markstage with the `Host` header (`deploy/nginx/site.conf` does,
-  with a 64 KB body limit).
+  with a 64 KB body limit). A form with a file field (docs/API-INBOX.md "File upload") needs more: one `location = /markstage/forms/<id>` block for
+  EACH such form (the file has a commented example to copy) with `client_max_body_size` for that form (64 KB plus its
+  files' `maxBytes`), a short `client_body_timeout` and, if you like, `limit_conn` and `limit_req` (the default buffering
+  has nginx absorb a slow or stalled upload, so only complete bodies reach Markstage; `proxy_request_buffering off` lets
+  Markstage's own time and memory limits apply instead). Every other form keeps the 64 KB. The files are kept in the data dir
+  (`form-files/`, 0600), for `fileKeepDays` (90) days, and are part of the backup. The share of the day's file space an address or network may use is
+  checked in each server process on its own, so with several processes it can be passed slightly. Site health warns when the disk is
+  low; under 10% free, files are no longer kept (the messages are).
 - `notify.email` (see "Alerts") for the team mail and the thank-you mail to the visitor. Without it messages still
   land in the Inbox and the editor's notices. The thank-you mail's words can be changed (or turned off) in Settings →
   Forms; that is kept in the data dir (`forms-settings.json`).
@@ -492,12 +499,25 @@ Skald as a lead. Its secret comes from the environment the same way: `SKALD_LEAD
 from Skald's Settings → Leads & integrations; `leads.env` picks another prefix). Without it nothing is sent and Site
 health says so.
 
-**The human check** (optional). A form with `human` (docs/CONFIG.md "Forms") asks Cloudflare Turnstile about the
-page's pass before it stores a message. Its secret comes from the environment the same way: `TURNSTILE_SECRET` (the
-widget's secret key from Cloudflare's dashboard, Turnstile; `human.env` picks another prefix). The site key is
-public and sits in the site's config. Without the secret every message goes through with "let through without the
-human check" in its history, so a missing secret never loses a lead. The site's CSP must allow
-`https://challenges.cloudflare.com` in `script-src` and `frame-src`.
+**SVG pictures on other hosts.** The nginx recipes serve `*.svg` and `*.svgz` with a sandbox policy and `nosniff`. A static host
+that is not nginx (Netlify, Vercel, GitHub or Cloudflare Pages) sends no such header, so an SVG opened on its own there is
+just as clean as Markstage made it, and no more. SVGs already in a repo from before stay raw there: run
+`markstage-server media index --clean-svg` once, review what it rewrote in the working copy, and commit it.
+
+**The human check** (optional). A form with `human` (docs/CONFIG.md "Forms") asks the vendor about the page's pass
+before it stores a message: Cloudflare Turnstile, Google reCAPTCHA v3 or hCaptcha (`human.kind`). The secret comes
+from the environment the same way: `TURNSTILE_SECRET`, `RECAPTCHA_SECRET` or `HCAPTCHA_SECRET` (the widget's secret
+key from the vendor's dashboard; `human.env` picks another prefix). The site key is public and sits in the site's
+config; the secret is never in the repo, the page or the logs. Without the secret every message goes through with
+"let through without the human check" in its history (and Site health says the check is off), so a missing secret never loses a lead. A vendor's published test secret on a live server turns the check off the same way, in words. The site's CSP must
+allow the vendor: `humanCheckSources(kind)` from `@markstage/core/csp` gives the exact origins to give
+`withCspSources` (Turnstile: `https://challenges.cloudflare.com` in `script-src` and `frame-src`; reCAPTCHA: Google's
+`/recaptcha/` paths in `script-src` and `frame-src`; hCaptcha: `hcaptcha.com` and `*.hcaptcha.com` in `script-src`,
+`frame-src`, `style-src` and `connect-src`). Know what that allows: `https://www.google.com/recaptcha/` also serves a
+script a known CSP-bypass technique can use (a JSONP-style endpoint), and `*.hcaptcha.com` is a wildcard over the
+vendor's hosts. Where that matters, use a strict policy instead: a per-page nonce with `'strict-dynamic'` (the widget's
+own script, loaded by your nonce-carrying tag, may load what it needs) and no host list in `script-src`. reCAPTCHA's badge adds a small inline style; if the page allows no
+inline style, hide the badge with a stylesheet rule and the text Google requires instead.
 
 **The visitor's approximate place** (optional). With a city database on the server, each message gets a place from
 the visitor's address ("Toronto, Ontario, Canada"), looked up here when it comes in: nothing is sent anywhere, and

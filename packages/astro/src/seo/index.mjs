@@ -20,11 +20,13 @@ import { CONFIG_KEY } from '../authors.mjs';
 import { readAuthor } from '../authors-files.mjs';
 import { loadConfig, urlOf } from '../config.mjs';
 import { decodedPath, pageUrl } from '../head/urls.mjs';
+import { imageInfoFor } from './image-info.mjs';
 import { orgId, sectionNodes } from './jsonld.mjs';
 import { headModel } from './model.mjs';
 
 export { headHtml, headModel } from './model.mjs';
 export { breadcrumbNode, extraNodes, faqNode, graphOf, jsonLdText, orgId, organizationNode, sectionNodes, videoNode, webPageNode, websiteNode } from './jsonld.mjs';
+export { areaNode, offerCatalogNode, offerNode, offersOf, providerNode, serviceNode } from '@markstage/core/seo-offers';
 export { indexable, robotsList } from './model.mjs';
 
 const str = (v) => (v === undefined || v === null ? '' : typeof v === 'string' ? v : String(v));
@@ -93,8 +95,14 @@ export function headFor(cfg, props = {}) {
   const imageAlt = first(props.imageAlt, cover?.alt ? at(cover.alt) : undefined, cover?.altFallback ? at(cover.altFallback) : undefined);
   const robots = first(props.robots, at(hre.robots ?? 'seo.robots'));
   const canonical = str(first(props.canonical, at(hre.canonical ?? 'seo.canonical')));
-  const published = first(props.published, at(c?.fields?.date));
-  const modified = first(props.modified, at(c?.fields?.modified));
+  // dates: a prop, else the collection's `fields.published` / `fields.modified`, else the `schema` mapping's datePublished /
+  // dateModified, else `fields.date` (the publish date) (docs/HEAD-KIT.md "Dates")
+  const mapped = (name) => {
+    const p = c?.schema?.props?.[name];
+    return p ? ('value' in p ? p.value : at(p.key)) : undefined;
+  };
+  const published = first(props.published, at(c?.fields?.published), mapped('datePublished'), at(c?.fields?.date));
+  const modified = first(props.modified, at(c?.fields?.modified), mapped('dateModified'));
   const tags = first(props.tags, at(c?.fields?.tags));
   const type = props.type ?? (c?.schema && ARTICLE_TYPES.includes(c.schema.type) ? 'article' : 'website');
 
@@ -121,15 +129,18 @@ export function headFor(cfg, props = {}) {
   };
 
   const url = pageUrl(siteUrl, pagePath);
-  const page = { title, description, robots, canonical, type, image, imageAlt, card, published, modified, tags: Array.isArray(tags) ? tags.map(str) : [], section: str(props.section ?? at(c?.schema?.props?.articleSection?.key)), author: authorFile?.profile?.url ? { url: authorFile.profile.url } : null };
+  // the picture the card shows (the model takes the first of these that can be placed on the site): its size and type are read from its file
+  const shownSrc = [card.image, image, settings.social.image].find((src) => src && absolute(src));
+  const imageInfo = shownSrc ? imageInfoFor(cfg, shownSrc) : null;
+  const page = { title, description, robots, canonical, type, image, imageAlt, imageInfo, card, published, modified, tags: Array.isArray(tags) ? tags.map(str) : [], section: str(props.section ?? at(c?.schema?.props?.articleSection?.key)), author: authorFile?.profile?.url ? { url: authorFile.profile.url } : null };
   // the structured data of the collection's `schema`, built from the fields (and the page's own words for an article)
-  const shownImage = [card.image, image, settings.social.image].map((src) => (src ? absolute(src) : '')).find(Boolean) ?? '';
+  const shownImage = shownSrc ? absolute(shownSrc) : '';
   const node = c?.schema
     ? resolveSchema(c.schema, { data, url: canonical ? absolute(canonical) : url, page: { title, description, image: shownImage, lang }, absolute, person: personFor, orgId: orgId(siteUrl) })
     : null;
   if (authorFile && !node) personFor(authorSlug);
   const sections = props.sections ?? (c?.format === 'json' ? data.sections : undefined);
-  const nodes = [...people, ...(node ? [node] : []), ...sectionNodes(sections, { url: canonical ? absolute(canonical) : url, rules: props.sectionRules, absolute })];
+  const nodes = [...people, ...(node ? [node] : []), ...sectionNodes(sections, { url: canonical ? absolute(canonical) : url, rules: props.sectionRules, absolute, offKey: props.structuredDataKey ?? cfg.head?.structuredDataKey })];
   return headModel({
     siteUrl,
     siteName: cfg.siteName,

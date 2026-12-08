@@ -74,7 +74,7 @@ describe('Astro schema', () => {
     assert.deepEqual(Object.keys(f.sections.item.values), ['hero', 'faq'], 'a page with only a hero can still add an FAQ');
     const tone = f.sections.item.values.hero.fields.tone;
     assert.deepEqual([tone.type, tone.options.map((o) => o.value), tone.default], ['select', ['light', 'dark'], 'light']);
-    assert.equal((await ed.get('/collections/posts/schema')).status, 404, 'a collection the config does not name has none');
+    assert.equal((await ed.get('/collections/posts/schema')).json.entry, null, 'a collection the config does not name has none');
   });
 
   test('an inserted section is saved without what zod fills in (a default, an empty optional)', async () => {

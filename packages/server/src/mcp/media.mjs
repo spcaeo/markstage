@@ -2,7 +2,7 @@
 // one picture, from a web address or as its bytes in base64, with its alt text, and gets back what to write in an
 // entry (a cover or image field, or the Markdown). Nothing here stores a picture itself: the bytes go to the editor's
 // own upload routes, as the token's person, so every rule of a person's upload holds (the role's right to upload,
-// the size limit, the type told from the bytes and never SVG, an iPhone photo read, the re-encode that strips
+// the size limit, the type told from the bytes (an SVG is cleaned: scripts and outside addresses removed), an iPhone photo read, the re-encode that strips
 // metadata, the name in the media folder, the media library's row, the commit and the audit):
 //
 //   - without `release`: POST /media, the editor's upload. The picture is committed to the media folder as a
@@ -83,7 +83,7 @@ export const MEDIA_TOOL = {
   // `data` may be as long as a picture at the media limit in base64 (the request's own limit is raised to fit it)
   long: ['data'],
   description:
-    'Add one picture (JPEG, PNG, GIF, WebP, AVIF or an iPhone HEIC; never SVG) to the site’s media, from a web address (url) or its bytes in base64 (data), with alt text that says what it shows. It is checked and re-encoded as a person’s upload is. The answer says what to write in an entry: use.field for a cover or image field, use.markdown for the text. Without release it is committed to the media folder and shows on the site once a page that uses it goes live (a draft: put it in with update_entry); a site whose media folder is served as it is (under public/) needs a release. With release it waits in that release, which is not scheduled, and goes live with it: add the entry that uses it to the same release (add_to_release).',
+    'Add one picture (JPEG, PNG, GIF, WebP, AVIF, SVG or an iPhone HEIC; an SVG is cleaned of scripts and outside addresses, and the answer says what was removed) to the site’s media, from a web address (url) or its bytes in base64 (data), with alt text that says what it shows. It is checked and re-encoded as a person’s upload is. The answer says what to write in an entry: use.field for a cover or image field, use.markdown for the text. Without release it is committed to the media folder and shows on the site once a page that uses it goes live (a draft: put it in with update_entry); a site whose media folder is served as it is (under public/) needs a release. With release it waits in that release, which is not scheduled, and goes live with it: add the entry that uses it to the same release (add_to_release).',
   input: {
     properties: {
       alt: str('What the picture shows, for people who cannot see it (up to 500 characters). Required.'),
@@ -130,8 +130,8 @@ export const MEDIA_TOOL = {
     }
     // a picture tool: a PDF, a page or anything else is said so here (the upload takes PDFs as downloads)
     const kind = sniff(raw);
-    if (kind.type && TYPES[kind.type].document) throw new HttpError(415, 'unsupported-type', 'This is a PDF document, not a picture. add_image takes pictures: JPEG, PNG, GIF, WebP, AVIF or an iPhone HEIC.');
-    if (!kind.type && !kind.heic && !kind.svg) throw new HttpError(415, 'unsupported-type', `${a.url !== undefined ? 'What this address sends' : 'This'} is not a picture. add_image takes JPEG, PNG, GIF, WebP, AVIF or an iPhone HEIC.`);
+    if (kind.type && TYPES[kind.type].document) throw new HttpError(415, 'unsupported-type', 'This is a PDF document, not a picture. add_image takes pictures: JPEG, PNG, GIF, WebP, AVIF, SVG or an iPhone HEIC.');
+    if (!kind.type && !kind.heic && !kind.svg) throw new HttpError(415, 'unsupported-type', `${a.url !== undefined ? 'What this address sends' : 'This'} is not a picture. add_image takes JPEG, PNG, GIF, WebP, AVIF, SVG or an iPhone HEIC.`);
 
     const query = { filename: nameFor(a), alt, ...(href ? { source: href } : {}) };
     const collections = only ? [only] : t.store.collections;
@@ -164,6 +164,8 @@ export const MEDIA_TOOL = {
       bytes: m.bytes,
       alt: m.alt,
       media: m.id,
+      // an SVG: what was taken out of it (scripts, outside addresses)
+      ...(m.cleaned ? { cleaned: m.cleaned } : {}),
       release: null,
       use: usesOf(app, m.path, m.alt, collections),
       note: 'It is in the site’s media folder, committed as a person’s upload is, and shows on the site once a page that uses it goes live. Put use.field in a cover or image field, or use.markdown in the text: update_entry for a draft, add_to_release for a live page.',

@@ -8,6 +8,7 @@ export const SOCIAL_DEFAULTS = Object.freeze({
   twitterCard: 'summary_large_image',
   twitterSite: '',
   image: '',
+  imageAlt: '',
   icons: Object.freeze({ favicon: '', appleTouchIcon: '' }),
 });
 
@@ -19,6 +20,7 @@ export const SOCIAL_FIELDS = Object.freeze({
   locale: { label: 'Page language', example: 'en-US', hint: 'The language and country of your pages, such as en-US or fr-CA. It sets the page’s lang and the language of a shared link.' },
   twitterSite: { label: 'X (Twitter) handle', example: '@exampleco', hint: 'The site’s account on X. Leave it empty if you have none.' },
   image: { label: 'Default share picture', example: '/share.png', hint: 'The picture shown on a shared link when a page has none of its own. A path on your site starting with /, or a full address. 1200 × 630 pixels works best.' },
+  imageAlt: { label: 'Default share picture description', example: 'The Example Co logo on a lime background', hint: 'What the share picture shows, in a few words, for people who cannot see it. Empty: the page’s title is used.' },
   favicon: { label: 'Site icon', example: '/favicon.svg', hint: 'The small icon in a browser tab. A path starting with / or a full address.' },
   appleTouchIcon: { label: 'Phone home-screen icon', example: '/apple-touch-icon.png', hint: 'The icon when someone adds the site to a phone’s home screen (180 × 180 pixels).' },
 });
@@ -75,6 +77,8 @@ export function readSocial(raw, social, bad) {
     return '';
   };
   if (raw.image !== undefined && raw.image !== null) social.image = address(raw.image, 'social.image', 'The default share picture');
+  const imageAlt = text('imageAlt', 200);
+  if (imageAlt) social.imageAlt = imageAlt;
   if (raw.icons !== undefined) {
     if (!isObj(raw.icons)) bad('social.icons', 'icons must be an object (favicon, appleTouchIcon).');
     else {

@@ -24,14 +24,15 @@ design: { tokens: 'src/styles/tokens.css' }
 The check reads three layers, the way a site with a well-kept token file is built: the **primitives** (`--blue-500:
 #2457f5`), the **semantic colours** that point at them (`--color-primary: var(--blue-500)`) and the **component tokens**
 a component declares from those (`--btn-bg: var(--color-primary)`). It reads the `<style>` blocks and `style=""`
-attributes of `.astro`, `.vue` and `.svelte` files, and every `.css` and `.scss` file under `src/`, except the tokens
-file itself, where the values live.
+attributes of `.astro`, `.vue` and `.svelte` files, and every `.css` and `.scss` file under `src/`. The tokens file
+itself is where the values live, so a base token in it may be raw; only its component tokens are judged (see below).
 
 | Rule | A problem is | Example |
 |---|---|---|
 | `raw` | a colour or a size typed into a component | `color: #fff`, `padding: 12px`, `border: 1px solid red`, `gap: calc(100% - 2rem)` |
 | `unknown` | a `var(--name)` that nothing defines | `box-shadow: 0 0 var(--missing-shadow)` |
 | `semantic` | a colour in a component token that is not a semantic colour or a `color-mix()` of one | `--btn-bg: var(--blue-500)`, `--btn-fg: #fff` |
+| `duplicate` | a custom property declared twice in one block, in a component or the tokens file: the later value silently wins, so the first is dead and whatever was tuned against it moves | `:root { --chip-pad: .5rem; … --chip-pad: 2rem; }` |
 
 - **Colours** are hex values, colour functions (`rgb()`, `hsl()`, `oklch()`, `color()` and the rest) and, in a colour
   property (`color`, `background`, `border`, `box-shadow`, `fill` and so on), colour names such as `red`. `transparent`,
@@ -39,11 +40,17 @@ file itself, where the values live.
   (`var(--c, #000)`) is typed in too, and counts.
 - **Sizes** are lengths: `px`, `rem`, `em`, `vw`, `vh` and the other units. `0` and a one-pixel hairline (`1px`) are
   allowed. Percentages, `auto`, `fr` and unitless numbers are not sizes. A size inside a string or `url()` is not one.
+  Which properties are checked is a setting: see "Which sizes are checked".
+- **Twice in one block** means the same braces: a custom property set again in another rule, in `@media` or in a nested
+  rule is an override on purpose and is not flagged.
 - **A `var()` with a fallback** (`var(--x, 4px)`) may name a property nothing defines. Everything a stylesheet, the
   tokens file, an inline `style`, or a script (`style.setProperty('--x', …)`) defines counts as defined.
 - **A semantic colour** is a custom property whose name starts with `--color-`. A component token whose colour comes from
   a primitive (`--blue-500`) is flagged, because the colour picker changes the semantic colour and the component would not
-  follow.
+  follow. The check **follows `var()` chains** and judges where the chain ends: `--tech-bg: var(--tone-grey)` is fine
+  when `--tone-grey` is `var(--color-surface-grey)`. A chain that ends at a raw colour is named with its steps
+  (`--tone-mid → --tone-raw`). A chain may be 8 steps long; a longer one, or one that loops back on itself, is reported.
+  A `color-mix()` is judged for each token it mixes.
 
 ## Settings
 
@@ -56,8 +63,9 @@ design: {
     include: ['src'],                 // folders to read, relative to the site
     exclude: ['src/legacy'],          // paths left out
     tokens: ['src/styles/dark.css'],  // more files that are token layers like the tokens file
+    componentTokens: ['--card-', '--btn-'], // the component tokens in the tokens files, by the start of their names
     semantic: '--color-',             // the start of a semantic colour's name; false leaves that rule off
-    sizes: true,                      // false: check colours only
+    sizes: { check: ['font-size', 'margin*'], ignore: ['margin-left'] }, // which sizes (see below); true: all, false: none
     allow: ['0', '1px'],              // lengths a component may write
   },
 }
@@ -67,5 +75,56 @@ A theme whose colour tokens share no prefix (`--ink`, `--paper`, `--accent`) set
 run, and a colour typed into a component token is still a raw colour. A file that is itself a token layer (a dark theme that sets `--color-surface`) goes in `tokens`, so its values are not
 flagged. The check reads the files as text, so it needs no build, and it is quick enough for a pre-commit hook.
 
+### Component tokens in the tokens file
+
+A tokens file usually holds two kinds of custom property. **Base tokens** are the values: primitives (`--blue-500:
+#2457f5`) and the semantic colours (`--color-primary`). They may be raw, that is what the file is for. **Component
+tokens** are what one component reads (`--card-edge`, `--btn-bg`). They must point at a semantic colour, like a
+component's own tokens do, so that a change of the brand colour reaches them. A raw colour there is the same bug as in a
+component, only easier to miss. The check finds them in one of two ways:
+
+```css
+:root {
+  --blue-500: #2457f5;                 /* base: may be raw */
+  --color-primary: var(--blue-500);
+  --card-edge: #abcdef;                /* named by componentTokens: ['--card-'], so this is flagged */
+  /* markstage:component-tokens */
+  --tile-glow: rgb(10 20 30 / 0.4);    /* in a marked section: flagged too */
+  /* markstage:base-tokens */
+  --space-4: 1rem;                     /* base again */
+}
+```
+
+`componentTokens` is a list of name prefixes. A comment `markstage:component-tokens` starts a section of component
+tokens in the file and `markstage:base-tokens` ends it (with no end comment, the section runs to the end of the file).
+With neither, the tokens file is not judged. A component token gets the same rules as a component: a raw colour, a
+primitive, or a chain that does not end at a semantic colour is flagged, and so is a raw length in a property the size
+setting checks.
+
+### Which sizes are checked
+
+A length typed into a component is not always a mistake. A `width: 320px` or a `top: 12px` is layout, and a
+`transform: translate(10px)` is motion. A font size, a margin, a radius or a shadow is a design value that belongs in a
+token. `sizes` says which is which, by property name (`*` stands for any characters):
+
+```js
+sizes: {
+  check: ['font-size', 'line-height', 'margin*', 'padding*', 'gap', 'border-radius', 'box-shadow'],
+  ignore: ['width', 'max-width', 'min-width', 'height', 'top', 'left', 'right', 'bottom', 'inset*', 'transform', 'translate'],
+}
+```
+
+A property is checked when it matches `check` and does not match `ignore`. A list you leave out keeps its default, so
+`sizes: { ignore: ['margin-left'] }` adds one exception to the defaults. A custom property is matched by its full name
+(`--card-pad`; `ignore: ['--*-width']` leaves out every width token a component declares).
+
+The defaults check typography (`font`, `font-size`, `line-height`, `letter-spacing`, `word-spacing`, `text-indent`),
+spacing (`margin*`, `padding*`, `gap`, `row-gap`, `column-gap`, `grid-gap`), borders and radius (`border*`), shadows
+(`box-shadow`, `text-shadow`) and every custom property (`--*`). They ignore layout: `width`, `min-width`, `max-width`,
+`height`, `min-height`, `max-height`, `top`, `left`, `right`, `bottom`, `inset*`, `transform`, `translate`, `flex-basis`,
+`grid-template*`, `aspect-ratio`, `background-position`, `object-position` and `clip-path`.
+
+`sizes: true` checks every property (what 0.6.0 did), and `sizes: false` checks none.
+
 The company template does this: `design` in its `markstage.config.mjs`, `npm run check:tokens`, and a test that keeps it
-passing.
+passing. It sets `sizes: false` because its components keep their own sizes.

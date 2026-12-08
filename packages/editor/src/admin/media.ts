@@ -19,7 +19,7 @@ const SHOW: [string, string][] = [
   ['unused', 'Not used'],
   ['no-alt', 'Without alt text'],
 ];
-const TYPES = 'image/jpeg,image/png,image/gif,image/webp,image/avif,image/heic,image/heif,.heic,.heif,application/pdf';
+const TYPES = 'image/jpeg,image/png,image/gif,image/webp,image/avif,image/svg+xml,.svg,image/heic,image/heif,.heic,.heif,application/pdf';
 
 export function mountMedia(host: HTMLElement, ctx: ScreenCtx) {
   const p = page(host, 'Images & files', 'Every image and document (PDF) uploaded to the site. Drop files anywhere on this page to upload them.');
@@ -66,11 +66,12 @@ export function mountMedia(host: HTMLElement, ctx: ScreenCtx) {
       try {
         last = await api.upload(f);
         row.classList.add('is-done');
-        row.lastElementChild!.textContent = 'Uploaded';
-        setTimeout(() => row.remove(), 4000);
+        // an SVG is cleaned on the way in: what was taken out stays on screen longer, so it is read
+        row.lastElementChild!.textContent = last.cleaned?.length ? `Uploaded. Removed from the SVG: ${last.cleaned.join('; ')}.` : 'Uploaded';
+        setTimeout(() => row.remove(), last.cleaned?.length ? 15000 : 4000);
       } catch (e) {
         row.classList.add('is-bad');
-        row.lastElementChild!.textContent = e instanceof ApiError && e.status === 415 ? 'Not an image this site takes (JPEG, PNG, GIF, WebP or AVIF).' : e instanceof ApiError && e.status === 413 ? message(e) : message(e);
+        row.lastElementChild!.textContent = message(e);
       }
     }
     loadedFor = '';

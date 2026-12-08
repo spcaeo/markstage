@@ -291,7 +291,7 @@ You need **Node.js 22.13 or newer** and **git**; to add it to your own site, the
 **Not on npm yet: install from a clone.** The `@markstage/*` packages are not published to npm, so each way below
 starts from a clone of this repository.
 
-**Install from npm (on npm from 0.7.0).** Once 0.7.0 is out, a site needs no clone:
+**Install from npm (on npm from 0.8.0).** Once 0.8.0 is out, a site needs no clone:
 
 ```sh
 npm install @markstage/astro                  # the editor, in astro dev
@@ -552,7 +552,7 @@ More: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/API.md](docs/API.md) a
   too. Raw HTML goes through the editor's sanitiser, and a Contributor cannot save it.
 - **Separate origins.** The editor, the previews and share links each have their own host name, so a page's own
   scripts never run where the CMS session lives.
-- **Uploads checked.** Types sniffed, sizes limited, SVG refused, images re-encoded.
+- **Uploads checked.** Types sniffed, sizes limited, SVG cleaned by an allow-list, images re-encoded.
 - **Fetching guarded.** Imports, webhooks and integration fields reach public addresses only, checked after DNS.
 - **Secrets stay out.** Keys come from the environment or files outside the repo, are never written to the repo,
   logs or audit, and are replaced by `[hidden]` in any answer.
@@ -679,7 +679,14 @@ Shipped in 0.6.0:
 - **Site settings on a real page.** The header, footer and pop-ups are edited in place on a page of the site, and
   only the parts the site names can change ([docs/SETTINGS-PAGE.md](docs/SETTINGS-PAGE.md)).
 
-Being built now, for 0.7.0:
+Shipped in 0.7.0:
+
+- **Forms and uploads.** The human check takes reCAPTCHA v3 and hCaptcha beside Turnstile; a visitor can attach a
+  file, told by its bytes, with Office files checked for macros and DDE; SVG logos are cleaned so they cannot run a
+  script or reach the page they are put in; phone numbers with a country; one form with variants; and
+  `@markstage/astro/forms`, a small browser script for every form ([docs/API-INBOX.md](docs/API-INBOX.md)).
+
+Being built now, for 0.8.0:
 
 - **Packages on npm**, so a site installs `@markstage/astro` and `@markstage/server` without a clone. The packages
   are ready: each ships only what runs (checked on every push), and CI installs them from their tarballs in a new

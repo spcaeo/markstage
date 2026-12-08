@@ -447,8 +447,8 @@ export function createEntries(app) {
     // the collection's field schema (site config `schema`), for the editor's forms
     router.add('GET', '/collections/:c/schema', (ctx) => {
       const c = coll(ctx);
-      if (!c.schema) throw new HttpError(404, 'no-schema', 'This collection has no schema in the site config.');
-      return { entry: c.schema };
+      // none in the site config: `entry: null` (not a 404, which the editor's call would show in the browser console)
+      return { entry: c.schema ?? null };
     });
 
     router.add('GET', '/collections/:c/entries', async (ctx) => {

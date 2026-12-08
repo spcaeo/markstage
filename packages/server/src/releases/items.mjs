@@ -84,7 +84,7 @@ export function createReleaseItems(app, { rs, entries }) {
   }
 
   /**
-   * A picture: made ready as an upload is (never SVG, re-encoded), its name in the media folder kept for it (an
+   * A picture: made ready as an upload is (an SVG cleaned, the rest re-encoded), its name in the media folder kept for it (an
    * upload meanwhile takes another), stored and listed in the media library when the release goes live.
    */
   async function addMedia(ctx, r, raw, name, alt, source = null) {

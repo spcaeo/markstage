@@ -15,6 +15,28 @@ export interface FeedRow {
   limit: number;
 }
 export type Raw = Record<string, unknown>;
+/** The organization settings as the server reads them (core's readOrganization), every part present. */
+export interface OrgSettings {
+  name: string;
+  legalName: string;
+  logo: string;
+  image?: string;
+  description: string;
+  slogan?: string;
+  email: string;
+  phone: string;
+  /** the street as text, or the parts of an address */
+  address: string | Record<string, string>;
+  country: string;
+  foundingYear: number | null;
+  numberOfEmployees?: number | string | null;
+  founder?: string[];
+  areaServed?: string[];
+  sameAs: string[];
+  contactPoint?: { contactType: string; telephone?: string; email?: string; areaServed: string[]; availableLanguage: string[] }[];
+  location?: { name?: string; address: Record<string, string>; telephone?: string }[];
+  hasOfferCatalog?: { name?: string; items: { name: string; description?: string; url?: string; type?: string; price?: string; priceCurrency?: string }[] } | null;
+}
 export interface HeadDoc {
   enabled: boolean;
   canEdit: boolean;
@@ -26,8 +48,8 @@ export interface HeadDoc {
   head?: {
     markdown: { pages: boolean; okf: boolean; llms: boolean; skip: string[] };
     feeds: FeedRow[];
-    organization: { name: string; legalName: string; logo: string; description: string; email: string; phone: string; address: string; country: string; foundingYear: number | null; sameAs: string[] };
-    social: { siteName: string; locale: string; twitterCard: string; twitterSite: string; image: string; icons: { favicon: string; appleTouchIcon: string } };
+    organization: OrgSettings;
+    social: { siteName: string; locale: string; twitterCard: string; twitterSite: string; image: string; imageAlt: string; icons: { favicon: string; appleTouchIcon: string } };
     sitemap: { enabled: boolean; images: boolean };
     robots: { enabled: boolean; blockAi: string[]; disallow: string[] };
     tracking: Record<string, string>;

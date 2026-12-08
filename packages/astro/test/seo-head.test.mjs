@@ -159,6 +159,82 @@ test('a landing page of sections: the card’s own words, the default share pict
   assert.equal(node(m, 'WebPage').breadcrumb['@id'], `${SITE}/about/#breadcrumb`);
 });
 
+test('a section can opt out of structured data with structuredData: false; the key can be renamed', () => {
+  const faqs = (extra) => ({ id: 'faqs', data: { uri: '/faqs/', title: 'FAQs', sections: [{ discriminant: 'faq', value: { items: [{ question: 'Who?', answer: 'Us.' }], ...extra } }, { discriminant: 'faq', value: { items: [{ question: 'Where?', answer: 'Here.' }] } }] } });
+  const faqNodes = (m) => m.graph['@graph'].filter((n) => n['@type'] === 'FAQPage');
+  assert.equal(faqNodes(headFor(cfg, { collection: 'pages', entry: faqs({}) })).length, 2);
+  const off = faqNodes(headFor(cfg, { collection: 'pages', entry: faqs({ structuredData: false }) }));
+  assert.deepEqual(off.map((n) => n.mainEntity[0].name), ['Where?'], 'only the section that did not opt out');
+  // true, "false" and other values do not switch anything off
+  assert.equal(faqNodes(headFor(cfg, { collection: 'pages', entry: faqs({ structuredData: 'false' }) })).length, 2);
+  // another key, by the site's config (head.structuredDataKey) or by the prop
+  const renamed = { ...cfg, head: { ...cfg.head, structuredDataKey: 'noSchema' } };
+  assert.equal(faqNodes(headFor(renamed, { collection: 'pages', entry: faqs({ structuredData: false }) })).length, 2, 'the old key does nothing now');
+  assert.equal(faqNodes(headFor(renamed, { collection: 'pages', entry: faqs({ noSchema: false }) })).length, 1);
+  assert.equal(faqNodes(headFor(cfg, { collection: 'pages', entry: faqs({ hide: false }), structuredDataKey: 'hide' })).length, 1);
+});
+
+test('a Service collection: the provider is the site’s Organization, its own area, type and offers come from the fields', () => {
+  const c = normalizeConfig(
+    {
+      siteName: 'Example',
+      siteUrl: SITE,
+      head: { file: 'src/site/head.json' },
+      collections: [{ id: 'services', format: 'md', dir: 'src/content/services', url: '/services/{id}/', fields: { excerpt: 'summary' }, schema: { type: 'Service', serviceType: 'kind', areaServed: 'areas', offers: 'plans' } }],
+    },
+    root,
+  );
+  const m = headFor(c, { collection: 'services', entry: { id: 'seo', data: { title: 'SEO', summary: 'We do SEO.', kind: 'Search engine optimisation', areas: ['CA'], plans: [{ name: 'Basic', price: 500, priceCurrency: 'CAD' }] } } });
+  const s = node(m, 'Service');
+  assert.equal(s['@id'], `${SITE}/services/seo/#service`);
+  assert.equal(s.name, 'SEO');
+  assert.equal(s.description, 'We do SEO.');
+  assert.deepEqual(s.provider, { '@id': `${SITE}/#organization` });
+  assert.equal(s.serviceType, 'Search engine optimisation');
+  assert.equal(s.areaServed, 'CA', 'one place stays text');
+  assert.deepEqual(s.offers, { '@type': 'Offer', name: 'Basic', price: '500', priceCurrency: 'CAD' });
+});
+
+test('head.structuredDataKey is checked when the site starts', () => {
+  const make = (head) => normalizeConfig({ siteName: 'E', siteUrl: SITE, head, collections: [] }, root);
+  assert.equal(make({}).head.structuredDataKey, 'structuredData');
+  assert.equal(make({ structuredDataKey: 'noSchema' }).head.structuredDataKey, 'noSchema');
+  assert.throws(() => make({ structuredDataKey: 'no schema' }), /structuredDataKey must be a plain key name/);
+  assert.throws(() => make({ structuredDataKey: 5 }), /structuredDataKey/);
+});
+
+test('JSON-LD text from HTML fields is plain: entities decoded, no-break spaces and tags gone, in an FAQ, a video, a page and an article', () => {
+  const page = {
+    id: 'faq',
+    data: {
+      uri: '/faq/',
+      title: 'Tom &amp; Jerry',
+      seo: { description: '<p>Fish&nbsp;&amp;&nbsp;chips,&nbsp;it&rsquo;s&#160;great &#x2014; really.</p>' },
+      sections: [
+        { discriminant: 'faq', value: { items: [{ question: 'What&nbsp;is&nbsp;it&#63;', answer: '<p>It&#8217;s a&nbsp;thing &amp; more.</p>\n<p>&quot;Yes&quot;&nbsp;&nbsp;indeed.</p>' }] } },
+        { discriminant: 'video', value: { title: 'Intro&nbsp;&mdash; part&nbsp;1', description: 'Rock &amp; Roll<br>basics', poster: '/p.png', uploadDate: '2026-11-03', embedUrl: 'https://www.youtube.com/embed/x' } },
+      ],
+    },
+  };
+  const m = headFor(cfg, { collection: 'pages', entry: page });
+  const faq = node(m, 'FAQPage');
+  assert.deepEqual(faq.mainEntity.map((q) => [q.name, q.acceptedAnswer.text]), [['What is it?', 'It’s a thing & more. "Yes" indeed.']]);
+  const video = node(m, 'VideoObject');
+  assert.equal(video.name, 'Intro — part 1');
+  assert.equal(video.description, 'Rock & Roll basics');
+  const web = node(m, 'WebPage');
+  assert.equal(web.description, 'Fish & chips, it’s great — really.');
+  assert.doesNotMatch(JSON.stringify(m.graph), /&nbsp;|&amp;|&#| |<p>/);
+});
+
+test('an article’s headline and description from HTML fields are plain in its structured data', () => {
+  const entry = { id: 'h', data: { title: 'Plain title', description: '<p>One&nbsp;two &amp; three</p>', date: '2026-11-03', headline: 'A&nbsp;&ldquo;big&rdquo; day' } };
+  const c = normalizeConfig({ siteName: 'E', siteUrl: SITE, collections: [{ id: 'posts', format: 'md', dir: 'src/content/posts', url: '/blog/{id}/', fields: { excerpt: 'description' }, schema: { type: 'BlogPosting', headline: 'headline', description: 'description' } }] }, root);
+  const post = node(headFor(c, { collection: 'posts', entry }), 'BlogPosting');
+  assert.equal(post.headline, 'A “big” day');
+  assert.equal(post.description, 'One two & three');
+});
+
 test('no entry: a page given its words; no picture at all gives the small Twitter card; the home page takes no site name after it', () => {
   const bare = normalizeConfig({ siteName: 'Bare', siteUrl: SITE, collections: [] }, root);
   const m = headFor(bare, { path: '/', title: 'Welcome', description: 'Hi.' });
@@ -177,6 +253,57 @@ test('the head as text: attributes escaped and the JSON-LD cannot close its tag'
   assert.match(html, /<meta name="description" content="Tom &amp; Jerry">/);
   assert.match(html, /<title>A &quot;quoted&quot; &lt;title&gt; &lt;\/script&gt; \| Example Co<\/title>/);
   assert.doesNotMatch(html.split('<script type="application/ld+json">')[1].split('</script>')[0], /</);
+});
+
+// Dates (docs/HEAD-KIT.md "Dates"): a date with no zone is read in MARKSTAGE_TIME_ZONE, else UTC.
+async function withZone(zone, fn) {
+  const was = process.env.MARKSTAGE_TIME_ZONE;
+  if (zone) process.env.MARKSTAGE_TIME_ZONE = zone;
+  else delete process.env.MARKSTAGE_TIME_ZONE;
+  try {
+    return await fn();
+  } finally {
+    if (was === undefined) delete process.env.MARKSTAGE_TIME_ZONE;
+    else process.env.MARKSTAGE_TIME_ZONE = was;
+  }
+}
+const DATED = { id: 'dated', data: { title: 'Dated', date: '2026-10-19T21:50:29', modified: '2026-10-20T08:00:00' } };
+
+test('a date with no zone is UTC on every machine, and MARKSTAGE_TIME_ZONE moves it', async () => {
+  await withZone('', () => {
+    const m = headFor(cfg, { collection: 'posts', entry: DATED });
+    assert.equal(tag(m, 'article:published_time', 'property'), '2026-10-19T21:50:29.000Z');
+    assert.equal(tag(m, 'article:modified_time', 'property'), '2026-10-20T08:00:00.000Z');
+    assert.equal(node(m, 'WebPage').dateModified, '2026-10-20T08:00:00.000Z');
+    assert.equal(node(m, 'BlogPosting').datePublished, '2026-10-19T21:50:29.000Z');
+  });
+  await withZone('Asia/Kolkata', () => {
+    const m = headFor(cfg, { collection: 'posts', entry: DATED });
+    assert.equal(tag(m, 'article:published_time', 'property'), '2026-10-19T16:20:29.000Z');
+    assert.equal(node(m, 'BlogPosting').datePublished, '2026-10-19T16:20:29.000Z');
+    assert.equal(node(m, 'WebPage').dateModified, '2026-10-20T02:30:00.000Z');
+  });
+});
+
+test('a separate published field: the prop, fields.published, the schema mapping, then fields.date', () => {
+  const entry = { id: 'p', data: { title: 'P', date: '2026-01-01', edited: '2026-03-03T00:00:00Z', first: '2026-02-02T00:00:00Z', modified: '2026-04-04T00:00:00Z' } };
+  const withCfg = (collection) => normalizeConfig({ siteName: 'E', siteUrl: SITE, collections: [{ id: 'posts', format: 'md', dir: 'src/content/posts', url: '/blog/{id}/', ...collection }] }, root);
+  const times = (c, props = {}) => {
+    const m = headFor(c, { collection: 'posts', entry, ...props });
+    return [tag(m, 'article:published_time', 'property'), tag(m, 'article:modified_time', 'property')];
+  };
+  const schema = { type: 'BlogPosting', datePublished: 'first', dateModified: 'edited' };
+  // the date field and the modified field only
+  assert.deepEqual(times(withCfg({ schema: { type: 'BlogPosting' } })), ['2026-01-01T00:00:00.000Z', '2026-04-04T00:00:00.000Z']);
+  // the schema mapping names the published and modified fields
+  assert.deepEqual(times(withCfg({ schema })), ['2026-02-02T00:00:00.000Z', '2026-04-04T00:00:00.000Z'], 'fields.modified still comes before the mapping');
+  assert.deepEqual(times(withCfg({ schema, fields: { modified: 'nope' } })), ['2026-02-02T00:00:00.000Z', '2026-03-03T00:00:00.000Z']);
+  // fields.published beats the mapping; a prop beats everything
+  assert.equal(times(withCfg({ schema, fields: { published: 'date', modified: 'nope' } }))[0], '2026-01-01T00:00:00.000Z');
+  assert.equal(times(withCfg({ schema, fields: { published: 'date' } }), { published: '2025-05-05T00:00:00Z' })[0], '2025-05-05T00:00:00.000Z');
+  // a site whose only date field is `modified`: published_time is the separate published field, modified_time stays the modified one
+  const only = withCfg({ schema: { type: 'BlogPosting' }, fields: { date: 'modified', published: 'first' } });
+  assert.deepEqual(times(only), ['2026-02-02T00:00:00.000Z', '2026-04-04T00:00:00.000Z']);
 });
 
 test('a broken settings file stops the build in plain words', () => {

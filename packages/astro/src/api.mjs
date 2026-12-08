@@ -129,7 +129,7 @@ export function devApi(cfg, tools, log = console, { forward = process.env.MARKST
     let { md } = tooled;
 
     if (parts[0] === 'auth' && parts[1] === 'me' && m === 'GET') {
-      return send(res, 200, { user: { id: 'u_dev', name: 'Dev mode', role: 'owner' }, devMode: true, csrfToken: null });
+      return send(res, 200, { user: { id: 'u_dev', name: 'Dev mode', role: 'owner' }, devMode: true, devApi: true, csrfToken: null });
     }
     // the environment (docs/ENVIRONMENTS.md): this laptop, on the branch the site's folder is on (the LOCAL badge)
     if (parts[0] === 'env' && parts.length === 1 && m === 'GET') return send(res, 200, { name: 'local', local: true, production: false, configured: true, branch: gitBranch(cfg.root) });
@@ -144,6 +144,8 @@ export function devApi(cfg, tools, log = console, { forward = process.env.MARKST
       if (code && !locale) throw new HttpError(400, 'bad-request', `"${code}" is not one of the site's locales.`);
       return send(res, 200, { url: new URL(locale ? localePath(locale, page) : page, `http://${req.headers.host}`).href, devServer: true });
     }
+    // AI suggestions run on the Markstage server; asked in dev, the editor is told they are off (not a 404 in the console)
+    if (parts[0] === 'ai' && parts.length === 1 && m === 'GET') return send(res, 200, { on: false, reason: 'dev', why: 'Suggestions are written by the Markstage server. This editor runs in astro dev, without it.', kinds: [] });
     if (await mediaRoute({ parts, method: m, req, res, cfg, send, HttpError, readFrontmatter })) return;
     // what the shared screens (the media library) ask for besides: one person, and no stock photo provider
     if (parts[0] === 'users' && parts.length === 1 && m === 'GET' && url.searchParams.get('brief') === '1') return send(res, 200, [{ id: 'u_dev', name: 'Dev mode', authorSlug: null }]);
@@ -169,6 +171,8 @@ export function devApi(cfg, tools, log = console, { forward = process.env.MARKST
       );
     }
     const c = collectionOf(parts[1]);
+    // the field schema: a Markdown collection has none (a JSON one answers in api-json.mjs); `entry: null`, not a 404
+    if (parts[2] === 'schema' && parts.length === 3 && m === 'GET' && c.format !== 'json') return send(res, 200, { entry: null });
     // an MDX collection (docs/MDX.md): its files are read and written as MDX
     if (c.mdx && tooled.mdx) md = tooled.mdx;
     // JSON entries (schema, structured saves): api-json.mjs, owned by the pages editor; true when it answered

@@ -2,7 +2,7 @@
 // build writes, the three outputs, and the import of Rank Math / Redirection CSV exports and the old-id list.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addToStore, buildRules, spreadLocales, importCsv, importIds, netlifyText, nginxText, parseCsv, parseStore, phpSources, refreshFile, refreshPage, removeFromStore, storeText } from '../src/redirects.mjs';
+import { addToStore, buildRules, spreadLocales, importCsv, importIds, netlifyText, nginxText, parseCsv, parseStore, phpSources, refreshFile, refreshPage, removeFromStore, statusIn, storeText } from '../src/redirects.mjs';
 
 const SITE = 'https://www.example.com';
 
@@ -117,4 +117,66 @@ test('spreadLocales: the root copy’s redirects are written again under each na
   assert.equal(spreadLocales(list, locales, []), list);
   assert.equal(spreadLocales(list, null, ['en-GB']), list);
   assert.deepEqual(spreadLocales([{ from: '/a/', to: '/b/' }], locales, ['en-GB', 'fr']).map((r) => r.from), ['/a/', '/en-gb/a/', '/fr/a/']);
+});
+
+test('a WPGraphQL export: REDIRECT_301/302/307/308 are redirects, a 410 or a 451 is named as gone, sources may be JSON', () => {
+  const csv = [
+    'id,sources,destination,type,status',
+    '1,/old-a,/new-a/,REDIRECT_301,ACTIVE',
+    `2,"[{""pattern"":""/old-b"",""comparison"":""EXACT""}]",${SITE}/new-b/,REDIRECT_302,ACTIVE`,
+    '3,/old-c,/new-c/,REDIRECT_307,ACTIVE',
+    '4,/old-d,/new-d/,REDIRECT_308,ACTIVE',
+    '5,/removed/,,CONTENT_DELETED_410,ACTIVE',
+    '6,/legal/,,UNAVAILABLE_451,ACTIVE',
+    '7,/off/,/x/,REDIRECT_301,INACTIVE',
+    '8,"[{""pattern"":""/pre"",""comparison"":""START""}]",/y/,REDIRECT_301,ACTIVE',
+  ].join('\n');
+  const { redirects, skipped, issues } = importCsv(csv, { origin: SITE });
+  assert.deepEqual(issues, []);
+  assert.deepEqual(redirects, [{ from: '/old-a', to: '/new-a/' }, { from: '/old-b', to: '/new-b/', status: 302 }, { from: '/old-c', to: '/new-c/', status: 307 }, { from: '/old-d', to: '/new-d/', status: 308 }]);
+  assert.deepEqual(skipped.map((x) => [x.row, x.from, x.gone]), [[6, '/removed/', 410], [7, '/legal/', 451], [8, '/off/', undefined], [9, '/pre', undefined]]);
+  assert.match(skipped[0].why, /It is a 410 \(gone\): the page was taken away, not moved/);
+  assert.match(skipped[1].why, /451/);
+  assert.match(skipped[3].why, /“start”/);
+});
+
+test('a type cell is read by the number in it; a word with no number (Redirection’s "url") is a plain redirect; anything else is named', () => {
+  assert.equal(statusIn('REDIRECT_301'), 301);
+  assert.equal(statusIn('301 Moved Permanently'), 301);
+  assert.equal(statusIn(' 410 '), 410);
+  assert.equal(statusIn('url'), null);
+  assert.equal(statusIn('12345'), null);
+  const one = (type, code = '') => importCsv(`source,target,type${code ? ',code' : ''}\n/a/,/b/,${type}${code ? `,${code}` : ''}`, { origin: SITE });
+  assert.deepEqual(one('url').redirects, [{ from: '/a/', to: '/b/' }]);
+  assert.deepEqual(one('url', '302').redirects, [{ from: '/a/', to: '/b/', status: 302 }], 'the code column wins over the type word');
+  assert.match(one('error').skipped[0].why, /Its type is error, which is not a redirect/);
+  assert.match(one('REDIRECT_304').skipped[0].why, /304, not a redirect Markstage stores \(301, 302, 303, 307, 308\)/);
+  assert.match(one('200').skipped[0].why, /Its type is 200/);
+  assert.deepEqual(phpSources('["/x", {"url":"/y"}]'), [{ pattern: '/x', comparison: 'exact' }, { pattern: '/y', comparison: 'exact' }]);
+  assert.deepEqual(phpSources('[not json'), [{ pattern: '[not json', comparison: 'exact' }]);
+});
+
+test('a CSV built from WPGraphQL’s Rank Math fields: COMPARISON:pattern sources joined by " ; ", no leading slash, a full target', () => {
+  assert.deepEqual(phpSources('EXACT:old-a/ ; EXACT:old-b/ ; CONTAINS:promo'), [
+    { pattern: 'old-a/', comparison: 'exact' },
+    { pattern: 'old-b/', comparison: 'exact' },
+    { pattern: 'promo', comparison: 'contains' },
+  ]);
+  // a path that only has a colon in it is still one plain path
+  assert.deepEqual(phpSources('/time:12/'), [{ pattern: '/time:12/', comparison: 'exact' }]);
+  const csv = [
+    'id,status,type,sources,to',
+    `207,ACTIVE,REDIRECT_301,EXACT:healthcare-app-development/offshore/,${SITE}/healthcare-software-development/offshore/`,
+    `208,ACTIVE,REDIRECT_302,EXACT:one/ ; EXACT:two/,${SITE}/both/`,
+    `209,INACTIVE,REDIRECT_301,EXACT:off/,${SITE}/x/`,
+    `210,ACTIVE,REDIRECT_301,REGEX:^old-(.*)$,${SITE}/y/`,
+  ].join('\n');
+  const { redirects, skipped, issues } = importCsv(csv, { origin: SITE });
+  assert.deepEqual(issues, []);
+  assert.deepEqual(redirects, [
+    { from: '/healthcare-app-development/offshore/', to: '/healthcare-software-development/offshore/' },
+    { from: '/one/', to: '/both/', status: 302 },
+    { from: '/two/', to: '/both/', status: 302 },
+  ]);
+  assert.deepEqual(skipped.map((x) => [x.row, x.from]), [[4, 'off/'], [5, '^old-(.*)$']]);
 });

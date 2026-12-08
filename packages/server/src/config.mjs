@@ -33,8 +33,9 @@ const DEFAULTS = {
   publishRules: { altText: 'block', links: 'block', duplicates: 'block', headings: 'warn' },
   collections: [],
   // documents: PDFs may be uploaded as downloads (stored as they are; false refuses them)
+  // svg: SVG pictures are cleaned and kept (media/svg.mjs); false refuses them
   // importMaxBytes: a zip of pictures (POST media/import/zip), streamed to <dataDir>/tmp and read in place
-  media: { dir: 'src/assets/uploads', url: '/{path}', maxBytes: 10 * 1024 * 1024, maxSide: 2560, reencode: true, documents: true, importMaxBytes: 64 * 1024 * 1024 },
+  media: { dir: 'src/assets/uploads', url: '/{path}', maxBytes: 10 * 1024 * 1024, maxSide: 2560, reencode: true, documents: true, svg: true, importMaxBytes: 64 * 1024 * 1024 },
   // stock photo search in the media picker: { provider: 'unsplash' | 'pexels', keyFile } (or the key in
   // MARKSTAGE_STOCK_KEY, or `key` here: this file is in the data dir, outside the repo). Off when null.
   stock: null,
@@ -479,6 +480,7 @@ export function loadConfig({ env = process.env, overrides = {} } = {}) {
   }
   if (!isInside(contentRoot, mediaDir) || isInside(path.join(contentRoot, '.git'), mediaDir)) fail('media.dir must be inside the content repo.');
   // iPhone photos when the image library cannot read HEIC: a converter command, e.g. ["heif-dec", "{in}", "{out}"]
+  if (typeof raw.media.svg !== 'boolean') fail('media.svg must be true or false (true: SVG pictures are cleaned and kept; false: refused).');
   const hc = raw.media.heicCommand;
   if (hc !== undefined && hc !== null && (!isArgv(hc) || !hc.includes('{in}') || !hc.includes('{out}'))) fail('media.heicCommand must be an argv array with {in} and {out}, e.g. ["heif-dec", "{in}", "{out}"] (no shell).');
   const pp = raw.protectedPages;

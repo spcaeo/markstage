@@ -7,7 +7,12 @@
 //             keywords: 'tags', inLanguage: { value: 'en-US' } }
 //
 // A property is a field's key (dotted, with [n] for a list item) or `{value: <constant>}`. For an article type the
-// headline, description and image follow the page's own when the mapping does not name them. Pure: no Node imports.
+// headline, description and image follow the page's own when the mapping does not name them; for a Service the provider is
+// the Organization. `offers`, `hasOfferCatalog`, `provider` and `areaServed` are read by seo-offers.mjs. Pure: no Node imports.
+
+import { isoDate } from './dates.mjs';
+import { htmlText } from './html-text.mjs';
+import { SERVICE_TYPES, areaNode, offerCatalogNode, offersOf, providerNode } from './seo-offers.mjs';
 
 const TYPE = /^[A-Z][A-Za-z0-9]{1,40}$/;
 const PROP = /^[a-z][A-Za-z0-9]{0,40}$/;
@@ -18,6 +23,8 @@ export const ARTICLE_TYPES = Object.freeze(['Article', 'BlogPosting', 'NewsArtic
 const DATES = new Set(['datePublished', 'dateModified', 'dateCreated', 'uploadDate', 'startDate', 'endDate', 'foundingDate']);
 const IMAGES = new Set(['image', 'thumbnail', 'thumbnailUrl', 'primaryImageOfPage']);
 const PEOPLE = new Set(['author', 'creator', 'contributor', 'editor']);
+// text that may come from an HTML field: tags, entities and odd spaces are made plain (html-text.mjs)
+const TEXTS = new Set(['name', 'headline', 'alternativeHeadline', 'description', 'abstract', 'text', 'articleSection', 'serviceType', 'slogan']);
 
 /** The mapping checked: `{type, props: {name: {key} | {value}}}`, or null when the collection has none. */
 export function schemaConfigOf(c, fail) {
@@ -53,12 +60,9 @@ export function valueAt(data, key) {
 
 const present = (v) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length);
 
-/** A date (a Date, an ISO string, a "2026-11-03" day) as an ISO string, or undefined when it is not a date. */
-export function isoDate(v) {
-  if (v === undefined || v === null || v === '') return undefined;
-  const d = v instanceof Date ? v : new Date(v);
-  return Number.isNaN(+d) ? undefined : d.toISOString();
-}
+// A date (a Date, an ISO string, a "2026-11-03" day) as an ISO string, or undefined when it is not a date. A date with no
+// zone is read in MARKSTAGE_TIME_ZONE, else UTC, the same on every machine (dates.mjs).
+export { isoDate };
 
 /**
  * The structured-data node for one entry.
@@ -88,6 +92,21 @@ export function resolveSchema(schema, ctx) {
     } else if (PEOPLE.has(name)) {
       const list = (Array.isArray(v) ? v : [v]).filter(present).map((one) => person(one) ?? { '@type': 'Person', name: String(one) });
       if (list.length) node[name] = list.length === 1 ? list[0] : list;
+    } else if (name === 'offers') {
+      const offers = offersOf(v, { absolute });
+      if (offers) node.offers = offers;
+    } else if (name === 'hasOfferCatalog') {
+      const catalog = offerCatalogNode(v, { absolute });
+      if (catalog) node.hasOfferCatalog = catalog;
+    } else if (name === 'provider') {
+      const provider = providerNode(v);
+      if (provider) node.provider = provider;
+    } else if (name === 'areaServed') {
+      const area = areaNode(v);
+      if (area) node.areaServed = area;
+    } else if (TEXTS.has(name) && typeof v === 'string') {
+      const t = htmlText(v);
+      if (t) node[name] = t;
     } else if (name === 'keywords') node[name] = Array.isArray(v) ? v.map(String).join(', ') : String(v);
     else if (name === 'url' && typeof v === 'string') node[name] = absolute(v);
     else node[name] = v;
@@ -104,6 +123,14 @@ export function resolveSchema(schema, ctx) {
       node.publisher = { '@id': orgId };
       if (!node.author) node.author = { '@id': orgId };
     }
+  }
+  if (SERVICE_TYPES.includes(schema.type)) {
+    // a service is the site's own: its name and words follow the page, the Organization is the provider
+    if (!node.name) put('name', page.title);
+    if (!node.description) put('description', page.description);
+    if (!node.url) node.url = url;
+    if (!node.image && page.image) node.image = { '@type': 'ImageObject', url: page.image };
+    if (!node.provider && orgId) node.provider = { '@id': orgId };
   }
   return node;
 }

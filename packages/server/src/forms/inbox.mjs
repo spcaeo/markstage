@@ -8,12 +8,14 @@
 //   PATCH  /inbox/:mid {status?, assigneeId?, version}
 //   POST   /inbox/:mid/notes {text}
 //   POST   /inbox/:mid/crm                "Send to Odoo again": one try now (a message whose form sends to a CRM)
-//   DELETE /inbox/:mid                   owner, administrator (a message)
+//   GET    /inbox/:mid/files/:fid        a file the visitor attached, as a download (never shown in a page)
+//   DELETE /inbox/:mid                   owner, administrator (a message, and its files)
 //   GET    /inbox.csv?…the same filters  owner, administrator (messages)
 import { cell } from '../health.mjs';
 import { can } from '../roles.mjs';
 import { HttpError, badRequest, forbidden, newId, notFound, nowIso } from '../util.mjs';
 import { META } from './config.mjs';
+import { FILE_TYPES, dispositionOf } from './files.mjs';
 
 // 'held': a real message kept back while its form is past its hourly cap (forms/submit.mjs); it goes out on its own
 export const STATUSES = ['new', 'handled', 'spam', 'held'];
@@ -150,6 +152,8 @@ export function inboxRoutes(router, app) {
     return {
       ...messageItem(r),
       fields: [...known, ...rest].filter((f) => f.value !== ''),
+      // the files the visitor attached (forms/files.mjs): a download each, not scanned for viruses
+      files: (app.forms?.files.list(r.id) ?? []).map((f) => ({ id: f.id, field: f.field, name: `${f.name}.${f.type}`, type: FILE_TYPES[f.type]?.mime ?? 'application/octet-stream', label: FILE_TYPES[f.type]?.label ?? f.type, size: f.bytes, url: `/inbox/${r.id}/files/${f.id}` })),
       meta,
       spam: r.spam,
       alertTries: r.alert_tries,
@@ -297,10 +301,34 @@ export function inboxRoutes(router, app) {
     return messageDetail(fresh, ctx);
   });
 
+  // A file the visitor attached, only ever as a download: the type is the one found in the bytes, the page's own rules
+  // (sandbox, no sniffing) keep it from running anywhere, and who fetched it is audited by id, never by the file's name.
+  router.add('GET', '/inbox/:mid/files/:fid', (ctx) => {
+    read(ctx);
+    const { m } = find(ctx.params.mid, ctx);
+    if (!m) throw notFound('There is no file here.');
+    const f = app.forms.files.get(m.id, ctx.params.fid);
+    if (!f) throw notFound('This message has no such file.');
+    const bytes = app.forms.files.read(f);
+    if (!bytes) throw notFound('The file is no longer on this server (it was removed, or not restored from a backup).');
+    audit.log(ctx, 'inbox.file', { target: m.id, detail: { form: m.form, file: f.id } });
+    const res = ctx.res;
+    res.statusCode = 200;
+    res.setHeader('Content-Type', FILE_TYPES[f.type]?.mime ?? 'application/octet-stream');
+    res.setHeader('Content-Length', bytes.length);
+    res.setHeader('Content-Disposition', dispositionOf(`${f.name}.${f.type}`));
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.end(bytes);
+  });
+
   router.add('DELETE', '/inbox/:mid', (ctx) => {
     manage(ctx, 'delete form messages');
     const { m } = find(ctx.params.mid, ctx);
     if (!m) throw badRequest('An alert is not deleted here: mark it handled.');
+    // its files go first, from the disk
+    app.forms.files.removeWhere('id = ?', m.id);
     db.prepare('DELETE FROM form_messages WHERE id = ?').run(m.id);
     audit.log(ctx, 'inbox.delete', { target: m.id, detail: { form: m.form, at: m.at, status: statusOf(m.status) } });
     return { ok: true };

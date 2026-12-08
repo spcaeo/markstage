@@ -11,6 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { entryAuthors } from '@markstage/core/authors';
+import { parseDate } from '@markstage/core/dates';
 import { urlOf } from '../config.mjs';
 import { ID } from '../content.mjs';
 import { isLive, readAuthors } from '../authors-files.mjs';
@@ -54,7 +55,7 @@ function itemsOf(c, { siteUrl, readFrontmatter, authors }) {
     if (!data || typeof data !== 'object' || !isLive(data)) continue;
     const url = urlOf(c, { id, data });
     if (!url) continue;
-    const when = Date.parse(text(pick(data, f.date)));
+    const when = +(parseDate(pick(data, f.date)) ?? NaN);
     const tags = pick(data, f.tags);
     const names = authors ? entryAuthors(authors.config, f.author, data).map((slug) => authors.byslug.get(slug)?.profile.name).filter(Boolean) : [];
     out.push({

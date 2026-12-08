@@ -191,14 +191,14 @@ describe('import from a web page, and media imports', () => {
     const send = (q) => ed.request('POST', `/media/import/zip?filename=photos.zip${q}`, { body: zip, headers: { 'Content-Type': 'application/zip' } });
     const dry = await send('&dry=1');
     assert.equal(dry.status, 200, dry.text);
-    assert.deepEqual(dry.json.items.map((i) => [i.name, i.problem ?? null]), [['photos/a.png', null], ['photos/b.png', null], ['readme.txt', 'not an image or PDF, left out'], ['logo.svg', 'SVG is not accepted (it can carry scripts), left out']]);
+    assert.deepEqual(dry.json.items.map((i) => [i.name, i.problem ?? null]), [['photos/a.png', null], ['photos/b.png', null], ['readme.txt', 'not an image or PDF, left out'], ['logo.svg', null]]);
     const head = fx.git('rev-parse', 'HEAD').trim();
     const go = await send('');
     await srv.app.jobs.idle();
     const job = (await ed.get(`/jobs/${go.json.job.id}`)).json;
     assert.equal(job.status, 'succeeded', job.log);
     assert.equal(fx.git('rev-list', '--count', `${head}..HEAD`).trim(), '1');
-    assert.equal(fx.git('log', '-1', '--format=%s').trim(), 'Import 2 media files from photos.zip');
+    assert.equal(fx.git('log', '-1', '--format=%s').trim(), 'Import 3 media files from photos.zip');
     assert.equal((await ed.request('POST', '/media/import/zip?dry=1', { body: Buffer.from('not a zip'), headers: { 'Content-Type': 'application/zip' } })).status, 400);
   });
 

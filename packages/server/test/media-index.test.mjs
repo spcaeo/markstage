@@ -25,7 +25,7 @@ describe('index the site’s existing files', () => {
     fs.writeFileSync(path.join(uploads(), '2025/12/hero.png'), makePng());
     fs.writeFileSync(path.join(uploads(), 'lonely.png'), makePng());
     fs.writeFileSync(path.join(uploads(), 'notes.txt'), 'not a picture\n');
-    fs.writeFileSync(path.join(uploads(), 'logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+    fs.writeFileSync(path.join(uploads(), 'logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
     fs.writeFileSync(path.join(uploads(), '.hidden.png'), makePng());
     fs.utimesSync(path.join(uploads(), '2025/12/hero.png'), new Date('2025-12-24T10:00:00Z'), new Date('2025-12-24T10:00:00Z'));
     fs.appendFileSync(path.join(fx.site, 'src/content/blog/hello-world.md'), '\n![Hero](/uploads/2025/12/hero.png)\n');
@@ -46,17 +46,17 @@ describe('index the site’s existing files', () => {
     const r = indexExistingFiles(srv.app, { dry: true });
     assert.equal(r.dry, true);
     assert.equal(r.found, 4);
-    assert.deepEqual(r.added.map((a) => [a.path, a.type, a.used]), [['src/assets/uploads/2025/12/hero.png', 'image/png', 1], ['src/assets/uploads/lonely.png', 'image/png', 0]]);
-    assert.deepEqual(r.skipped, [{ path: 'src/assets/uploads/logo.svg', reason: 'SVG files are not taken' }, { path: 'src/assets/uploads/notes.txt', reason: 'not a kind of file the site takes' }]);
+    assert.deepEqual(r.added.map((a) => [a.path, a.type, a.used]), [['src/assets/uploads/2025/12/hero.png', 'image/png', 1], ['src/assets/uploads/logo.svg', 'image/svg+xml', 0], ['src/assets/uploads/lonely.png', 'image/png', 0]]);
+    assert.deepEqual(r.skipped, [{ path: 'src/assets/uploads/notes.txt', reason: 'not a kind of file the site takes' }]);
     assert.equal(rows().length, 0, 'nothing written');
-    assert.equal(indexWords(r), 'Dry run, nothing written: 2 files would be added, 2 left out. 1 of them is used on a page.');
+    assert.equal(indexWords(r), 'Dry run, nothing written: 3 files would be added, 1 left out. 1 of them is used on a page.');
   });
 
   test('the route: only an owner or administrator; rows in place with what the file tells; a second run adds nothing', async () => {
     assert.equal((await editor.post('/media/index', {})).status, 403);
     const r = await admin.post('/media/index', {});
     assert.equal(r.status, 200, r.text);
-    assert.equal(r.json.added.length, 2);
+    assert.equal(r.json.added.length, 3, 'two pictures and the clean SVG');
     assert.equal(r.json.known, 0);
     const hero = rows().find((x) => x.path === 'src/assets/uploads/2025/12/hero.png');
     assert.deepEqual({ ...hero }, { path: 'src/assets/uploads/2025/12/hero.png', type: 'image/png', width: 2, height: 2, bytes: makePng().length, alt: '', uploaded_by: null, uploaded_at: '2025-12-24T10:00:00.000Z' });
@@ -65,16 +65,16 @@ describe('index the site’s existing files', () => {
     assert.equal(fx.git('status', '--porcelain').trim(), '');
     // the library lists them, with where each is used, like an upload
     const list = await editor.get('/media');
-    assert.equal(list.json.total, 2);
+    assert.equal(list.json.total, 3);
     const item = list.json.items.find((m) => m.filename === 'hero.png');
     assert.equal(item.url, '/uploads/2025/12/hero.png');
     assert.equal(item.uploadedBy, null);
     assert.deepEqual((await editor.get(`/media/${item.id}`)).json.usedBy, [{ collection: 'posts', id: 'hello-world', title: 'Hello World' }]);
-    assert.equal((await editor.get('/media?unused=1')).json.items.map((m) => m.filename).join(), 'lonely.png');
+    assert.equal((await editor.get('/media?unused=1')).json.items.map((m) => m.filename).join(), 'logo.svg,lonely.png');
     // again: nothing new, the two are known
     const again = await admin.post('/media/index', {});
-    assert.deepEqual([again.json.added.length, again.json.known, again.json.skipped.length], [0, 2, 2]);
-    assert.equal(rows().length, 2);
+    assert.deepEqual([again.json.added.length, again.json.known, again.json.skipped.length], [0, 3, 1]);
+    assert.equal(rows().length, 3);
     const log = srv.app.db.prepare("SELECT COUNT(*) AS n FROM audit WHERE action = 'media.index'").get().n;
     assert.equal(log, 1, 'audited once: the run that added');
   });
@@ -83,12 +83,12 @@ describe('index the site’s existing files', () => {
     fs.writeFileSync(path.join(uploads(), 'later.png'), makePng());
     const said = [];
     assert.equal(await mediaCommand(srv.app, ['index', '--dry'], (l) => said.push(l)), 0);
-    assert.match(said[0], /^Dry run, nothing written: 1 file would be added, 2 already listed, 2 left out\./);
-    assert.equal(rows().length, 2);
+    assert.match(said[0], /^Dry run, nothing written: 1 file would be added, 3 already listed, 1 left out\./);
+    assert.equal(rows().length, 3);
     said.length = 0;
     assert.equal(await mediaCommand(srv.app, ['index'], (l) => said.push(l)), 0);
-    assert.match(said[0], /^Added 1 file, 2 already listed, 2 left out\./);
+    assert.match(said[0], /^Added 1 file, 3 already listed, 1 left out\./);
     assert.ok(said.some((l) => l.includes('added src/assets/uploads/later.png (image/png')));
-    assert.equal(rows().length, 3);
+    assert.equal(rows().length, 4);
   });
 });

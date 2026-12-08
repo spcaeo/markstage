@@ -21,24 +21,24 @@ const t = useT(Astro.currentLocale);
 const builtAt = String(Date.now());
 ---
 <form class="cform" method="post" action={FORM_ENDPOINT} data-contact-form data-cta-band aria-label={t('cta.formLabel')}
-  data-failed={t('cta.formFailed')} data-sent={t('cta.formSent')} data-sending={t('cta.formSending')} data-service={service}>
+  data-failed={t('cta.formFailed')} data-sent={t('cta.formSent')} data-sending={t('cta.formSending')} data-ms-failed={t('cta.formFailed')} data-ms-sent={t('cta.formSent')} data-service={service}>
   <div class="cform__fields">
     <div class="cform__row">
       <div class="field">
         <label for="cf-name">{t('cta.formName')} <span class="field__req" aria-hidden="true">*</span></label>
         <input id="cf-name" type="text" name="name" autocomplete="name" data-error={t('cta.formNameError')} required aria-required="true" />
-        <span class="field__err" aria-live="polite"></span>
+        <span class="field__err" data-ms-error="name" aria-live="polite"></span>
       </div>
       <div class="field">
         <label for="cf-email">{t('cta.formEmail')} <span class="field__req" aria-hidden="true">*</span></label>
         <input id="cf-email" type="email" name="email" autocomplete="email" data-error={t('cta.formEmailError')} required aria-required="true" />
-        <span class="field__err" aria-live="polite"></span>
+        <span class="field__err" data-ms-error="email" aria-live="polite"></span>
       </div>
     </div>
     <div class="field">
       <label for="cf-phone">{t('cta.formPhone')}</label>
       <input id="cf-phone" type="tel" name="phone" autocomplete="tel" inputmode="tel" data-error={t('cta.formPhoneError')} />
-      <span class="field__err" aria-live="polite"></span>
+      <span class="field__err" data-ms-error="phone" aria-live="polite"></span>
     </div>
     {site.services.length > 0 && (
       <div class="field">
@@ -54,8 +54,8 @@ const builtAt = String(Date.now());
     )}
     <div class="field">
       <label for="cf-message">{t('cta.formMessage')} <span class="field__req" aria-hidden="true">*</span></label>
-      <textarea id="cf-message" name="message" rows="5" data-error={t('cta.formMessageError')} required aria-required="true"></textarea>
-      <span class="field__err" aria-live="polite"></span>
+      <textarea id="cf-message" name="message" rows="5" data-error={t('cta.formMessageError')} minlength="14" required aria-required="true"></textarea>
+      <span class="field__err" data-ms-error="message" aria-live="polite"></span>
     </div>
     <div class="visually-hidden" aria-hidden="true">
       <label for="cf-hp">{t('cta.formHoneypot')}</label>
@@ -70,7 +70,7 @@ const builtAt = String(Date.now());
       <p class="cform__note">{t('cta.formNote')}</p>
     </div>
   </div>
-  <p class="cform__status" role="status" aria-live="polite" data-form-status></p>
+  <p class="cform__status" role="status" aria-live="polite" data-form-status data-ms-status></p>
 </form>
 
 <script>
@@ -152,8 +152,8 @@ const builtAt = String(Date.now());
     border-color: var(--accent);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
   }
-  .field input.is-invalid,
-  .field textarea.is-invalid {
+  .field input[aria-invalid="true"],
+  .field textarea[aria-invalid="true"] {
     border-color: var(--danger);
   }
   .field__err {

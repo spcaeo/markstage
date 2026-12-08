@@ -19,8 +19,13 @@ export function tokenSettings(design) {
   if (typeof c !== 'object' || Array.isArray(c)) throw new Error('design.check must be an object.');
   for (const k of Object.keys(c)) if (!(k in CHECK_DEFAULTS)) throw new Error(`design.check.${k} is not a setting (${Object.keys(CHECK_DEFAULTS).join(', ')}).`);
   if (c.semantic !== undefined && c.semantic !== false && !/^--[a-z][\w-]*-?$/i.test(c.semantic)) throw new Error('design.check.semantic is the prefix of a semantic colour, such as "--color-", or false to leave the rule off.');
-  if (c.sizes !== undefined && typeof c.sizes !== 'boolean') throw new Error('design.check.sizes must be true or false.');
-  const options = { ...(list(c.include, 'include') && { include: c.include }), ...(list(c.exclude, 'exclude') && { exclude: c.exclude }), ...(list(c.tokens, 'tokens') && { tokens: c.tokens }), ...(list(c.allow, 'allow') && { allow: c.allow }), ...(c.semantic !== undefined && { semantic: c.semantic }), ...(c.sizes !== undefined && { sizes: c.sizes }) };
+  if (c.sizes !== undefined && typeof c.sizes !== 'boolean') {
+    if (!c.sizes || typeof c.sizes !== 'object' || Array.isArray(c.sizes)) throw new Error('design.check.sizes must be true, false, or { check: [property names], ignore: [property names] }.');
+    for (const k of Object.keys(c.sizes)) if (k !== 'check' && k !== 'ignore') throw new Error(`design.check.sizes.${k} is not a setting (check, ignore).`);
+    for (const k of ['check', 'ignore']) if (c.sizes[k] !== undefined && (!Array.isArray(c.sizes[k]) || c.sizes[k].some((x) => typeof x !== 'string' || !x))) throw new Error(`design.check.sizes.${k} must be a list of property names, such as ["margin*", "gap"].`);
+  }
+  if (c.componentTokens !== undefined && (!Array.isArray(c.componentTokens) || c.componentTokens.some((x) => typeof x !== 'string' || !x.startsWith('--')))) throw new Error('design.check.componentTokens must be a list of custom-property prefixes, such as ["--card-", "--btn-"].');
+  const options = { ...(list(c.include, 'include') && { include: c.include }), ...(list(c.exclude, 'exclude') && { exclude: c.exclude }), ...(list(c.tokens, 'tokens') && { tokens: c.tokens }), ...(list(c.allow, 'allow') && { allow: c.allow }), ...(c.componentTokens !== undefined && { componentTokens: c.componentTokens }), ...(c.semantic !== undefined && { semantic: c.semantic }), ...(c.sizes !== undefined && { sizes: c.sizes }) };
   return { tokens: design.tokens.trim(), options };
 }
 

@@ -17,10 +17,12 @@ export interface Media {
   alt: string;
   uploadedBy: string;
   uploadedAt: string;
+  /** an SVG just uploaded: what was taken out of it, in plain words */
+  cleaned?: string[];
 }
 
 /** What the media API accepts (it checks the bytes again). */
-export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif'];
+export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif', 'image/svg+xml'];
 export const isImageFile = (f: Blob) => IMAGE_TYPES.includes(f.type);
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -49,7 +51,7 @@ export const settled = () => Promise.allSettled([...running.values()]).then(() =
 export function startUpload(file: File, name = file.name || 'image'): { temp: string; done: Promise<string> } {
   const temp = URL.createObjectURL(file);
   const done = (async () => {
-    if (!isImageFile(file)) throw new Error(`“${name}” is not an image the site takes (JPEG, PNG, GIF, WebP or AVIF).`);
+    if (!isImageFile(file)) throw new Error(`“${name}” is not an image the site takes (JPEG, PNG, GIF, WebP, AVIF or SVG).`);
     if (file.size > MAX_BYTES) throw new Error(`“${name}” is larger than 10 MB.`);
     const m = await uploadMedia(file, name);
     const src = contentSrc(m.path);

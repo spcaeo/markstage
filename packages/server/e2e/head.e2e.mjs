@@ -231,7 +231,7 @@ describe('Site settings → Search & AI and Tracking', { skip }, () => {
     const before = onDisk();
     const section = page.locator('section[data-part="social"]');
     await section.getByRole('heading', { name: 'Social' }).waitFor();
-    assert.deepEqual(await section.locator('.ms-hk__field > label').allTextContents(), ['Site name', 'Page language', 'X (Twitter) handle', 'Default share picture', 'Site icon', 'Phone home-screen icon']);
+    assert.deepEqual(await section.locator('.ms-hk__field > label').allTextContents(), ['Site name', 'Page language', 'X (Twitter) handle', 'Default share picture', 'Default share picture description', 'Site icon', 'Phone home-screen icon']);
     assert.match(await section.locator('.ms-hk__field').nth(3).locator('.ms-hk__hint').textContent(), /1200 × 630/);
     assert.equal(await section.getByLabel('A big picture above the title (best for most sites)').isChecked(), true, 'the usual card is the default');
     assert.equal(await saveBtn('Save the settings').isDisabled(), true);
@@ -275,7 +275,7 @@ describe('Site settings → Search & AI and Tracking', { skip }, () => {
     const before = onDisk();
     const section = page.locator('section[data-part="organization"]');
     await section.getByRole('heading', { name: 'Organization' }).waitFor();
-    assert.deepEqual(await section.locator('.ms-hk__field > label').allTextContents(), ['Name', 'Legal name', 'Logo', 'One-line description', 'Email', 'Phone', 'Street address', 'Country', 'Year founded', 'Profile links']);
+    assert.deepEqual(await section.locator('.ms-hk__field > label').allTextContents(), ['Name', 'Legal name', 'Slogan', 'One-line description', 'Logo', 'Picture of the company', 'Email', 'Phone', 'Street address', 'City', 'Province or state', 'Postal code', 'Country', 'Year founded', 'Number of people', 'Founders', 'Where you work', 'Profile links', 'Catalog name']);
     await section.getByLabel('Email', { exact: true }).fill('nobody');
     await section.getByLabel('Profile links').fill('https://x.com/exampleco\nlinkedin.com/company/example');
     await saveBtn('Save the settings').click();
@@ -297,6 +297,65 @@ describe('Site settings → Search & AI and Tracking', { skip }, () => {
     assert.equal(await section.getByLabel('Profile links').inputValue(), 'https://x.com/exampleco\nhttps://www.linkedin.com/company/example');
     for (const l of ['Name', 'Email', 'Year founded']) await section.getByLabel(l, { exact: true }).fill('');
     await section.getByLabel('Profile links').fill('');
+    await saveBtn('Save the settings').click();
+    await page.getByText('The settings are saved. The site builds them now.').waitFor();
+    assert.deepEqual(onDisk(), before);
+    await app.jobs.idle();
+  });
+
+  test('Organization lists: a contact point, an office and the catalog are added as rows; a wrong part is refused under its own field; Save writes them and a reload shows them', async () => {
+    await page.reload();
+    await page.getByRole('heading', { name: 'Search & AI', level: 2 }).waitFor();
+    const before = onDisk();
+    const section = page.locator('section[data-part="organization"]');
+    await section.getByRole('heading', { name: 'Organization' }).waitFor();
+    // a contact point with a wrong email: the refusal sits under that email and nothing is written
+    await section.getByRole('button', { name: 'Add a contact point' }).click();
+    const contact = section.locator('[data-list="contactPoint"] .ms-hk__row').first();
+    await contact.getByLabel('Type').fill('sales');
+    await contact.getByLabel('Email').fill('nobody');
+    await saveBtn('Save the settings').click();
+    await contact.locator('.ms-hk__msg', { hasText: /The email is not an address/ }).waitFor();
+    assert.deepEqual(onDisk(), before, 'nothing was written');
+    await contact.getByLabel('Email').fill('sales@example.com');
+    await contact.getByLabel('Where').fill('CA, US');
+    await contact.getByLabel('Languages').fill('English, French');
+    // an office
+    await section.getByRole('button', { name: 'Add an office' }).click();
+    const office = section.locator('[data-list="location"] .ms-hk__row').first();
+    await office.getByLabel('Name').fill('Toronto office');
+    await office.getByLabel('Street address').fill('1 Main Street');
+    await office.getByLabel('City').fill('Toronto');
+    await office.getByLabel('Country').fill('CA');
+    // the catalog
+    await section.getByLabel('Catalog name').fill('Our services');
+    await section.getByRole('button', { name: 'Add a service or product' }).click();
+    const item = section.locator('[data-list="items"] .ms-hk__row').first();
+    await item.getByLabel('Name').fill('SEO audit');
+    await item.getByLabel('Price').fill('499');
+    await saveBtn('Save the settings').click();
+    await item.locator('.ms-hk__msg', { hasText: /needs its currency/ }).waitFor();
+    await item.getByLabel('Currency').fill('cad');
+    await item.getByLabel('Kind').selectOption('Product');
+    await shot('5e-organization-lists');
+    await saveBtn('Save the settings').click();
+    await page.getByText('The settings are saved. The site builds them now.').waitFor();
+    assert.deepEqual(onDisk(), {
+      ...before,
+      organization: {
+        contactPoint: [{ contactType: 'sales', email: 'sales@example.com', areaServed: ['CA', 'US'], availableLanguage: ['English', 'French'] }],
+        location: [{ name: 'Toronto office', address: { streetAddress: '1 Main Street', addressLocality: 'Toronto', addressCountry: 'CA' } }],
+        hasOfferCatalog: { name: 'Our services', items: [{ name: 'SEO audit', type: 'Product', price: '499', priceCurrency: 'cad' }] },
+      },
+    });
+    await app.jobs.idle();
+    await page.reload();
+    await section.getByRole('heading', { name: 'Organization' }).waitFor();
+    assert.equal(await section.locator('[data-list="contactPoint"] .ms-hk__row').first().getByLabel('Where').inputValue(), 'CA, US');
+    assert.equal(await section.locator('[data-list="items"] .ms-hk__row').first().getByLabel('Currency').inputValue(), 'CAD', 'the server writes the currency in capitals');
+    // remove every row: the part leaves the file again
+    for (const list of ['contactPoint', 'location', 'items']) await section.locator(`[data-list="${list}"] .ms-hk__row`).first().getByRole('button', { name: /^Remove / }).click();
+    await section.getByLabel('Catalog name').fill('');
     await saveBtn('Save the settings').click();
     await page.getByText('The settings are saved. The site builds them now.').waitFor();
     assert.deepEqual(onDisk(), before);

@@ -75,6 +75,16 @@ describe('the MCP picture tool', () => {
     assert.doesNotMatch((await reader.tool('site_info')).data.rules.join(' '), /add_image/);
   });
 
+  test('an SVG in base64 is cleaned like an upload, and the answer says what was removed', async () => {
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" onload="alert(1)"><script>alert(1)</script><path d="M0 0h10v10z"/></svg>');
+    const out = await agent.tool('add_image', { alt: 'A mark', data: b64(svg), filename: 'Mark.svg' });
+    assert.equal(out.ok, true, out.text);
+    const d = out.data;
+    assert.deepEqual([d.type, d.width, d.height], ['image/svg+xml', 10, 10]);
+    assert.deepEqual(d.cleaned, ['a script', 'event handlers (onclick, onload, …)']);
+    assert.equal(fs.readFileSync(path.join(fx.site, d.path), 'utf8'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0h10v10z"/></svg>');
+  });
+
   test('a good PNG in base64: through the editor’s upload (re-encoded, named, indexed, committed naming the agent), with what to write in an entry', async () => {
     const calls = srv.app.codec.calls;
     const out = await agent.tool('add_image', { alt: 'A rhino on the grass', data: b64(makePng()), filename: 'Rhino Field.PNG' });
@@ -147,8 +157,7 @@ describe('the MCP picture tool', () => {
       [{ alt: 'Both', data: png, url: `${web.base}/pics/team-photo.png` }, /Send the picture once: its web address in "url", or its bytes in base64 in "data"\./],
       [{ alt: 'Neither' }, /Send the picture once/],
       [{ alt: 'Not base64', data: 'this is not base64!' }, /"data" is not base64\./],
-      [{ alt: 'Text', data: b64(Buffer.from('Just some words, not a picture at all.')) }, /This is not a picture\. add_image takes JPEG, PNG, GIF, WebP, AVIF or an iPhone HEIC\./],
-      [{ alt: 'Script', data: b64(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')) }, /SVG files are not accepted \(they can carry scripts\)/],
+      [{ alt: 'Text', data: b64(Buffer.from('Just some words, not a picture at all.')) }, /This is not a picture\. add_image takes JPEG, PNG, GIF, WebP, AVIF, SVG or an iPhone HEIC\./],
       [{ alt: 'A brochure', data: b64(Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n')) }, /This is a PDF document, not a picture\./],
       [{ alt: 'A page', url: `${web.base}/pics/page.html` }, /What this address sends is not a picture\./],
       [{ alt: 'Mine', data: png, collection: 'nope' }, /No collection "nope"/],

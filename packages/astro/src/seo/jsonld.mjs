@@ -3,32 +3,14 @@
 // FAQ, a video). Plain functions that return plain objects: no Astro, no disk. The addresses come in absolute.
 // docs/SEO.md §1: "schema is generated from the fields, never stored by hand".
 
+import { parseDate } from '@markstage/core/dates';
+import { htmlText } from '@markstage/core/html-text';
+import { orgId } from './org-node.mjs';
+
+export { orgId, organizationNode } from './org-node.mjs';
+
 const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length)));
 const base = (siteUrl) => String(siteUrl ?? '').replace(/\/+$/, '');
-
-/** The @id every page gives the site's organization, so search engines see one company. */
-export const orgId = (siteUrl) => `${base(siteUrl)}/#organization`;
-
-/** The Organization from the head settings (`organization`), the site's name when the settings give none. */
-export function organizationNode({ siteUrl, siteName, org = {}, absolute = (s) => s }) {
-  const name = org.name || siteName;
-  if (!name) return null;
-  return clean({
-    '@type': 'Organization',
-    '@id': orgId(siteUrl),
-    name,
-    legalName: org.legalName && org.legalName !== name ? org.legalName : undefined,
-    url: `${base(siteUrl)}/`,
-    logo: org.logo ? { '@type': 'ImageObject', url: absolute(org.logo) } : undefined,
-    description: org.description,
-    email: org.email,
-    telephone: org.phone,
-    foundingDate: org.foundingYear ? String(org.foundingYear) : undefined,
-    address: org.address || org.country ? clean({ '@type': 'PostalAddress', streetAddress: org.address, addressCountry: org.country }) : undefined,
-    contactPoint: org.email || org.phone ? [clean({ '@type': 'ContactPoint', contactType: 'customer support', email: org.email, telephone: org.phone })] : undefined,
-    sameAs: org.sameAs,
-  });
-}
 
 /** The site: one per home page address (each language copy has its own). */
 export function websiteNode({ homeUrl, name, lang, siteUrl }) {
@@ -58,15 +40,14 @@ export function breadcrumbNode(url, crumbs) {
   return {
     '@type': 'BreadcrumbList',
     '@id': `${url}#breadcrumb`,
-    itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: c.url })),
+    itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: htmlText(c.name), item: c.url })),
   };
 }
 
-/** An FAQ: `items` are [{question, answer}] (answers may hold HTML; the tags are dropped). */
+/** An FAQ: `items` are [{question, answer}] (they may hold HTML: tags become spaces, entities become text, see htmlText). */
 export function faqNode(items = [], { url } = {}) {
-  const text = (s) => String(s ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
   const mainEntity = items
-    .map((i) => ({ q: text(i?.question), a: text(i?.answer) }))
+    .map((i) => ({ q: htmlText(i?.question), a: htmlText(i?.answer) }))
     .filter((i) => i.q && i.a)
     .map((i) => ({ '@type': 'Question', name: i.q, acceptedAnswer: { '@type': 'Answer', text: i.a } }));
   if (!mainEntity.length) return null;
@@ -74,10 +55,12 @@ export function faqNode(items = [], { url } = {}) {
 }
 
 /** A video on the page. `uploadDate` is required by Google; a video without one, a name or a thumbnail is left out. */
-export function videoNode({ name, description, thumbnail, uploadDate, embedUrl, contentUrl, duration, url } = {}, { absolute = (s) => s } = {}) {
+export function videoNode({ name: rawName, description: rawDescription, thumbnail, uploadDate, embedUrl, contentUrl, duration, url } = {}, { absolute = (s) => s } = {}) {
+  const name = htmlText(rawName);
+  const description = htmlText(rawDescription);
   if (!name || !thumbnail || !uploadDate || !(embedUrl || contentUrl)) return null;
-  const date = new Date(uploadDate);
-  if (Number.isNaN(+date)) return null;
+  const date = parseDate(uploadDate);
+  if (!date) return null;
   return clean({
     '@type': 'VideoObject',
     '@id': url ? `${url}#video` : undefined,
@@ -95,7 +78,8 @@ export function videoNode({ name, description, thumbnail, uploadDate, embedUrl, 
  * The nodes a page's sections say, by the shape each kind of section has. `rules` maps a section's kind (its
  * `discriminant`) to what it is: `{faq: {as: 'faq', items: 'items', question: 'question', answer: 'answer'}, video:
  * {as: 'video', name: 'title', thumbnail: 'poster', uploadDate: 'date', embedUrl: 'url'}}`: each value a key in the
- * section's `value`. Without rules the usual names are tried for an `faq` section and a `video` section.
+ * section's `value`. Without rules the usual names are tried for an `faq` section and a `video` section. A section whose
+ * value says `structuredData: false` (the key `offKey` names) makes no node.
  */
 export const SECTION_RULES = Object.freeze({
   faq: { as: 'faq', items: 'items', question: 'question', answer: 'answer' },
@@ -104,12 +88,17 @@ export const SECTION_RULES = Object.freeze({
 
 const at = (o, key) => (key ? key.split('.').reduce((v, k) => (v == null ? undefined : v[k]), o) : undefined);
 
-export function sectionNodes(sections, { url, rules = SECTION_RULES, absolute } = {}) {
+/** The key a section's value uses to switch its structured data off (`structuredData: false`); a site may name another with `head.structuredDataKey`. */
+export const SECTION_OFF_KEY = 'structuredData';
+
+export function sectionNodes(sections, { url, rules = SECTION_RULES, absolute, offKey = SECTION_OFF_KEY } = {}) {
   const out = [];
   let n = 0;
   for (const s of Array.isArray(sections) ? sections : []) {
     const rule = rules[String(s?.discriminant ?? s?.kind ?? '')];
     if (!rule || !s?.value) continue;
+    // a section can opt out: `structuredData: false` in its value (or on the section itself) makes no node for it
+    if (offKey && (s.value?.[offKey] === false || s[offKey] === false)) continue;
     const v = s.value;
     if (rule.as === 'faq') {
       const list = at(v, rule.items);
@@ -132,15 +121,49 @@ export function extraNodes(items = []) {
   });
 }
 
-/** One graph. Nodes that share an @id are merged into one (the first wins, later fields fill gaps). */
+const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isScalar = (v) => v === null || typeof v !== 'object';
+
+/**
+ * Two values of one property of one node (`later` is the node that came later, a site's own `jsonLd` last):
+ *   - a property only one of them has is kept;
+ *   - two objects are merged property by property, by this same rule, so a richer object on either side loses nothing;
+ *   - two lists of plain values (sameAs, a list of types) are joined without repeats;
+ *   - two other lists (contact points, offers, offices): the later list is used whole, because a list written on
+ *     purpose is the complete list, and mixing it with a generated one would repeat or contradict entries;
+ *   - anything else: the later value.
+ */
+function mergeValue(earlier, later) {
+  if (later === undefined) return earlier;
+  if (earlier === undefined) return later;
+  if (isPlain(earlier) && isPlain(later)) return mergeNode(earlier, later);
+  if (Array.isArray(earlier) && Array.isArray(later)) {
+    if (earlier.every(isScalar) && later.every(isScalar)) return [...new Set([...earlier, ...later])];
+    return later.length ? later : earlier;
+  }
+  return later;
+}
+
+function mergeNode(earlier, later) {
+  const out = { ...earlier };
+  for (const [k, v] of Object.entries(later)) out[k] = mergeValue(earlier[k], v);
+  return out;
+}
+
+/**
+ * One graph. Nodes that share an @id are merged into one, at the place of the first (docs/HEAD-KIT.md "Structured data
+ * from the fields"): the Organization Markstage writes from the head settings comes first, so a node a site gives for
+ * the same @id (`jsonLd`) adds to it and, where both say something, wins; see mergeValue for how each kind of value
+ * is merged.
+ */
 export function graphOf(nodes) {
-  const byId = new Map();
+  const at = new Map();
   const out = [];
   for (const n of nodes.filter(Boolean)) {
     const id = n['@id'];
-    if (id && byId.has(id)) Object.assign(byId.get(id), { ...n, ...byId.get(id) });
+    if (id && at.has(id)) out[at.get(id)] = mergeNode(out[at.get(id)], n);
     else {
-      if (id) byId.set(id, n);
+      if (id) at.set(id, out.length);
       out.push(n);
     }
   }

@@ -49,13 +49,20 @@ describe('the human check, alone', () => {
     assert.equal((await checkHuman(human, 'other', opts(cf.impl))).verdict, 'bot');
     const reused = fakeCloudflare(() => ({ json: { success: false, 'error-codes': ['timeout-or-duplicate'] } }));
     assert.equal((await checkHuman(human, 'old', opts(reused.impl))).verdict, 'bot');
-    // a refusal is a refusal whatever the HTTP status (Cloudflare does not document its statuses)
-    for (const status of [400, 429, 500]) {
+    // a refusal is a refusal whatever the HTTP status below 500 (Cloudflare does not document its statuses)
+    for (const status of [400, 403, 429]) {
       const refused = fakeCloudflare(() => ({ status, json: { success: false, 'error-codes': ['invalid-input-response'] } }));
       assert.equal((await checkHuman(human, 'bad', opts(refused.impl))).verdict, 'bot', `status ${status}`);
     }
     const noReason = fakeCloudflare(() => ({ json: { success: false } }));
     assert.equal((await checkHuman(human, 'bad', opts(noReason.impl))).verdict, 'bot');
+  });
+
+  test('an answer that says success but names no site is a failed check, not a skipped one (Turnstile, and the others the same)', async () => {
+    const cf = fakeCloudflare(() => ({ json: { success: true } }));
+    const r = await checkHuman(human, 'pass', opts(cf.impl));
+    assert.equal(r.verdict, 'bot');
+    assert.match(r.why, /named no site/);
   });
 
   test('the widget action: a pass made for another action is refused when the form names one', async () => {
@@ -96,7 +103,7 @@ describe('the human check, alone', () => {
     assert.throws(() => formsOf(form({ kind: 'turnstile', siteKey: SITE_KEY, action: 'no spaces' }), fail), /human.action/);
     assert.throws(() => formsOf(form({ kind: 'turnstile', siteKey: '0x4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' }), fail), /looks like the secret key/);
     assert.throws(() => formsOf(form({ kind: 'turnstile', siteKey: SITE_KEY, secret: 'x' }), fail), /human.secret: unknown/);
-    assert.throws(() => formsOf(form({ kind: 'recaptcha', siteKey: SITE_KEY }), fail), /must be 'turnstile'/);
+    assert.throws(() => formsOf(form({ kind: 'recaptcha-v2', siteKey: SITE_KEY }), fail), /must be one of/);
     assert.throws(() => formsOf(form({ kind: 'turnstile', siteKey: SITE_KEY, field: 'email' }), fail), /not a field/);
   });
 });

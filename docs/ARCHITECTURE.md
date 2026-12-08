@@ -123,7 +123,7 @@ Argon2id/scrypt password hashes; no default password (first owner via one-time C
 httpOnly + Secure + SameSite=Strict cookies, rotated at login, idle + absolute timeout, server-side revoke; CSRF
 (Origin check + token on every write); login rate limit + progressive lockout + constant-time compare; TOTP 2FA with
 recovery codes; every API action checks role server-side; path/slug allowlists (no traversal); upload type sniffing,
-size limits, SVG rejected or sanitized, images re-encoded; raw HTML in the editor drawn through the editor's own sanitiser (`canvas-shell/dom.ts cleanHtml`) and
+size limits, SVG cleaned by an allow-list (`media/svg.mjs`), images re-encoded; raw HTML in the editor drawn through the editor's own sanitiser (`canvas-shell/dom.ts cleanHtml`) and
 Contributor cannot save raw HTML; strict CSP and security headers; audit log (who did what, when, from where);
 secrets only in env/files outside the repo; dev mode binds to 127.0.0.1 only and is refused in production.
 

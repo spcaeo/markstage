@@ -4,6 +4,7 @@
 //   markstage.db   the database (users, sessions, media records, jobs, audit), copied consistently while it runs
 //   site.bundle    the site repo with every branch and its history, uploads included (they are committed)
 //   config.json    the server config (it may hold keys: the backup folder is private, 0700)
+//   form-files/    the files visitors attached to form messages (forms/files.mjs), when there are any
 //   manifest.json  when, the commit, each file's size and sha256
 // The newest `keep` are kept. A failed backup is told to the administrators. Site health shows the last one.
 //   POST /site/backup   back up now (owner, administrator): {job}
@@ -29,6 +30,16 @@ const sha256 = (file) =>
       .on('error', reject)
       .on('end', () => resolve(h.digest('hex')));
   });
+
+/** The files under a folder, as paths relative to it (one level of folders is enough: form-files/). */
+function listFiles(root, rel = '') {
+  const out = [];
+  for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+    if (e.isDirectory()) out.push(...listFiles(root, path.join(rel, e.name)));
+    else if (e.isFile()) out.push(path.join(rel, e.name));
+  }
+  return out;
+}
 
 export function createBackup(app) {
   const { config, db, clock, git, repoLock, jobs, audit } = app;
@@ -59,8 +70,11 @@ export function createBackup(app) {
       log(`site repo bundled at ${commit ?? '(no commits)'}\n`);
       const cfg = path.join(config.dataDir, 'config.json');
       if (fs.existsSync(cfg)) fs.copyFileSync(cfg, path.join(tmp, 'config.json'));
+      // the files visitors attached to messages, kept beside the database (a copy of the folder, as it is)
+      const attached = path.join(config.dataDir, 'form-files');
+      if (fs.existsSync(attached)) fs.cpSync(attached, path.join(tmp, 'form-files'), { recursive: true });
       const files = [];
-      for (const f of fs.readdirSync(tmp).sort()) files.push({ name: f, bytes: fs.statSync(path.join(tmp, f)).size, sha256: await sha256(path.join(tmp, f)) });
+      for (const f of listFiles(tmp)) files.push({ name: f, bytes: fs.statSync(path.join(tmp, f)).size, sha256: await sha256(path.join(tmp, f)) });
       fs.writeFileSync(path.join(tmp, 'manifest.json'), JSON.stringify({ at: nowIso(clock()), commit, files }, null, 2) + '\n', { mode: 0o600 });
       fs.renameSync(tmp, final);
       const bytes = files.reduce((n, f) => n + f.bytes, 0);

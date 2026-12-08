@@ -123,3 +123,5 @@ export function withCspSources(policy, needs) {
   add('frame-src', [], needs?.frameOrigins ?? [], ['child-src', 'default-src']);
   return dirs.map(([n, s]) => [n, ...s].join(' ')).join('; ');
 }
+
+export { humanCheckSources } from './csp-human.mjs';

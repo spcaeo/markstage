@@ -350,8 +350,12 @@ describe('releases', () => {
     const synced = await ed.post(`/releases/${r.id}/items`, { kind: 'library', item: { kind: 'section', name: 'Banner', synced: true, body: { value: { discriminant: 'hero', value: { heading: 'Hi' } } } } });
     assert.equal(synced.status, 422);
     assert.equal(synced.json.error, 'synced');
+    // an SVG is taken, cleaned as an upload's is; one that cannot be made safe is refused
     const svg = await ed.post(`/releases/${r.id}/media?filename=x.svg`, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'));
-    assert.equal(svg.status, 415);
+    assert.equal(svg.status, 201, svg.text);
+    assert.equal((await ed.del(`/releases/${r.id}/items/${svg.json.item.id}`)).status, 200, 'taken out again: the release below must stay empty');
+    const bomb = await ed.post(`/releases/${r.id}/media?filename=y.svg`, Buffer.from('<!DOCTYPE svg [<!ENTITY a "b">]><svg xmlns="http://www.w3.org/2000/svg"/>'));
+    assert.equal(bomb.status, 415);
     assert.equal((await ed.post(`/releases/${r.id}/items`, { kind: 'entry', collection: 'posts', id: 'bob-draft', version: 'old' })).status, 409);
     assert.equal((await ed.post(`/releases/${r.id}/publish`, { version: 'r0' })).status, 409);
     assert.equal((await ed.post(`/releases/${r.id}/publish`, { version: (await get(r.id)).version })).status, 422, 'empty');

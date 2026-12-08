@@ -15,7 +15,7 @@ job. Server code: `packages/server/src/import/`.
   person's step, and the publish rules' findings are listed in the plan so they are known before then.
 - **Media through the guard.** Files are fetched by the server through the same SSRF guard as the Library's import
   (public addresses only, checked after DNS and on every redirect, ports 80 and 443, size and time limits;
-  docs/SECURITY.md "Fetching from the web"), then go through the upload's pipeline (sniffed, never SVG, re-encoded),
+  docs/SECURITY.md "Fetching from the web"), then go through the upload's pipeline (sniffed, an SVG cleaned, the rest re-encoded),
   all in one commit.
 - Editors and up.
 

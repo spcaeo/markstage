@@ -5,6 +5,7 @@
 // come from the pages' own head (or `locales`), kept only when every address in the set is itself listed and lists the
 // page back; pictures (optional) are the page's share picture and the pictures with alt text in its content.
 // More than 50,000 addresses go in several files under a sitemap index, as the format requires.
+import { isoDate } from '@markstage/core/dates';
 import { pathKey } from './paths.mjs';
 import { pageUrl } from './urls.mjs';
 
@@ -12,7 +13,7 @@ const MAX_URLS = 50_000;
 const MAX_IMAGES = 1000;
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
-const when = (iso) => (iso && !Number.isNaN(Date.parse(iso)) ? new Date(iso).toISOString() : null);
+const when = (iso) => isoDate(iso) ?? null;
 
 /** The path of an absolute address on `base`, or null when it is another site's. */
 function pathOnSite(href, base) {

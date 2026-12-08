@@ -37,6 +37,8 @@ export interface HeadProps {
   trail?: { name: string; path: string }[];
   sections?: unknown[];
   sectionRules?: Record<string, unknown>;
+  /** the key of a section's value that switches its structured data off (`structuredData: false`); default: `head.structuredDataKey` of markstage.config, else "structuredData" */
+  structuredDataKey?: string;
   jsonLd?: object[];
   titleTemplate?: string;
 }
@@ -58,7 +60,7 @@ export function videoNode(video: Record<string, unknown>, opts?: { absolute?: (s
 /** A BreadcrumbList node from [{name, url}]. */
 export function breadcrumbNode(url: string, crumbs: { name: string; url: string }[]): Record<string, unknown>;
 /** The nodes a page's sections say (an FAQ, a video), by the rules that name each kind of section. */
-export function sectionNodes(sections: unknown, opts?: { url?: string; rules?: Record<string, unknown>; absolute?: (src: string) => string }): Record<string, unknown>[];
+export function sectionNodes(sections: unknown, opts?: { url?: string; rules?: Record<string, unknown>; absolute?: (src: string) => string; offKey?: string }): Record<string, unknown>[];
 /** The organization node from the head settings' `organization` (the site's name when it has none). */
 export function organizationNode(opts: { siteUrl: string; siteName?: string; org?: Record<string, unknown>; absolute?: (src: string) => string }): Record<string, unknown> | null;
 /** The Organization's @id every page uses. */
@@ -73,3 +75,15 @@ export function extraNodes(items?: object[]): Record<string, unknown>[];
 export function jsonLdText(graph: object): string;
 export function robotsList(v: unknown): string[];
 export function indexable(robots: string[]): boolean;
+/** An Offer node from `{name, description, url, price, priceCurrency, availability, itemOffered}`, or null when it says nothing. A node (with an `@type`) is passed through. */
+export function offerNode(offer: Record<string, unknown>, opts?: { absolute?: (src: string) => string }): Record<string, unknown> | null;
+/** One offer, or a list of them (one stays an object), or null. */
+export function offersOf(offers: unknown, opts?: { absolute?: (src: string) => string }): Record<string, unknown> | Record<string, unknown>[] | null;
+/** An OfferCatalog from `{id, name, description, url, items: [{name, description, url, type, price, priceCurrency}]}`, or null without items. */
+export function offerCatalogNode(catalog: Record<string, unknown>, opts?: { absolute?: (src: string) => string }): Record<string, unknown> | null;
+/** A Service from `{id, name, description, url, serviceType, provider, areaServed, image, offers, hasOfferCatalog}`, or null without a name. */
+export function serviceNode(service: Record<string, unknown>, opts?: { absolute?: (src: string) => string }): Record<string, unknown> | null;
+/** A service's provider: the Organization's @id, a name or a node. */
+export function providerNode(provider: unknown): Record<string, unknown> | undefined;
+/** Where a service is offered: a place name or country code, a list, or a node. */
+export function areaNode(area: unknown): unknown;

@@ -203,7 +203,7 @@ export function healthRoutes(router, app) {
       alerts: app.alerts?.status() ?? { email: false, slack: false, webhook: false },
       // form messages whose team alert did not go (they are in the Inbox; the mail is tried again)
       // and the CRM: each form that sends there, whether it can (the environment), and the messages not sent
-      forms: { alertFailed: Number(app.db.prepare("SELECT COUNT(*) AS n FROM form_messages WHERE alert = 'failed'").get().n), geoip: (({ file, ...g }) => g)(app.geo?.status() ?? { on: false }), crm: app.forms?.crm.status() ?? { forms: [], failed: 0 }, leads: app.forms?.leads?.status() ?? { forms: [], failed: 0 } },
+      forms: { human: app.forms?.humanStatus() ?? [], alertFailed: Number(app.db.prepare("SELECT COUNT(*) AS n FROM form_messages WHERE alert = 'failed'").get().n), geoip: (({ file, ...g }) => g)(app.geo?.status() ?? { on: false }), crm: app.forms?.crm.status() ?? { forms: [], failed: 0 }, leads: app.forms?.leads?.status() ?? { forms: [], failed: 0 } },
       // what the host serves for every address the build knows (the site's health hook)
       addresses: app.addresses?.status() ?? { on: false },
     };

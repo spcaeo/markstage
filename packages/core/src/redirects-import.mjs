@@ -39,17 +39,52 @@ export function parseCsv(text) {
 const norm = (h) => String(h).toLowerCase().replace(/[^a-z0-9]+/g, '');
 const SOURCE = ['source', 'sources', 'sourceurl', 'urlfrom', 'from', 'oldurl', 'olduri', 'url', 'requesturl'];
 const TARGET = ['target', 'destination', 'destinationurl', 'urlto', 'to', 'newurl', 'redirectto', 'actiondata'];
-const CODE = ['code', 'type', 'headercode', 'httpcode', 'statuscode', 'redirecttype'];
+const CODE = ['code', 'type', 'headercode', 'httpcode', 'statuscode', 'redirecttype', 'redirectiontype'];
 const STATE = ['status', 'enabled', 'state', 'active'];
 const REGEX = ['regex', 'isregex'];
 const MATCH = ['comparison', 'match', 'matchtype'];
+/** A "gone" answer: the page was taken away, there is no new address. A redirects store holds redirects only. */
+const GONE = { 410: 'gone', 451: 'unavailable for legal reasons' };
+/** What the type or code cell of a row may hold besides a number: the word Redirection puts in its own "type" column. */
+const PLAIN_TYPE = /^(url|redirect|redirection|redirects)$/i;
+
+/**
+ * The HTTP status in a type or code cell: 301, "301", "REDIRECT_301" (a WPGraphQL export), "301 Moved Permanently".
+ * null when the cell holds no three-digit status.
+ */
+export function statusIn(cell) {
+  const m = /(?<![0-9])([1-5][0-9]{2})(?![0-9])/.exec(String(cell ?? ''));
+  return m ? Number(m[1]) : null;
+}
+
+const COMPARED = /^(exact|contains|start|end|regex):(.*)$/i;
 
 /**
  * Rank Math keeps its sources as a PHP-serialized list: a:1:{i:0;a:3:{s:7:"pattern";s:4:"/old";s:10:"comparison";s:5:"exact";…}}.
- * Returns [{pattern, comparison}], or the plain text as one exact source when it is not serialized.
+ * Also read: a JSON list, and "COMPARISON:pattern" parts joined by " ; " (a CSV built from WPGraphQL's Rank Math fields).
+ * Returns [{pattern, comparison}], or the plain text as one exact source when it is none of these.
  */
 export function phpSources(value) {
   const v = String(value ?? '').trim();
+  if (/^[[{]/.test(v)) {
+    // a JSON list (a WPGraphQL export): ["/old"], or [{"pattern":"/old","comparison":"exact"}]
+    try {
+      const doc = JSON.parse(v);
+      const list = (Array.isArray(doc) ? doc : [doc]).map((x) => (typeof x === 'string' ? { pattern: x, comparison: 'exact' } : { pattern: String(x?.pattern ?? x?.url ?? x?.source ?? ''), comparison: String(x?.comparison ?? x?.match ?? 'exact').toLowerCase() }));
+      if (list.length) return list;
+    } catch {
+      // not JSON after all: read it as a plain address
+    }
+  }
+  // a CSV built from WPGraphQL's Rank Math fields: "EXACT:old-path/" or several joined by " ; " (COMPARISON:pattern,
+  // the comparison one of Rank Math's: EXACT, CONTAINS, START, END, REGEX; the pattern usually has no leading slash)
+  if (COMPARED.test(v)) {
+    return v
+      .split(/\s+;\s+/)
+      .map((part) => COMPARED.exec(part.trim()))
+      .filter(Boolean)
+      .map((m) => ({ pattern: m[2].trim(), comparison: m[1].toLowerCase() }));
+  }
   if (!v.startsWith('a:')) return [{ pattern: v, comparison: 'exact' }];
   const out = [];
   for (const m of v.matchAll(/s:\d+:"pattern";s:\d+:"((?:[^"\\]|\\.)*)";(?:s:\d+:"comparison";s:\d+:"([a-z]*)";)?/g)) out.push({ pattern: m[1], comparison: m[2] || 'exact' });
@@ -84,8 +119,10 @@ export function importCsv(text, { origin = null } = {}) {
   if (rows.length < 2) return { redirects: [], skipped: [], issues: ['The file has no rows under its header.'] };
   const header = rows[0].map(norm);
   const col = (names) => header.findIndex((h) => names.includes(h));
-  const [s, t, c, st, rx, mt] = [SOURCE, TARGET, CODE, STATE, REGEX, MATCH].map(col);
-  if (s < 0 || t < 0) return { redirects: [], skipped: [], issues: [`The file's first row names no old-address column and new-address column (it has: ${rows[0].join(', ')}). Rank Math and Redirection export "source" and "target" or "destination".`] };
+  const [s, t, st, rx, mt] = [SOURCE, TARGET, STATE, REGEX, MATCH].map(col);
+  // the type or code may sit in more than one column (Redirection has "code": 301 and "type": url)
+  const codeCols = header.flatMap((h, i) => (CODE.includes(h) ? [i] : []));
+  if (s < 0 || t < 0) return { redirects: [], skipped: [], issues: [`The file's first row names no old-address column and new-address column (it has: ${rows[0].join(', ')}). Rank Math, Redirection and a WPGraphQL export have "source" (or "sources") and "target" or "destination" (docs/REDIRECTS.md, "Importing redirects").`] };
   const redirects = [];
   const skipped = [];
   rows.slice(1).forEach((r, n) => {
@@ -94,11 +131,14 @@ export function importCsv(text, { origin = null } = {}) {
     const target = String(r[t] ?? '').trim();
     if (!sources.length || !sources[0].pattern) return void skipped.push({ row, from: String(r[s] ?? ''), why: 'It has no old address.' });
     const state = st >= 0 ? norm(r[st]) : '';
-    if (['disabled', 'inactive', 'trash', 'trashed', '0', 'false'].includes(state)) return void skipped.push({ row, from: sources[0].pattern, why: 'It is switched off in the plugin.' });
+    if (['disabled', 'inactive', 'deactivated', 'trash', 'trashed', '0', 'false'].includes(state)) return void skipped.push({ row, from: sources[0].pattern, why: 'It is switched off in the plugin.' });
     if (rx >= 0 && ['1', 'true', 'yes'].includes(norm(r[rx]))) return void skipped.push({ row, from: sources[0].pattern, why: 'It is a pattern (a regular expression), which a list of addresses cannot say.' });
-    const code = c >= 0 ? Number(String(r[c] ?? '').trim()) : 301;
-    const status = Number.isInteger(code) && STATUSES.includes(code) ? code : 301;
-    if (c >= 0 && String(r[c] ?? '').trim() && !(code >= 300 && code < 400)) return void skipped.push({ row, from: sources[0].pattern, why: `Its type is ${r[c]}, not a redirect (a 410 or a 451 says the page is gone).` });
+    const cells = codeCols.map((i) => String(r[i] ?? '').trim()).filter(Boolean);
+    const found = cells.map(statusIn).find((n) => n !== null);
+    if (found === undefined && cells.some((x) => !PLAIN_TYPE.test(x))) return void skipped.push({ row, from: sources[0].pattern, why: `Its type is ${cells[0]}, which is not a redirect.` });
+    const status = found ?? 301;
+    if (GONE[status]) return void skipped.push({ row, from: sources[0].pattern, gone: status, why: `It is a ${status} (${GONE[status]}): the page was taken away, not moved. The redirects store holds redirects only, so it is not imported; answer it with a ${status} on the host.` });
+    if (!STATUSES.includes(status)) return void skipped.push({ row, from: sources[0].pattern, why: `Its type is ${status}, not a redirect Markstage stores (${STATUSES.join(', ')}).` });
     for (const src of sources) {
       const comparison = (mt >= 0 && norm(r[mt])) || src.comparison;
       if (comparison && comparison !== 'exact') {

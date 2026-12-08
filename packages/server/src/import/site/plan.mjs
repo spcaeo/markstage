@@ -279,8 +279,7 @@ export async function makeSitePlan(app, ctx, entries, { bundle, mapping: given, 
     const m = mediaFor(u, n?.attrs?.alt ?? '');
     if (!m) {
       const name = fileNameOf(u, base);
-      if (ownImage(u) && /\.svg$/i.test(name)) note({ kind: 'image', text: `An SVG picture on the old site (${name}) is still shown from there: SVG files are not brought in, since they can carry scripts. Save it as PNG or WebP and put that in its place.` });
-      else if (ownImage(u)) note({ kind: 'image', text: `A picture on the old site (${name}) is still shown from there: only JPEG, PNG, GIF, WebP, AVIF and HEIC pictures are brought in.` });
+      if (ownImage(u)) note({ kind: 'image', text: `A picture on the old site (${name}) is still shown from there: only JPEG, PNG, GIF, WebP, AVIF, SVG and HEIC pictures are brought in.` });
       else if (/^https?:/.test(u)) note({ kind: 'image', text: `A picture from ${new URL(u).hostname} was kept as a link to that site.` });
       return u;
     }

@@ -145,7 +145,7 @@ function make(doc: HeadDoc, ctx: ScreenCtx, reload: () => Promise<void>): Part {
       copies(),
       skip(),
       socialSection({ doc, draft: draft.social, edit, errors, changed }),
-      organizationSection({ doc, draft: draft.organization, edit, errors, changed }),
+      organizationSection({ doc, draft: draft.organization, edit, errors, changed, redraw: draw }),
       crawlSection({ doc, draft: draft.crawl, edit, errors, changed, redraw: draw }),
       feedsSection({
         feeds: draft.feeds,

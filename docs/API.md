@@ -28,6 +28,13 @@ The editor (`packages/editor`) and the server (`packages/server`) both follow th
 - **Roles** (`owner`, `administrator`, `editor`, `author`, `contributor`) and what each may do: docs/API-PERMISSIONS.md.
   Entries come with a `can` object so the editor greys out what the user may not do; the server checks every
   action again.
+- **Dev mode answers a part of the routes.** `astro dev` has no sign-in, users, publishing or history. Which routes it
+  answers, which it hands to a Markstage server on this machine (`MARKSTAGE_DEV_SERVER`: the links and topics) and which
+  only the server answers is one list, `ROUTES` in `@markstage/core/dev-routes` (packages/core/src/dev-routes.mjs). The
+  editor does not send a server-only call in dev (it would be a 404 in the browser console), and a test reads every call
+  the editor makes and fails for one that is in no line of the list: a new call is put there on purpose, as a dev route
+  (built in `packages/astro/src/api*.mjs`) or as server only. In dev, `GET ai` answers `{on: false, reason: 'dev', why,
+  kinds: []}` and `GET collections/:c/schema` answers `{entry: null}` for a Markdown collection.
 
 ## Auth
 
@@ -98,8 +105,8 @@ site's `src/content.config.ts`: a dropdown for an enum, every section kind in "A
 `markstage-server validate`, a free check of the entries. docs/API-SCHEMA.md.
 
 `GET collections/:c/schema` → `{entry: Field}` (core's schema descriptor: `{type: 'object', fields}`, with
-`array`, `conditional`, `text`, `select`, `image`, `relationship`… fields). `404 {error: 'no-schema'}` when the
-collection has none.
+`array`, `conditional`, `text`, `select`, `image`, `relationship`… fields). `{entry: null}` when the
+collection has none (an answer, so the editor's call is not a 404 in the browser console).
 
 `GET collections` → `[{id, label, format: 'md'|'json', hasStatus: bool, counts: {all, draft, scheduled, published,
 trash}, can: {create}}]`.
@@ -586,7 +593,7 @@ sourceUrl}`, or for a picture fetched from a web address (an import from address
 upload with `?source=<address>`) `{provider: 'web', label: <host>, sourceUrl}`, so its licence can be checked later). `path` is the
 repo-relative file (`src/assets/uploads/2026/10/name.webp`), `url` is what to put in content (from the site config).
 Uploads: JPEG, PNG, GIF, WebP and AVIF images, and PDF documents, by content sniffing (the extension and
-`Content-Type` are ignored). SVG, HTML and everything else is `415`, with what can be uploaded. An iPhone photo
+`Content-Type` are ignored). HTML and everything else is `415`, with what can be uploaded. An SVG is cleaned (scripts, event handlers, `foreignObject`, animation and every outside address removed, docs/SECURITY.md "SVG pictures"), stored as the cleaned file, and the answer has `cleaned: [what was removed]` when anything was; one that cannot be made safe is `415` in words. `media.svg: false` in the config refuses SVG. An iPhone photo
 (HEIC) becomes a JPEG when the server's image library can read HEIC (sharp built with libheif and an HEVC decoder;
 the prebuilt sharp cannot) or through `media.heicCommand` (e.g. libheif's `heif-dec {in} {out}`, docs/DEPLOY.md),
 else `415` with how to send a JPEG instead. A PDF is stored as it is (never
@@ -597,7 +604,7 @@ content (the editor enforces it; the library stores a default alt).
 
 ### Importing media
 
-Many files at once, each through the upload pipeline above (sniffed, never SVG, HEIC read, re-encoded, under
+Many files at once, each through the upload pipeline above (sniffed, an SVG cleaned, HEIC read, re-encoded, under
 `YYYY/MM/`), all of them in one commit by the person importing, audited as `media.import` (each file, and the commit
 with its files). Each is a dry run first. Authors and up (`media.import`).
 
@@ -613,14 +620,16 @@ nothing could be imported. On the server, `markstage-server media import <folder
 ### Indexing existing files
 
 A site that had its pictures before Markstage has them under the media folder (config `media.dir`) with no row in
-the library, so Images & files shows none. `POST media/index` `{dry?}` (owner and administrators, `media.index`)
+the library, so Images & files shows none. `POST media/index` `{dry?, cleanSvg?}` (owner and administrators, `media.index`)
 walks that folder (sub-folders too, hidden files left out) and registers every file the library does not list yet,
 in place: nothing is copied, moved or committed. A row gets what the file tells: the type from its bytes (never the
 name), its size, an image's width and height from the header, the file's modified time as `uploadedAt`; no uploader,
-no alt text. A file already listed, one of a kind the site does not take (SVG, text, unknown bytes) or a link that
-leaves the repo is left out and named. Answer: `{found, added: [{path, type, bytes, width, height, used}], known,
-skipped: [{path, reason}], dry}` (`used`: how many entries name the file, found as for an upload). Safe to run again.
-Audited as `media.index` when it adds. On the server, `markstage-server media index [--dry]` does the same. The empty
+no alt text. A file already listed, one of a kind the site does not take (text, unknown bytes) or a link that
+leaves the repo is left out and named. An SVG that is byte for byte what the cleaner would write is listed as it is; any other is left out
+with why, unless `cleanSvg: true` (CLI `--clean-svg`) cleans it in place first (rewritten in the working copy, not committed).
+Answer: `{found, added: [{path, type, bytes, width, height, used}], known,
+skipped: [{path, reason}], cleaned: [{path, removed}], dry}` (`used`: how many entries name the file, found as for an upload). Safe to run again.
+Audited as `media.index` when it adds. On the server, `markstage-server media index [--dry] [--clean-svg]` does the same. The empty
 Images & files screen offers it to an owner or administrator ("Find the site's existing files").
 
 ### Stock photos

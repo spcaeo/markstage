@@ -98,7 +98,7 @@ run first: what would come in, which ids are here already (`exists`), and every 
 written. Then every item, picture and media file goes in one commit `Library: import N items from <file>`, audited as
 `library.import`. An id already here is skipped (`onClash: skip`, the default) or copied under a new id (`copy`).
 Each item passes the same checks as one made here (kind, fields, the unsafe-link rule); a picture must be a PNG of at
-most 200 KB with its checksum, a media file an image or document this site takes (never SVG) with its checksum;
+most 200 KB with its checksum, a media file an image or document this site takes (an SVG is cleaned first) with its checksum and a name that ends with what the file is (`.png` for a PNG, `.svg` for an SVG; a PDF called `evil.html` is left out);
 whatever fails is left out and named in `problems`. A media file already at that path with other bytes is kept, and
 said. Media files get their library row (alt text from the pack).
 
@@ -135,7 +135,7 @@ becomes a shared section (or snippet) named after its first heading, in the fold
 `imported: {from: "url", source}` in its file. Its text goes through Markdown into the site's own blocks (headings,
 paragraphs, bold and italic, links, lists, quotes, code, tables, pictures); everything else is left behind. Its
 pictures (at most 20, within a minute in all) are fetched through the same guard and stored like uploads (sniffed,
-never SVG, HEIC read, re-encoded); the items point at the stored copies. A picture that fails (gone, too large, not
+an SVG cleaned, HEIC read, re-encoded); the items point at the stored copies. A picture that fails (gone, too large, not
 an image) is named in `problems` and left out of its item. The items and the pictures go in one commit `Library:
 import N items from <host>`, audited as `library.import` (`from: "url"`, the address, the commit, the items, the
 files). A part with nothing left once cleaned is left out and named.

@@ -88,7 +88,7 @@ describe('Moved addresses: Import', { skip }, () => {
     await page.getByText('Left out (2)').click();
     const text = await page.locator('.ms-adm-importlist').first().innerText();
     assert.match(text, /\/blog\/\(\.\*\)\s*\(row 4\) It is a pattern/);
-    assert.match(text, /\/gone\/\s*\(row 5\) Its type is 410/);
+    assert.match(text, /\/gone\/\s*\(row 5\) It is a 410 \(gone\)/);
     await page.getByText('Kept as they were (1)').click();
     assert.match(await page.locator('.ms-adm-importlist').nth(1).innerText(), /\/already\/ The site sends it to \/blog\/hello-world\/; the file says \/elsewhere\//);
     assert.equal(fx.git('rev-parse', 'HEAD').trim(), was, 'nothing was committed');

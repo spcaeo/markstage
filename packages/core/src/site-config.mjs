@@ -321,7 +321,8 @@ export const CONFIG_FILES = ['markstage.config.mjs', 'markstage.config.js', 'mar
 export const GO_LIVE = 'It goes live when the change is committed and the site is built and deployed, or published from the Markstage server.';
 // The head kit (docs/HEAD-KIT.md): `file` is the JSON the editor's Site settings write (Search & AI, Tracking), inside
 // the site; `main` the simple selector of each page's main content for its Markdown copy; `transform` a module whose
-// default export (markdown, {path, lang}) => markdown runs on every Markdown output (a site's own spelling, say).
+// default export (markdown, {path, lang}) => markdown runs on every Markdown output (a site's own spelling, say);
+// `structuredDataKey` names the key of a section's value that switches its structured data off (default structuredData).
 // null when the site does not use it, so a build adds nothing.
 const MAIN_SELECTOR = /^[a-z][a-z0-9-]*(?:[#.][A-Za-z0-9_-]+|\[[A-Za-z0-9_:-]+(?:="[^"\]]*")?\])*$|^(?:[#.][A-Za-z0-9_-]+|\[[A-Za-z0-9_:-]+(?:="[^"\]]*")?\])+$/;
 function headOf(raw, root, fail) {
@@ -332,7 +333,10 @@ function headOf(raw, root, fail) {
   const main = raw.main ?? 'main';
   if (typeof main !== 'string' || !MAIN_SELECTOR.test(main)) fail('head.main is one simple selector: a tag, #id, .class or [attr="value"], or a tag with those (main, main#content, [data-content]).');
   if (raw.transform !== undefined && (typeof raw.transform !== 'string' || !raw.transform)) fail('head.transform must be a path to a module.');
-  return { file, absFile: path.resolve(root, file), main, transform: raw.transform ? path.resolve(root, raw.transform) : null };
+  // the key of a section's value that switches its structured data off (`structuredData: false`): an faq section can opt out of FAQPage
+  const structuredDataKey = raw.structuredDataKey ?? 'structuredData';
+  if (typeof structuredDataKey !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]{0,40}$/.test(structuredDataKey)) fail('head.structuredDataKey must be a plain key name such as "structuredData".');
+  return { file, absFile: path.resolve(root, file), main, transform: raw.transform ? path.resolve(root, raw.transform) : null, structuredDataKey };
 }
 
 function goLiveOf(v) {

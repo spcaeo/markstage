@@ -45,19 +45,66 @@ test('⌘K finds the Social part of Search & AI by its plain words', () => {
 
 test('the Social draft writes only what is set, and nothing at all when it is empty', async () => {
   const { socialRaw } = await import('../src/site-settings/head/social-draft.ts');
-  const empty = { siteName: '', locale: '', twitterCard: 'summary_large_image', twitterSite: '', image: '', favicon: '', appleTouchIcon: '' };
+  const empty = { siteName: '', locale: '', twitterCard: 'summary_large_image', twitterSite: '', image: '', imageAlt: '', favicon: '', appleTouchIcon: '' };
   assert.equal(socialRaw(empty), null);
   assert.deepEqual(socialRaw({ ...empty, siteName: ' Example Co ', twitterCard: 'summary', favicon: '/favicon.svg' }), { siteName: 'Example Co', twitterCard: 'summary', icons: { favicon: '/favicon.svg' } });
+  assert.deepEqual(socialRaw({ ...empty, image: '/share.png', imageAlt: ' The logo on lime ' }), { image: '/share.png', imageAlt: 'The logo on lime' });
   assert.deepEqual(socialRaw({ ...empty, twitterSite: 'exampleco' }), { twitterSite: '@exampleco' }, 'the handle gets its @');
   assert.deepEqual(socialRaw({ ...empty, twitterSite: '@exampleco' }), { twitterSite: '@exampleco' });
 });
 
-test('the Organization draft writes only what is set; the year is a number, the links are one per line', async () => {
-  const { orgRaw } = await import('../src/site-settings/head/org-draft.ts');
-  const empty = { name: '', legalName: '', logo: '', description: '', email: '', phone: '', address: '', country: '', foundingYear: '', sameAs: '' };
+test('the Organization draft writes only what is set; the year is a number, the lists are one per line', async () => {
+  const { orgRaw, blankContact } = await import('../src/site-settings/head/org-draft.ts');
+  const empty = { name: '', legalName: '', logo: '', image: '', description: '', slogan: '', email: '', phone: '', address: '', addressLocality: '', addressRegion: '', postalCode: '', country: '', foundingYear: '', numberOfEmployees: '', founder: '', areaServed: '', sameAs: '', contactPoint: [], location: [], catalogName: '', catalogItems: [] };
   assert.equal(orgRaw(empty), null);
   assert.deepEqual(orgRaw({ ...empty, name: ' Example Co ', foundingYear: '2019', sameAs: 'https://x.com/exampleco\n\n  https://www.linkedin.com/company/example ' }), { name: 'Example Co', foundingYear: 2019, sameAs: ['https://x.com/exampleco', 'https://www.linkedin.com/company/example'] });
   assert.deepEqual(orgRaw({ ...empty, foundingYear: '19' }), { foundingYear: '19' }, 'a wrong year is sent as typed, so the server names it');
+  assert.deepEqual(orgRaw({ ...empty, numberOfEmployees: '25', founder: 'Sam\nKim', areaServed: 'CA\nUS', slogan: 'Ship it.', image: '/team.jpg' }), { numberOfEmployees: 25, founder: ['Sam', 'Kim'], areaServed: ['CA', 'US'], slogan: 'Ship it.', image: '/team.jpg' });
+  assert.deepEqual(orgRaw({ ...empty, numberOfEmployees: '11-50' }), { numberOfEmployees: '11-50' });
+  // the street alone stays plain text, as before; with a city, region or postal code it is the parts of an address
+  assert.deepEqual(orgRaw({ ...empty, address: '1 Main Street', country: 'CA' }), { address: '1 Main Street', country: 'CA' });
+  assert.deepEqual(orgRaw({ ...empty, address: '1 Main Street', addressLocality: 'Toronto', postalCode: 'M5V 2T6', country: 'CA' }), { address: { streetAddress: '1 Main Street', addressLocality: 'Toronto', postalCode: 'M5V 2T6' }, country: 'CA' });
+  assert.deepEqual(orgRaw({ ...empty, addressLocality: 'Toronto' }), { address: { addressLocality: 'Toronto' } });
+  // contact points: commas make lists; an empty row is dropped; a half-filled one goes to the server to be named
+  const contactPoint = [{ ...blankContact(), contactType: 'sales', email: ' sales@example.com ', areaServed: 'CA, US ,', availableLanguage: 'English, French' }, blankContact(), { ...blankContact(), telephone: '+1 555 010 0100' }];
+  assert.deepEqual(orgRaw({ ...empty, contactPoint }), { contactPoint: [{ contactType: 'sales', email: 'sales@example.com', areaServed: ['CA', 'US'], availableLanguage: ['English', 'French'] }, { telephone: '+1 555 010 0100' }] });
+  // offices: the address parts go under address
+  const location = [{ name: 'Toronto office', streetAddress: '1 Main Street', addressLocality: 'Toronto', addressRegion: '', postalCode: '', addressCountry: 'CA', telephone: '' }, { name: '', streetAddress: '', addressLocality: '', addressRegion: '', postalCode: '', addressCountry: '', telephone: '' }];
+  assert.deepEqual(orgRaw({ ...empty, location }), { location: [{ name: 'Toronto office', address: { streetAddress: '1 Main Street', addressLocality: 'Toronto', addressCountry: 'CA' } }] });
+  // the catalog: its name and the items that have anything in them
+  const catalogItems = [{ name: 'SEO audit', description: '', url: '/services/seo-audit/', type: '', price: '499', priceCurrency: 'CAD' }, { name: '', description: '', url: '', type: '', price: '', priceCurrency: '' }, { name: 'Widget', description: '', url: '', type: 'Product', price: '', priceCurrency: '' }];
+  assert.deepEqual(orgRaw({ ...empty, catalogName: 'Our services', catalogItems }), { hasOfferCatalog: { name: 'Our services', items: [{ name: 'SEO audit', url: '/services/seo-audit/', price: '499', priceCurrency: 'CAD' }, { name: 'Widget', type: 'Product' }] } });
+});
+
+test('the Organization draft reads what the server sends, so a save with no change writes the same file', async () => {
+  const { orgDraftOf, orgRaw } = await import('../src/site-settings/head/org-draft.ts');
+  const organization = {
+    name: 'Example Co', legalName: '', logo: '/logo.png', image: '/team.jpg', description: '', slogan: 'Ship it.', email: 'hello@example.com', phone: '', country: 'CA', foundingYear: 2019, numberOfEmployees: '11-50',
+    address: { streetAddress: '1 Main Street', addressLocality: 'Toronto', addressRegion: 'ON', postalCode: 'M5V 2T6' },
+    founder: ['Sam Example'], areaServed: ['CA', 'US'], sameAs: ['https://x.com/exampleco'],
+    contactPoint: [{ contactType: 'sales', telephone: '+1 555 010 0101', areaServed: ['CA'], availableLanguage: ['English', 'French'] }],
+    location: [{ name: 'Toronto office', address: { streetAddress: '1 Main Street', addressLocality: 'Toronto', addressCountry: 'CA' }, telephone: '+1 555 010 0100' }],
+    hasOfferCatalog: { name: 'Our services', items: [{ name: 'SEO audit', price: '499', priceCurrency: 'CAD' }] },
+  };
+  const d = orgDraftOf({ head: { organization } } as never);
+  assert.equal(d.address, '1 Main Street');
+  assert.equal(d.addressLocality, 'Toronto');
+  assert.equal(d.contactPoint[0].areaServed, 'CA');
+  assert.equal(d.contactPoint[0].availableLanguage, 'English, French');
+  assert.deepEqual(orgRaw(d), {
+    name: 'Example Co', logo: '/logo.png', image: '/team.jpg', slogan: 'Ship it.', email: 'hello@example.com', country: 'CA', foundingYear: 2019, numberOfEmployees: '11-50',
+    address: { streetAddress: '1 Main Street', addressLocality: 'Toronto', addressRegion: 'ON', postalCode: 'M5V 2T6' },
+    founder: ['Sam Example'], areaServed: ['CA', 'US'], sameAs: ['https://x.com/exampleco'],
+    contactPoint: [{ contactType: 'sales', telephone: '+1 555 010 0101', areaServed: ['CA'], availableLanguage: ['English', 'French'] }],
+    location: [{ name: 'Toronto office', address: { streetAddress: '1 Main Street', addressLocality: 'Toronto', addressCountry: 'CA' }, telephone: '+1 555 010 0100' }],
+    hasOfferCatalog: { name: 'Our services', items: [{ name: 'SEO audit', price: '499', priceCurrency: 'CAD' }] },
+  });
+  // an address with its country inside moves the country to the country field
+  const inside = orgDraftOf({ head: { organization: { ...organization, country: '', address: { streetAddress: '1 Main Street', addressCountry: 'CA' } } } } as never);
+  assert.equal(inside.country, 'CA');
+  // the old files: a plain street, no new keys
+  const old = orgDraftOf({ head: { organization: { name: 'X', legalName: '', logo: '', description: '', email: '', phone: '', address: '1 Main Street', country: '', foundingYear: null, sameAs: [] } } } as never);
+  assert.deepEqual(orgRaw(old), { name: 'X', address: '1 Main Street' });
 });
 
 test('the Sitemap and robots draft: pictures only while the sitemap is on; the lists are kept while robots is off', async () => {

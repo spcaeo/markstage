@@ -422,7 +422,14 @@ form itself is described in the site's markstage.config <code>forms</code> (docs
 arrives; with the port in development, e.g. <code>&quot;127.0.0.1:18235&quot;</code>). A form is only taken from a page on one of them
 (its <code>Origin</code>), and on those hosts the rest of Markstage answers 404. <code>protectedPages.hosts</code> count too.</li><li><code>&quot;trustProxy&quot;: true</code> behind nginx, so the daily limit counts the visitor's address (the hop nginx appends), not
 nginx's. A posted address is never used.</li><li>nginx passing <code>/markstage/</code> on the site host to Markstage with the <code>Host</code> header (<code>deploy/nginx/site.conf</code> does,
-with a 64 KB body limit).</li><li><code>notify.email</code> (see &quot;Alerts&quot;) for the team mail and the thank-you mail to the visitor. Without it messages still
+with a 64 KB body limit). A form with a file field (docs/API-INBOX.md &quot;File upload&quot;) needs more: one <code>location = /markstage/forms/&lt;id&gt;</code> block for
+EACH such form (the file has a commented example to copy) with <code>client_max_body_size</code> for that form (64 KB plus its
+files' <code>maxBytes</code>), a short <code>client_body_timeout</code> and, if you like, <code>limit_conn</code> and <code>limit_req</code> (the default buffering
+has nginx absorb a slow or stalled upload, so only complete bodies reach Markstage; <code>proxy_request_buffering off</code> lets
+Markstage's own time and memory limits apply instead). Every other form keeps the 64 KB. The files are kept in the data dir
+(<code>form-files/</code>, 0600), for <code>fileKeepDays</code> (90) days, and are part of the backup. The share of the day's file space an address or network may use is
+checked in each server process on its own, so with several processes it can be passed slightly. Site health warns when the disk is
+low; under 10% free, files are no longer kept (the messages are).</li><li><code>notify.email</code> (see &quot;Alerts&quot;) for the team mail and the thank-you mail to the visitor. Without it messages still
 land in the Inbox and the editor's notices. The thank-you mail's words can be changed (or turned off) in Settings →
 Forms; that is kept in the data dir (<code>forms-settings.json</code>).</li></ul>
 <p>Every message is stored in the data dir's database before anything is mailed, so a mail server that is down loses
@@ -440,12 +447,24 @@ environment's <code>production: false</code>) nothing is sent. Old WordPress mes
 Skald as a lead. Its secret comes from the environment the same way: <code>SKALD_LEAD_SECRET</code> (the lead hook's secret
 from Skald's Settings → Leads &amp; integrations; <code>leads.env</code> picks another prefix). Without it nothing is sent and Site
 health says so.</p>
-<p><strong>The human check</strong> (optional). A form with <code>human</code> (docs/CONFIG.md &quot;Forms&quot;) asks Cloudflare Turnstile about the
-page's pass before it stores a message. Its secret comes from the environment the same way: <code>TURNSTILE_SECRET</code> (the
-widget's secret key from Cloudflare's dashboard, Turnstile; <code>human.env</code> picks another prefix). The site key is
-public and sits in the site's config. Without the secret every message goes through with &quot;let through without the
-human check&quot; in its history, so a missing secret never loses a lead. The site's CSP must allow
-<code>https://challenges.cloudflare.com</code> in <code>script-src</code> and <code>frame-src</code>.</p>
+<p><strong>SVG pictures on other hosts.</strong> The nginx recipes serve <code>*.svg</code> and <code>*.svgz</code> with a sandbox policy and <code>nosniff</code>. A static host
+that is not nginx (Netlify, Vercel, GitHub or Cloudflare Pages) sends no such header, so an SVG opened on its own there is
+just as clean as Markstage made it, and no more. SVGs already in a repo from before stay raw there: run
+<code>markstage-server media index --clean-svg</code> once, review what it rewrote in the working copy, and commit it.</p>
+<p><strong>The human check</strong> (optional). A form with <code>human</code> (docs/CONFIG.md &quot;Forms&quot;) asks the vendor about the page's pass
+before it stores a message: Cloudflare Turnstile, Google reCAPTCHA v3 or hCaptcha (<code>human.kind</code>). The secret comes
+from the environment the same way: <code>TURNSTILE_SECRET</code>, <code>RECAPTCHA_SECRET</code> or <code>HCAPTCHA_SECRET</code> (the widget's secret
+key from the vendor's dashboard; <code>human.env</code> picks another prefix). The site key is public and sits in the site's
+config; the secret is never in the repo, the page or the logs. Without the secret every message goes through with
+&quot;let through without the human check&quot; in its history (and Site health says the check is off), so a missing secret never loses a lead. A vendor's published test secret on a live server turns the check off the same way, in words. The site's CSP must
+allow the vendor: <code>humanCheckSources(kind)</code> from <code>@markstage/core/csp</code> gives the exact origins to give
+<code>withCspSources</code> (Turnstile: <code>https://challenges.cloudflare.com</code> in <code>script-src</code> and <code>frame-src</code>; reCAPTCHA: Google's
+<code>/recaptcha/</code> paths in <code>script-src</code> and <code>frame-src</code>; hCaptcha: <code>hcaptcha.com</code> and <code>*.hcaptcha.com</code> in <code>script-src</code>,
+<code>frame-src</code>, <code>style-src</code> and <code>connect-src</code>). Know what that allows: <code>https://www.google.com/recaptcha/</code> also serves a
+script a known CSP-bypass technique can use (a JSONP-style endpoint), and <code>*.hcaptcha.com</code> is a wildcard over the
+vendor's hosts. Where that matters, use a strict policy instead: a per-page nonce with <code>'strict-dynamic'</code> (the widget's
+own script, loaded by your nonce-carrying tag, may load what it needs) and no host list in <code>script-src</code>. reCAPTCHA's badge adds a small inline style; if the page allows no
+inline style, hide the badge with a stylesheet rule and the text Google requires instead.</p>
 <p><strong>The visitor's approximate place</strong> (optional). With a city database on the server, each message gets a place from
 the visitor's address (&quot;Toronto, Ontario, Canada&quot;), looked up here when it comes in: nothing is sent anywhere, and
 nothing the browser says is used. Any MaxMind DB City file works; the default is DB-IP's free &quot;IP to City Lite&quot;

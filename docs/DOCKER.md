@@ -90,7 +90,7 @@ build go to a temporary folder in the container.
 | `MARKSTAGE_PUBLIC_ORIGIN` | the address people open, e.g. `https://cms.example.com`; it must match the address in the browser | `http://127.0.0.1:18231` |
 | `NODE_ENV` | `production` on every server people reach over a network: an https `MARKSTAGE_PUBLIC_ORIGIN` is then required | unset |
 | `MARKSTAGE_PORT` | the port inside the container | `18231` |
-| `MARKSTAGE_TIME_ZONE` | the zone of the release line in the footer (docs/RELEASES.md), e.g. `America/Toronto` | the container's (UTC) |
+| `MARKSTAGE_TIME_ZONE` | the zone of the release line in the footer (docs/RELEASES.md), e.g. `America/Toronto`; also the zone a date with no zone is read in by the head kit (docs/HEAD-KIT.md "Dates") | the container's (UTC) |
 | `MARKSTAGE_SITE_SETUP` | `off`: no install and no editor build at start | on |
 | `MARKSTAGE_DATA_DIR`, `MARKSTAGE_CONTENT_ROOT`, `MARKSTAGE_HOST`, `MARKSTAGE_EDITOR_DIR` | set by the image; change them only with the mounts | `/srv/data`, `/srv/content`, `0.0.0.0`, the built editor |
 

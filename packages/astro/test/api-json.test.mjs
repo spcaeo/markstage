@@ -99,8 +99,8 @@ test('GET schema: the Keystatic collection with the same folder; 404 for a colle
   assert.equal(entry.fields.sections.item.type, 'conditional');
   assert.deepEqual(Object.keys(entry.fields.sections.item.values), ['hero', 'cta']);
   const none = await get('collections/notes/schema');
-  assert.equal(none.status, 404);
-  assert.equal((await none.json()).error, 'no-schema');
+  assert.equal(none.status, 200, 'no schema is an answer, not a 404 in the console');
+  assert.deepEqual(await none.json(), { entry: null });
 });
 
 test('PUT changes: only the changed value moves', async () => {

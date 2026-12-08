@@ -36,6 +36,8 @@ export interface Props {
   /** the page's sections (a JSON entry's own by default): an FAQ and a video make their structured data */
   sections?: unknown[];
   sectionRules?: Record<string, unknown>;
+  /** the key of a section's value that switches its structured data off (`structuredData: false`) */
+  structuredDataKey?: string;
   /** extra structured data nodes for this page */
   jsonLd?: object[];
   /** how the title is written: "%s | {site}" (the default); "%s" is the title alone */

@@ -130,7 +130,7 @@ raw HTML, locks, synced Library copies, the page's address (no move by a save), 
 collection with drafts, an import makes drafts and keeps an entry's status when it updates it: publishing stays a
 person's step, and the publish rules' findings are listed in the plan so they are known before then.</li><li><strong>Media through the guard.</strong> Files are fetched by the server through the same SSRF guard as the Library's import
 (public addresses only, checked after DNS and on every redirect, ports 80 and 443, size and time limits;
-docs/SECURITY.md &quot;Fetching from the web&quot;), then go through the upload's pipeline (sniffed, never SVG, re-encoded),
+docs/SECURITY.md &quot;Fetching from the web&quot;), then go through the upload's pipeline (sniffed, an SVG cleaned, the rest re-encoded),
 all in one commit.</li><li>Editors and up.</li></ul>
 <h2 id="the-payload">The payload</h2>
 <pre data-lang="json"><code class="language-json">{

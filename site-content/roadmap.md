@@ -113,6 +113,13 @@ items:
     shipped: 0.6.0
     doc: docs/settings-page/
     rows: []
+  - id: forms-uploads
+    title: Forms and uploads
+    what: reCAPTCHA v3 and hCaptcha beside Turnstile, file uploads checked by their bytes, safe SVG logos, phone numbers with a country, one form with variants, and a small browser script for every form.
+    status: shipped
+    shipped: 0.7.0
+    doc: docs/api-inbox/#forms-and-the-inbox
+    rows: []
   - id: adapters
     title: Adapters beyond Astro
     what: The core has no framework in it; more site generators after Astro.

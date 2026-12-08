@@ -1,4 +1,4 @@
-// Media uploads: sniffing (not names or headers), SVG/HTML refused, size limit, re-encoding (payloads after the image
+// Media uploads: sniffing (not names or headers), SVG cleaned, HTML refused, size limit, re-encoding (payloads after the image
 // are gone), committed to git, alt text, delete only when unused, roles. Plus a real sharp run when available.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -50,11 +50,12 @@ describe('media library', () => {
     assert.equal(file.headers.get('x-content-type-options'), 'nosniff');
   });
 
-  test('SVG, HTML and unknown bytes are refused whatever the name says', async () => {
+  test('HTML and unknown bytes are refused whatever the name says; an SVG is cleaned (media-svg-upload.test.mjs)', async () => {
     const svg = Buffer.from('<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>');
     const s = await upload(editor, 'logo.png', svg, 'image/png');
-    assert.equal(s.status, 415);
-    assert.match(s.json.message, /SVG/);
+    assert.equal(s.status, 201, 'an SVG called .png is an SVG: kept as .svg, cleaned');
+    assert.match(s.json.path, /logo\.svg$/);
+    assert.ok(!fs.readFileSync(path.join(fx.site, s.json.path), 'utf8').includes('onload'));
     assert.equal((await upload(editor, 'pic.jpg', Buffer.from('<!doctype html><html><script>x</script></html>'), 'image/jpeg')).status, 415);
     // a ZIP named as a PDF (PDFs themselves are accepted: uploads.test.mjs)
     assert.equal((await upload(editor, 'doc.pdf', Buffer.from('PK\u0003\u0004\u0014\u0000\u0000\u0000'))).status, 415);

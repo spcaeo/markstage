@@ -284,8 +284,8 @@ Links to the part's own pages go to their new paths; links to other parts go to 
 found all 7 unchanged and the 53 pictures already here.
 
 What it does not show yet: the first export had no embeds (videos, maps), and its posts were the HTML WordPress shows, not
-the block markup Tools › Export writes, which the fixtures cover. SVG pictures are never brought in (they can carry
-scripts): save them as PNG or WebP before the old site goes away.
+the block markup Tools › Export writes, which the fixtures cover. SVG pictures are brought in like any other picture, cleaned first (scripts, event handlers and outside addresses
+are removed: docs/SECURITY.md "SVG pictures").
 
 ## The mapping
 
@@ -344,7 +344,7 @@ redirected.
   per list; at most 5,000 entries and 5,000 files an import; an upload as big as the media import allows (64 MB by
   default, `library.importMaxBytes`); a picture as big as an upload (`media.maxBytes`), 15 seconds each.
 - **Content types are checked.** An API answer must be JSON; a picture must say it is an image or a PDF, and then the
-  upload's pipeline sniffs it (never SVG) and re-encodes it.
+  upload's pipeline sniffs it, cleans an SVG and re-encodes the rest.
 - **Nothing that runs comes in.** HTML is read into Markdown: scripts, styles, forms, frames and event attributes
   are dropped (and noted), links keep http(s), mailto, tel or relative addresses only.
 - **A credential is used once.** An application password, a Content API key or a Prismic token is used for the one

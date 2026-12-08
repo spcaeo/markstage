@@ -1,7 +1,7 @@
 // The site import's run (docs/IMPORT.md "The run"), as a job of four steps, each one or more commits by the person
 // who runs it, so the history can be read batch by batch:
 //   media      the pictures and PDFs, fetched through the SSRF guard (an answer must say it is a picture or a PDF),
-//              then through the upload's pipeline (sniffed, never SVG, re-encoded): 50 to a commit;
+//              then through the upload's pipeline (sniffed, an SVG cleaned, the rest re-encoded): 50 to a commit;
 //   authors    the authors the entries name that the site does not have yet: one commit;
 //   entries    the plan made again with the media in place, each entry checked as a save is: new ones 25 to a
 //              commit, a changed one (a second run, or a replaced address) one commit each;

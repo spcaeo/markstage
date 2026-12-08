@@ -1,7 +1,7 @@
 // `markstage-server media import <folder | file.zip | addresses.txt> [--dry] --as <email>` on the server itself
 // (docs/API.md "Importing media"): many files into the media library in one commit, as the person named by --as, with
 // the same rights and checks as the routes. A folder is read without its sub-folders' hidden files; a .txt file is
-// one picture address per line (fetched through the SSRF guard). `media index [--dry]` registers the files already
+// one picture address per line (fetched through the SSRF guard). `media index [--dry] [--clean-svg]` registers the files already
 // under the media folder (index-files.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,13 +32,14 @@ export async function mediaCommand(app, args, out = console.log) {
   const [sub, target] = args;
   // the site's own files, registered in place: no person needed, nothing is written to the repo
   if (sub === 'index') {
-    const r = indexExistingFiles(app, { dry: args.includes('--dry') });
+    const r = indexExistingFiles(app, { dry: args.includes('--dry'), cleanSvg: args.includes('--clean-svg') });
     out(indexWords(r));
     for (const a of r.added) out(`  ${r.dry ? 'would add' : 'added'} ${a.path} (${a.type}, ${a.bytes} bytes${a.used ? `, used on ${a.used} page${a.used === 1 ? '' : 's'}` : ''})`);
+    for (const c of r.cleaned ?? []) out(`  ${r.dry ? 'would clean' : 'cleaned'} ${c.path} (removed: ${c.removed.join('; ')}); review and commit it`);
     for (const s of r.skipped) out(`  left out ${s.path}: ${s.reason}`);
     return 0;
   }
-  if (sub !== 'import' || !target || target.startsWith('--')) throw new Error('Usage: markstage-server media import <folder | file.zip | addresses.txt> [--dry] --as <email>, or media index [--dry]');
+  if (sub !== 'import' || !target || target.startsWith('--')) throw new Error('Usage: markstage-server media import <folder | file.zip | addresses.txt> [--dry] --as <email>, or media index [--dry] [--clean-svg]');
   const email = value(args, '--as');
   const row = email ? app.db.prepare('SELECT * FROM users WHERE email = ? COLLATE NOCASE').get(email) : null;
   if (!row || row.disabled) throw new Error('Say who does it: --as <email of an account on this server>.');

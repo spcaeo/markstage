@@ -12,7 +12,7 @@
 // agree on what is allowed. Nothing here touches the disk.
 
 import { ROBOTS_DEFAULTS, SITEMAP_DEFAULTS, readRobots, readSitemap } from './head-crawl.mjs';
-import { ORG_DEFAULTS, readOrganization } from './head-org.mjs';
+import { ORG_DEFAULTS, orgDefaults, readOrganization } from './head-org.mjs';
 import { SOCIAL_DEFAULTS, readSocial } from './head-social.mjs';
 export { AI_CRAWLERS, robotsText } from './head-crawl.mjs';
 export { ORG_DEFAULTS, ORG_FIELDS } from './head-org.mjs';
@@ -56,7 +56,7 @@ const str = (v) => (typeof v === 'string' ? v.trim() : '');
 export function readHead(raw, { collections = [] } = {}) {
   const issues = [];
   const bad = (p, message) => issues.push({ path: p, message });
-  const head = structuredClone({ ...HEAD_DEFAULTS, markdown: { ...HEAD_DEFAULTS.markdown }, social: { ...SOCIAL_DEFAULTS, icons: { ...SOCIAL_DEFAULTS.icons } }, organization: { ...ORG_DEFAULTS, sameAs: [] }, sitemap: { ...SITEMAP_DEFAULTS }, robots: { ...ROBOTS_DEFAULTS, blockAi: [], disallow: [] }, tracking: { ...HEAD_DEFAULTS.tracking } });
+  const head = structuredClone({ ...HEAD_DEFAULTS, markdown: { ...HEAD_DEFAULTS.markdown }, social: { ...SOCIAL_DEFAULTS, icons: { ...SOCIAL_DEFAULTS.icons } }, organization: orgDefaults(), sitemap: { ...SITEMAP_DEFAULTS }, robots: { ...ROBOTS_DEFAULTS, blockAi: [], disallow: [] }, tracking: { ...HEAD_DEFAULTS.tracking } });
   if (raw === null || raw === undefined) return { head, issues };
   if (!isObj(raw)) return { head, issues: [{ path: '', message: 'The settings must be a JSON object.' }] };
   for (const k of Object.keys(raw)) if (!(k in HEAD_DEFAULTS) && k !== '$comment') bad(k, `“${k}” is not a setting here (markdown, feeds, social, organization, sitemap, robots, tracking).`);

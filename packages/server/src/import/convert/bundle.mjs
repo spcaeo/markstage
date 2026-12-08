@@ -169,4 +169,4 @@ export function cleanSlug(s) {
 }
 
 /** The image files the media library takes (pictures and PDFs), by the address's file name. */
-export const isMediaFile = (url) => /\.(?:jpe?g|png|gif|webp|avif|heic|heif|pdf)$/i.test(String(url ?? '').split(/[?#]/)[0]);
+export const isMediaFile = (url) => /\.(?:jpe?g|png|gif|webp|avif|svg|heic|heif|pdf)$/i.test(String(url ?? '').split(/[?#]/)[0]);

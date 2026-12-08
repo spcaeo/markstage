@@ -49,7 +49,7 @@ says so. The writer's own guide, with the keys, is [WRITING.md](WRITING.md).
 | Two people on one post | While an entry is open, a line under the header says who else is editing it ("Olive Owner is editing this (since 15:31)") with Take over; the person taken over from is told, with Take it back. A second tab of your own says so too. Saves by two people merge block by block (see "Never lose typing"). |
 | Session ends mid-edit | Every change is also kept in a local recovery copy in the browser, offered when the entry is opened again; saves made offline retry by themselves. A request that finds no session brings "Sign in again" over the editor, and once signed in, the failed save runs again. |
 | Locked out | An owner or administrator resets anyone below them from Users; Users recommends a second administrator while only one person can manage users. The owner can also be reset from a terminal on the server. |
-| Backups | Scheduled: a copy of the database, a git bundle, the config and a checksum manifest, the newest N kept, with an optional command to ship them off the server. "Back up now" and "Last backup" are on Site health; the restore drill is in [DEPLOY.md](DEPLOY.md). |
+| Backups | Scheduled: a copy of the database, a git bundle, the config, the files visitors attached to form messages and a checksum manifest, the newest N kept, with an optional command to ship them off the server. "Back up now" and "Last backup" are on Site health; the restore drill is in [DEPLOY.md](DEPLOY.md). |
 
 ## Keeping it healthy
 
@@ -147,7 +147,7 @@ One mail account sends everything, one Inbox holds every message, and every pers
   installed, and a daily limit per visitor.
 - Done safely: the IP is the connection's (a trusted proxy header only), never a value the browser sends; a
   honeypot field, a minimum fill time and a start time the page must send, and an opt-in invisible human check
-  (Cloudflare Turnstile) instead of a picture puzzle; the form's origin is checked; messages are stored
+  (Cloudflare Turnstile, Google reCAPTCHA v3 or hCaptcha) instead of a picture puzzle; the form's origin is checked; messages are stored
   outside git, with a retention period in config.
 - Mail: a thank-you reply to the visitor (its text editable in Settings) and a "New message" alert to the team.
 - History: old WordPress contact messages come in from a database dump with

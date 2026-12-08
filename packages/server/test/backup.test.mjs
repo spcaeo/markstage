@@ -137,6 +137,24 @@ describe('backups', () => {
     await srv.app.jobs.idle();
     assert.equal((await admin.get('/site/health')).json.backup.last.ok, true);
   });
+
+  test('the files visitors attached to messages are in the backup too, listed with their checksums', async () => {
+    clock.now += 25 * 3_600_000;
+    await signIn();
+    srv.app.db.prepare("INSERT INTO form_messages (id, form, at, status, fields, meta) VALUES ('fm_withfile', 'contact', ?, 'new', '{}', '{}')").run('2026-11-02T10:00:00.000Z');
+    const data = Buffer.from('%PDF-1.4 a brief\n');
+    const f = srv.app.forms.files.store({ messageId: 'fm_withfile', form: 'contact', field: 'brief', name: 'brief', type: 'pdf', data, at: '2026-11-02T10:00:00.000Z' });
+    const r = await admin.post('/site/backup', {});
+    assert.equal(r.status, 202, r.text);
+    await srv.app.jobs.idle();
+    const b = path.join(dir, folders(dir).at(-1));
+    const m = JSON.parse(fs.readFileSync(path.join(b, 'manifest.json'), 'utf8'));
+    const entry = m.files.find((x) => x.name === `form-files/${f.id}`);
+    assert.ok(entry, 'listed in the manifest');
+    assert.equal(entry.sha256, crypto.createHash('sha256').update(data).digest('hex'));
+    assert.ok(fs.readFileSync(path.join(b, 'form-files', f.id)).equals(data));
+    assert.deepEqual(m.files.map((x) => x.name).filter((n) => !n.startsWith('form-files/')), ['config.json', 'markstage.db', 'site.bundle']);
+  });
 });
 
 test('config: the backup folder is a second place; no backup set up is said plainly', async () => {

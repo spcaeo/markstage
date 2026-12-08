@@ -6,6 +6,7 @@
 //   - a page that is not indexed, or whose canonical is another page, emits no hreflang
 //   - every URL is absolute; a page path stays decoded in the data and is encoded in the URL (urls.mjs)
 //   - no tracking here: the head kit adds it (docs/HEAD-KIT.md "Tracking"), never in a preview
+import { htmlText } from '@markstage/core/html-text';
 import { isoDate } from '@markstage/core/seo-schema';
 import { breadcrumbNode, extraNodes, graphOf, jsonLdText, organizationNode, webPageNode, websiteNode } from './jsonld.mjs';
 
@@ -58,8 +59,10 @@ export function headModel(i) {
   const cardTitle = String(card.title ?? '').trim() || text;
   const cardDescription = String(card.description ?? '').trim() || description;
   // the first of the card's, the page's and the site's pictures that can be placed on the site
-  const image = [card.image, page.image, social.image].map((src) => (src ? absolute(src) : '')).find(Boolean) ?? '';
-  const imageAlt = page.imageAlt || text;
+  const shown = [card.image, page.image, social.image].find((src) => src && absolute(src));
+  const image = shown ? absolute(shown) : '';
+  // the alt of the picture shown: the default share picture keeps its own description; a page's picture has the page's
+  const imageAlt = (shown && shown === social.image && shown !== card.image && shown !== page.image ? social.imageAlt || page.imageAlt : page.imageAlt) || text;
   const article = page.type === 'article';
   const twitterCard = image ? social.twitterCard || 'summary_large_image' : 'summary';
   const published = isoDate(page.published);
@@ -104,7 +107,7 @@ export function headModel(i) {
   const graph = graphOf([
     organizationNode({ siteUrl: site, siteName: name, org, absolute }),
     websiteNode({ homeUrl, name, lang, siteUrl: site }),
-    webPageNode({ url: canonical, homeUrl, name: text, description, lang, image: image ? { url: image, width: page.imageInfo?.width, height: page.imageInfo?.height } : null, published: article ? published : undefined, modified: article ? modified : undefined, breadcrumb: crumbs.length > 1, siteUrl: site }),
+    webPageNode({ url: canonical, homeUrl, name: htmlText(text), description: htmlText(description), lang, image: image ? { url: image, width: page.imageInfo?.width, height: page.imageInfo?.height } : null, published: article ? published : undefined, modified: article ? modified : undefined, breadcrumb: crumbs.length > 1, siteUrl: site }),
     crumbs.length > 1 ? breadcrumbNode(canonical, crumbs) : null,
     ...nodes,
     ...extraNodes(i.jsonLd ?? []),

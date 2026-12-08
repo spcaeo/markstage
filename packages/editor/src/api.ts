@@ -1,6 +1,7 @@
 // The Markstage API (docs/API.md) as the editor uses it: collections, entries, save with a version check, the raw
 // source, import. The dev integration and the production server answer the same routes.
 import type { JSONContent } from '@tiptap/core';
+import { DEV_NO_ROUTE, heldBack, noteAnswer } from './dev-guard';
 import { config, onServer } from './runtime';
 
 export interface EntrySummary {
@@ -83,6 +84,8 @@ export function onUnauthorized(fn: (path: string) => void): void {
  * The shell's own calls and the admin screens' use it alike.
  */
 export async function request<T>(p: string, init?: RequestInit): Promise<T> {
+  // a route only the Markstage server answers is not sent to the dev API: it would be a 404 in the browser console
+  if (heldBack(p)) throw new ApiError(DEV_NO_ROUTE, 404, undefined, 'not-found');
   let res: Response;
   const write = !!init?.method && !['GET', 'HEAD'].includes(init.method.toUpperCase());
   try {
@@ -100,6 +103,7 @@ export async function request<T>(p: string, init?: RequestInit): Promise<T> {
     throw new ApiError('The editor server cannot be reached. Is the dev server running?', 0);
   }
   const data = await res.json().catch(() => null);
+  noteAnswer(p, res.ok, data);
   if (data && typeof data === 'object' && 'csrfToken' in data) csrf = (data as { csrfToken: string | null }).csrfToken;
   if (!res.ok) {
     if (res.status === 401 && !p.startsWith('auth/')) unauthorized?.(p);

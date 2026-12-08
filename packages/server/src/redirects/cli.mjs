@@ -7,7 +7,7 @@ import { importRedirects } from './import.mjs';
 
 const USAGE = `Usage:
   markstage-server redirects import <file> [--from rankmath|redirection|ids] [--replace] [--dry] --as <email>
-<file> is a CSV exported from Rank Math or Redirection, or the old-id list the WordPress importer wrote
+<file> is a CSV exported from Rank Math or Redirection (or taken from WPGraphQL), or the old-id list the WordPress importer wrote
 (markstage/import/<source>.json). --dry shows what would change and writes nothing. --replace also changes an old
 address the site already redirects elsewhere (otherwise it keeps its place).`;
 

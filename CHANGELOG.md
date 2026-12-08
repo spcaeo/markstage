@@ -4,6 +4,126 @@ What changed in each Markstage release, in plain words. The newest is first. Ver
 [semantic versioning](https://semver.org); while Markstage is 0.x, a minor version may change how things work.
 docs/RELEASES.md says how a release is made.
 
+## 0.7.0 (8 December 2026)
+
+### Fixed
+
+- `markstage check tokens` now checks the component tokens inside the tokens file itself (docs/DESIGN-TOKENS.md "Component
+  tokens in the tokens file"): name them with `componentTokens: ['--card-']`, or put them under a
+  `markstage:component-tokens` comment, and a raw colour or a primitive in one is flagged. Base tokens may still hold raw
+  values.
+- `markstage check tokens`: the semantic-colour rule follows `var()` chains (`--tech-bg: var(--tone-grey)` where
+  `--tone-grey` is `var(--color-surface-grey)` is fine now), with a depth limit of 8 steps and loop detection.
+
+- `markstage-server redirects import --from rankmath` no longer skips every row of a CSV taken from WPGraphQL: a type of
+  `REDIRECT_301`, `REDIRECT_302`, `REDIRECT_307` or `REDIRECT_308` is a redirect (the status is read by the number in the
+  cell). A 410 or a 451 is named in the report as a page that is gone, with its row, not as "not a redirect". The sources
+  of a WPGraphQL row may be a JSON list. docs/REDIRECTS.md lists the accepted formats, with a sample header line each, and
+  every column name.
+
+- `astro dev` no longer fills the browser console with 404s for calls the editor makes: `GET ai` answers that
+  suggestions are off (they are written by the Markstage server), and `GET collections/:c/schema` answers `{entry: null}`
+  for a collection with no field schema, in dev and on the server (it was a 404 `no-schema`). Every other call that only the
+  server answers is no longer sent in dev: the list of which route is answered where is `@markstage/core/dev-routes`
+  (docs/API.md "Conventions"), and a test reads every call the editor makes and fails for one that is in no line of it.
+
+- Dates with no time zone (`2026-10-19T21:50:29`) are read the same on every machine. They used to follow the zone of
+  the machine that built the site, so a laptop in India and a server in UTC wrote different `article:published_time`
+  and `dateModified`. Now they are read in `MARKSTAGE_TIME_ZONE` when it is set, else UTC, in the head tags, the
+  structured data, the feeds and the sitemap's `lastmod` (one shared reader, `@markstage/core/dates`).
+- Text in structured data taken from HTML is plain: an FAQ answer written as `Fish&nbsp;&amp;&nbsp;chips` is now
+  "Fish & chips" in the FAQPage, not the entities. One helper (`htmlText`, `@markstage/core/html-text`) decodes named
+  and numeric entities, turns no-break and other odd spaces into normal ones and collapses white space, for the FAQ, a
+  video's title and description, breadcrumb names and the page's and a collection's `schema` text.
+
+- The redirects import reads a CSV built from WPGraphQL's Rank Math fields as such a file really is: `sources` as
+  `COMPARISON:pattern` parts joined by ` ; ` (`EXACT:old-page/ ; EXACT:older-page/`), each exact one a redirect and each
+  pattern named; the docs no longer present it as a file Rank Math or WPGraphQL writes itself.
+- `markstage check tokens` names a custom property declared twice in one block (rule `duplicate`), in a component or
+  the tokens file: the later value silently wins, so a section tuned against the first one moves. An override in another
+  rule or in `@media` is not flagged. The check also reads big files in one pass now (its line numbers were counted from
+  the start of the file for every declaration, which grew with the square of the file).
+
+- SVG pictures, from the last security review before release: a width or height of a digit and a long run of spaces no
+  longer takes seconds to read; the picture's own `<svg>` keeps only painting styles (no size, `transform`, `translate`, `scale`,
+  negative margin or animation, no `transform` attribute, and on the outer one only an allow-list of attributes: no `overflow` or `filter`), so put inline in a page it
+  cannot cover it; its `<style>` rules are scoped by an id the server makes, never the file's own (an `id="main"` could
+  reach the page's `<main>`); and its `@keyframes` get that id in front of their names, so they cannot replace the page's.
+- The DDE check of Word files reads a tag to its real end (a `>` inside a quoted value, as in `"/k calc > nul"`, no longer
+  ends it), a simple field inside another field no longer hides the instruction gathered before it, a quote
+  inside a comment hides nothing, a value is never searched for attribute names, every prefix's `instr` is read, each nested
+  field has its own instruction, and a part with a DOCTYPE or another `<!` declaration is refused.
+
+### Changed
+
+- Two nodes with the same `@id` in a page's structured data are now merged by one safe rule (docs/HEAD-KIT.md "When the
+  site also writes the Organization itself"). A site's own `jsonLd` node for the Organization no longer loses its richer
+  contact points to the single support contact Markstage makes from `phone` and `email`: the site's own list is used
+  whole, objects merge part by part, and lists of plain values are joined. Before, the first node won and the later one
+  only filled gaps.
+
+### Added
+
+- Forms: the human check also takes Google reCAPTCHA v3 and hCaptcha, not only Cloudflare Turnstile
+  (`human.kind: 'recaptcha-v3'` with `minScore`, default 0.5, or `'hcaptcha'`). The secret stays in the server's
+  environment (`RECAPTCHA_SECRET`, `HCAPTCHA_SECRET`) and goes only to the vendor's own address. The check fails shut: a missing or test secret, a vendor outage or one of our own faults lets the message
+  through, marked (and shown in Site health); every other answer is a bot. `humanCheckSources(kind)` in
+  `@markstage/core/csp` gives the page's policy the exact origins each widget needs. The threat list is in
+  docs/API-INBOX.md "The human check".
+- Forms: a visitor can attach a file (`type: 'file'`, with `accept` and `maxBytes`), for example a project brief on a
+  contact form. The kind is read from the file's bytes, never its name (PDF, Word, Excel, PowerPoint, PNG, JPEG, WebP,
+  GIF or plain text; never SVG, HTML, scripts, programs or Office files with macros). It is kept in the data folder
+  (not the site's repo), listed in the Inbox and the team mail, downloaded only as a download by editors, backed up,
+  and deleted with its message (`keepDays`). Limits: size per field, a body limit per form (the front server's body
+  limit can be raised for `/markstage/forms/` only), uploads in flight, a stalled upload cut off, uploads per address
+  an hour, a day's file space per form (one address or network may use a quarter; past it, or on a nearly full disk, the message is kept without its file and the visitor is told), and files removed after `fileKeepDays` (90). Files are not scanned for viruses. The threat list is in docs/API-INBOX.md
+  "File upload".
+- SVG pictures (logos and icons) can be uploaded: Upload, a release's pictures, a zip, the importers, an AI agent's
+  `add_image`, Library packs and `media index` take an SVG after a strict allow-list clean (`media/svg.mjs`). Scripts,
+  event handlers, `foreignObject`, animation, links and every outside address are removed, the file is rewritten from
+  what was understood (a DOCTYPE with entities or a file that is not well-formed XML is refused), and the answer, the
+  Images & files screen and the agent's answer say what was removed. A `<style>` is kept only behind the picture's own id, so an SVG put inline in a page cannot restyle the page. The CMS serves an SVG with `nosniff` and a
+  sandbox policy, and the nginx recipes do the same for `*.svg` on the site. `media.svg: false` keeps the old refusal;
+  `media index` lists a clean SVG, leaves a dirty one out with why, or cleans it in place with `cleanSvg` / `--clean-svg`.
+  The threat list is in docs/SECURITY.md "SVG pictures".
+
+- Forms: phone numbers with a country. `type: 'tel'` with `format: 'e164'` takes the international form, checks the country
+  calling code, and keeps the number as `+14165550100`; an optional `countryField` keeps the country (two letters) beside it,
+  checked against the code, or read from it when only one country has that code. The flag picker stays the site's own code.
+
+- Forms: one form with variants. `variantBy` names a field and `variants` says, for each value of it, which fields are
+  required and which lengths are asked (`variants: { footer: { required: ['name', 'email'] }, quote: { required: [...],
+  min: { comment: 14 } } }`), so a footer form, a quote popup and an exit popup can share one form id (one Inbox stream,
+  one set of limits) and each is still checked on the server for what it actually asks. A shape the form does not have
+  is refused, naming the choices.
+
+- Forms: a small browser script, `@markstage/astro/forms` (`initForms()`), does what every site wrote for itself: fills the
+  time the form appeared, where the visitor came from and the UTM tags, keeps a honeypot out of reach, checks the fields in
+  the site's own words with accessible messages (`aria-invalid`, `aria-describedby`, a polite live region, focus on the first
+  problem), posts the form (multipart when a file is chosen) and shows the server's answer in place, or goes on to the
+  thank-you page. `beforeSend` plugs in a bot-check token or a phone picker. The company template's contact form uses it.
+- `markstage check tokens`: `sizes` can be a per-property setting, `{ check: [...], ignore: [...] }`. The default checks
+  typography, spacing, borders, radius and shadows and leaves layout (widths, offsets, transforms) alone, so a site no
+  longer has to turn all sizes off. `sizes: true` still checks every property.
+- A separate published date for the head: a collection's `fields.published`, or the `datePublished` of its `schema`,
+  feeds `article:published_time`, so a site whose only date field is `modified` no longer shows the same time for both
+  tags (docs/HEAD-KIT.md "Dates" says which field feeds which tag).
+- The head writes `og:image:width`, `og:image:height`, `og:image:type` and `og:image:secure_url` for a share picture
+  under `public/` or in the media folder, read from the file at build time (a small reader for PNG, JPEG, GIF, WebP, AVIF
+  and SVG, no new dependency). The share picture's size also goes into the page's structured data.
+- The organization settings reach every property search engines read: `slogan`, `numberOfEmployees` (a number or a
+  range), `image`, `founder`, `areaServed`, a structured `address` (street, city, region, postal code, country; the
+  plain text still works), `contactPoint` (a list with type, phone, email, area and languages), `location` (offices,
+  each a Place with an address) and `hasOfferCatalog`. Each is checked in plain words and has its fields in Site
+  settings → Search & AI → Organization.
+- Schema builders for what a site sells: `serviceNode`, `offerNode` and `offerCatalogNode` in `@markstage/astro/seo/data`,
+  and a collection `schema` of `type: 'Service'` (provider = the site's Organization, `areaServed`, `serviceType`,
+  `offers`, `hasOfferCatalog`; docs/HEAD-KIT.md "Services and offers").
+- A section can opt out of structured data: `structuredData: false` in a section's value makes no node for it (a `faq`
+  section with no FAQPage). `head.structuredDataKey` in `markstage.config` names another key.
+- `social.imageAlt`, with its own field in Site settings → Search & AI → Social: the default share picture keeps its
+  description instead of falling back to the page's title.
+
 ## 0.6.0 (7 December 2026)
 
 ### Added

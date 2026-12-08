@@ -16,11 +16,25 @@ import { HttpError, netOf, newId, nowIso } from '../util.mjs';
 import { addressOf, sendMail } from '../notify/smtp.mjs';
 import { createCrm } from './crm.mjs';
 import { createLeads } from './leads.mjs';
-import { checkHuman } from './human.mjs';
+import { checkHuman, humanSettingsOf } from './human.mjs';
+import { DEFAULT_KEEP_DAYS, createFormFiles, fileBase, fileWords, shareNetOf, sizeWords, sniffFile, FILE_TYPES } from './files.mjs';
+import { boundaryOf, parseMultipart } from './multipart.mjs';
+import { phoneOf } from './phone.mjs';
 
 // the same message from the same address again within this long is one message
 const SAME_AGAIN_MS = 5 * 60_000;
 const MAX_BODY = 64 * 1024;
+const MB = 1024 * 1024;
+// The limits on uploads (a form with a file field), read when a post comes in. A form's body is its text (64 KB) plus its
+// files' own limits, and only a post bigger than 64 KB is counted here, so a visitor who sends text pays nothing.
+// postsPerHour: big posts from one address an hour (a network may send four times that); inFlightBytes: what the big
+// posts being read at once may weigh in all (each is held in memory until it is stored or refused); readMs: the longest
+// a body may take to arrive (a stalled upload is dropped from memory at once); minFreePercent: below this much free
+// disk, files are not kept (the message is). Exported so tests can shrink them.
+// after refusing an upload, what the visitor is still sending is read (and dropped) for this long, so their browser
+// sees the answer, then the connection is closed
+const DRAIN_MS = 2000;
+export const FILE_LIMITS = { postsPerHour: 30, inFlightBytes: 200 * MB, readMs: 60_000, minFreePercent: 10 };
 const DAY = 86_400_000;
 // spam is kept too (to look at), so a flood from one address, or from one network (an IPv4 /24, an IPv6 /64: one
 // person usually holds a whole /64), is cut off before it is stored
@@ -85,11 +99,37 @@ export function checkField(f, raw) {
   return { value: v };
 }
 
-/** The posted values as a Map of strings (the last one wins for a repeated name). */
-function valuesOf(req, buf) {
+/**
+ * The posted values: {posted: Map of strings (the last one wins for a repeated name), uploads: Map name -> {filename, data}}.
+ * A multipart post may carry files, but only for the form's own file fields, one each, and an empty file part (a browser
+ * with no file chosen) is no file. Anything else is refused.
+ */
+function valuesOf(req, buf, form) {
   const type = String(req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
+  const uploads = new Map();
+  if (type === 'multipart/form-data') {
+    const boundary = boundaryOf(req.headers['content-type']);
+    if (!boundary) throw new HttpError(400, 'bad-request', 'The form could not be read.');
+    const posted = new Map();
+    const fileFields = new Set(form.fields.filter((f) => f.type === 'file').map((f) => f.key));
+    let textBytes = 0;
+    for (const part of parseMultipart(buf, boundary)) {
+      if (part.filename === null) {
+        // the text of the form, all of it together, is what a form without files may send
+        textBytes += part.data.length + part.name.length;
+        if (textBytes > MAX_BODY) throw new HttpError(413, 'too-large', `The text of the form is larger than ${MAX_BODY / 1024} KB.`);
+        posted.set(part.name, part.data.toString('utf8'));
+        continue;
+      }
+      if (!fileFields.has(part.name)) throw new HttpError(400, 'bad-request', fileFields.size ? 'That is not a field of this form that takes a file.' : 'This form does not take a file.');
+      if (!part.filename && !part.data.length) continue;
+      if (uploads.has(part.name)) throw new HttpError(400, 'bad-request', 'Send one file for each file field.');
+      uploads.set(part.name, { filename: part.filename, data: part.data });
+    }
+    return { posted, uploads };
+  }
   const text = buf.toString('utf8');
-  if (type === 'application/x-www-form-urlencoded' || type === 'text/plain' || !type) return new Map(new URLSearchParams(text));
+  if (type === 'application/x-www-form-urlencoded' || type === 'text/plain' || !type) return { posted: new Map(new URLSearchParams(text)), uploads };
   if (type === 'application/json') {
     let data;
     try {
@@ -98,9 +138,29 @@ function valuesOf(req, buf) {
       throw new HttpError(400, 'bad-request', 'The form could not be read.');
     }
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new HttpError(400, 'bad-request', 'The form could not be read.');
-    return new Map(Object.entries(data).filter(([, v]) => ['string', 'number'].includes(typeof v)).map(([k, v]) => [k, String(v)]));
+    return { posted: new Map(Object.entries(data).filter(([, v]) => ['string', 'number'].includes(typeof v)).map(([k, v]) => [k, String(v)])), uploads };
   }
-  throw new HttpError(415, 'unsupported', 'Send the form as a form or as JSON.');
+  throw new HttpError(415, 'unsupported', 'Send the form as a form, as JSON, or as multipart with files.');
+}
+
+/** What each file field of a form got: {key: {error} | {file: {name, type, data}} | {none: true}}, from the bytes alone. */
+function checkUploads(form, uploads) {
+  const out = {};
+  for (const f of form.fields.filter((x) => x.type === 'file')) {
+    const up = uploads.get(f.key);
+    if (!up) {
+      out[f.key] = f.required ? { error: `${f.label} is required.` } : { none: true };
+      continue;
+    }
+    if (up.data.length > f.maxBytes) {
+      out[f.key] = { error: `${f.label} is too large (at most ${sizeWords(f.maxBytes)}).` };
+      continue;
+    }
+    const kind = sniffFile(up.data);
+    if (!kind.type || !f.accept.includes(kind.type)) out[f.key] = { error: `${f.label}: this kind of file is not accepted. Send ${f.accept.map((t) => FILE_TYPES[t].label).join(', ')}.` };
+    else out[f.key] = { file: { name: fileBase(up.filename), type: kind.type, data: up.data } };
+  }
+  return out;
 }
 
 /** A name to greet a visitor by: none when it looks like a link or an address (the reply must not carry spam). */
@@ -145,6 +205,8 @@ export function spamOf(form, posted, now) {
   return took >= 0 && took < form.minSeconds * 1000 ? 'too-fast' : null;
 }
 
+// what the visitor is told when their message was kept but its file was not
+const FILES_DROPPED = 'We could not keep your file right now, so please send it another way or try again tomorrow.';
 const TEST_WORDS = 'Test form: not sent. This is not the live site; the message is kept here and nobody was mailed.';
 
 export function createFormSubmit(app, deps = {}) {
@@ -155,10 +217,62 @@ export function createFormSubmit(app, deps = {}) {
   const leads = createLeads(app, deps.leads);
   // a form with human: Cloudflare is asked about the page's pass before the message is stored (forms/human.mjs)
   const human = { env: process.env, fetchImpl: fetch, ...deps.human };
+  // a form with a file field: the files it was sent, kept in the data dir (forms/files.mjs)
+  const files = createFormFiles(app);
   const forms = () => app.config.forms ?? {};
   const siteName = typeof config.siteName === 'string' && config.siteName.trim() ? config.siteName.trim() : 'the site';
   const origins = new Set(config.siteHosts.flatMap((h) => [`https://${h}`, ...(/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(h) ? [`http://${h}`] : [])]));
   const route = new RegExp(`^${config.basePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/forms/([a-z][a-z0-9-]{0,39})/?$`);
+
+  // what the big posts being read now weigh together (declared sizes, held in memory until each is stored or refused)
+  let readingBytes = 0;
+  /** The most a form's post may weigh: its text, and each file field's own limit. */
+  const bodyLimit = (form) => MAX_BODY + form.fields.reduce((n, f) => n + (f.type === 'file' ? f.maxBytes : 0), 0);
+  /**
+   * The body of a post. A form with files may get a big one, which is held to its limits first: a declared size over the
+   * form's limit (413), room in the memory budget for it (503), big posts per address and per network an hour (429; a post
+   * the budget refused is not counted), and the time it takes to arrive (408, and what arrived is dropped at once). The
+   * caller closes the connection after answering a refusal (`closeAfter`).
+   */
+  async function bodyOf(req, form, ctx, closeAfter) {
+    const limit = bodyLimit(form);
+    const declared = Number(req.headers['content-length']);
+    const big = limit > MAX_BODY && !(declared <= MAX_BODY);
+    if (!big) return readRaw(req, limit);
+    closeAfter.yes = true;
+    if (Number.isFinite(declared) && declared > limit) throw new HttpError(413, 'too-large', `The request is larger than ${Math.round(limit / 1024)} KB.`);
+    const reserve = Number.isFinite(declared) ? declared : limit;
+    if (readingBytes + reserve > FILE_LIMITS.inFlightBytes) throw new HttpError(503, 'busy', 'The form is busy with other files right now. Please try again in a minute.');
+    if (ctx.ip) {
+      const net = netOf(ctx.ip);
+      const hour = 3_600_000;
+      const over = app.cluster.hits.take('forms.upload', ctx.ip, hour, FILE_LIMITS.postsPerHour) || (net && app.cluster.hits.take('forms.upload.net', net, hour, FILE_LIMITS.postsPerHour * 4));
+      if (over) throw new HttpError(429, 'too-many', 'Too many files were sent from your connection. Please try again later.');
+    }
+    readingBytes += reserve;
+    try {
+      return await readRaw(req, limit, { timeoutMs: FILE_LIMITS.readMs });
+    } finally {
+      readingBytes -= reserve;
+    }
+  }
+
+  /** Why a message's files are not kept (the form's, this address's or this network's file space, the disk), or null. */
+  function fileRoom(form, ip, bytes, now) {
+    const since = nowIso(now - DAY);
+    const day = form.fileDayMB * MB;
+    const biggest = Math.max(...form.fields.filter((f) => f.type === 'file').map((f) => f.maxBytes));
+    // one address, or one network (an IPv4 /24, an IPv6 /48), may use a quarter of the day's space (and always room for one file of the biggest size)
+    const share = Math.max(Math.floor(day / 4), biggest);
+    if (files.freeShare() < FILE_LIMITS.minFreePercent / 100) return 'the server\'s disk is nearly full';
+    if (files.bytesSince(form.id, since) + bytes > day) return `the form's ${form.fileDayMB} MB of file space for the day is used up`;
+    if (ip) {
+      if (files.bytesFrom(form.id, since, ip) + bytes > share) return 'this address has used its share of the day\'s file space';
+      const net = shareNetOf(ip);
+      if (net && files.bytesFromNet(form.id, since, net) + bytes > share) return 'this network has used its share of the day\'s file space';
+    }
+    return null;
+  }
 
   const count = (sql, ...args) => Number(db.prepare(sql).get(...args).n);
   const testOnly = config.environment ? !config.environment.production : false;
@@ -177,9 +291,10 @@ export function createFormSubmit(app, deps = {}) {
     const lines = form.fields.filter((f) => values[f.key]).map((f) => (f.type === 'textarea' ? `${f.label}:\n${values[f.key]}\n` : `${f.label}: ${values[f.key]}`));
     const where = [['Sent from', meta.page], ['Came from', meta.referrer], ['Landing page', meta.landing], ['Referring domain', meta.referringDomain], ['UTM source', meta.utmSource], ['UTM medium', meta.utmMedium], ['UTM campaign', meta.utmCampaign], ['Location (approximate)', meta.location]].filter(([, v]) => v);
     const name = values[form.name] || values[form.email] || 'a visitor';
+    const attached = form.fields.some((f) => f.type === 'file' && values[f.key]);
     return {
       subject: fill(form.team.subject, { name, form: form.label, siteName }),
-      text: [`${form.label} form on ${config.siteUrl ?? siteName}`, '', ...lines, '', ...where.map(([k, v]) => `${k}: ${v}`), `When: ${row.at}`].join('\n'),
+      text: [`${form.label} form on ${config.siteUrl ?? siteName}`, '', ...lines, ...(attached ? ['', 'The file is in the Inbox: sign in to download it. It was not scanned for viruses.'] : []), '', ...where.map(([k, v]) => `${k}: ${v}`), `When: ${row.at}`].join('\n'),
       replyTo: values[form.email] || null,
     };
   }
@@ -195,6 +310,13 @@ export function createFormSubmit(app, deps = {}) {
     if (!app.cluster.hits.once('forms.held', form.id, DAY / 24, now)) return;
     audit.log(null, 'forms.held', { target: `form.${form.id}`, ok: false, detail: { perHour: form.perHour } });
     app.notices.tell({ kind: 'form.held', level: 'warn', text: `The ${form.label} form got more than ${form.perHour} messages in an hour. New ones are kept in the Inbox as held (nobody is mailed, nothing goes to the CRM) and let through once the hour calms down. Check the Inbox for spam that got past the checks.`, link: `#/inbox?status=held`, to: 'administrators' });
+  }
+
+  /** A message's files were not kept (file space or disk): tell the administrators (once an hour per form). */
+  function tellFilesFull(form, now, why) {
+    if (!app.cluster.hits.once('forms.filesfull', form.id, DAY / 24, now)) return;
+    audit.log(null, 'forms.files-full', { target: `form.${form.id}`, ok: false, detail: { fileDayMB: form.fileDayMB } });
+    app.notices.tell({ kind: 'form.held', level: 'warn', text: `A ${form.label} form message came with a file that was not kept: ${why}. The message itself is in the Inbox, and the visitor was told to send the file another way. Check the Inbox for spam, or raise fileDayMB.`, link: `#/inbox`, to: 'administrators' });
   }
 
   /** A stored real message goes out: the team alert and thank-you mail, then the CRM and the lead. */
@@ -324,6 +446,10 @@ export function createFormSubmit(app, deps = {}) {
     if (!m) return false;
     const ctx = { user: null, ip: clientIp(req, config.trustProxy), userAgent: String(req.headers['user-agent'] ?? '') };
     const form = forms()[m[1]];
+    const closeAfter = { yes: false };
+    // files written by the write transaction below: removed again unless it committed
+    const written = [];
+    let committed = false;
     try {
       if (req.method !== 'POST') throw new HttpError(405, 'method-not-allowed', 'Send the form with POST.');
       if (!origins.has(String(req.headers.origin ?? ''))) {
@@ -331,7 +457,7 @@ export function createFormSubmit(app, deps = {}) {
         throw new HttpError(403, 'forbidden', 'This form can only be sent from the site.');
       }
       if (!form) throw new HttpError(404, 'not-found', 'There is no such form.');
-      const posted = valuesOf(req, await readRaw(req, MAX_BODY));
+      const { posted, uploads } = valuesOf(req, await bodyOf(req, form, ctx, closeAfter), form);
       const now = clock();
       // spam: kept aside (as far as it can be read), answered as if it went through. The human check asks Cloudflare,
       // so it runs here, outside the write transaction, and only when nothing else gave the bot away
@@ -345,9 +471,81 @@ export function createFormSubmit(app, deps = {}) {
       };
       if (!spam && form.human && overCap()) throw new HttpError(429, 'too-many', form.limitMessage);
       if (!spam && form.human) {
-        const h = await checkHuman(form.human, posted.get(form.human.field), { ip: ctx.ip, hosts: config.siteHosts, env: human.env, fetchImpl: human.fetchImpl });
+        const h = await checkHuman(form.human, posted.get(form.human.field), { ip: ctx.ip, hosts: config.siteHosts, env: human.env, fetchImpl: human.fetchImpl, production: !testOnly });
         if (h.verdict === 'bot') [spam, spamWhy] = ['no-human', h.why];
         else if (h.verdict === 'unchecked') unchecked = h.why;
+      }
+      // a form with variants: which shape this post is, from the value of one field, and the fields as that shape asks for
+      // them (its own required list and lengths). A shape the form does not have is refused, naming the choices
+      let variantError = null;
+      let fields = form.fields;
+      if (form.variants) {
+        const chosen = cleanText(posted.get(form.variantBy));
+        const v = Object.hasOwn(form.variants, chosen) ? form.variants[chosen] : null;
+        if (!v) variantError = `${form.fields.find((x) => x.key === form.variantBy).label}: choose one of ${Object.keys(form.variants).join(', ')}.`;
+        else fields = form.fields.map((f) => ({ ...f, required: v.required ? v.required.includes(f.key) : f.required, min: v.min[f.key] ?? f.min }));
+      }
+      // each file field's file, from its bytes (a bot's is not looked at, and none of it is kept)
+      const checked = spam ? {} : checkUploads({ fields }, uploads);
+      const kept = Object.entries(checked).filter(([, c]) => c.file);
+      // the form's, this address's and this network's file space, and the disk: past any of them the message is kept
+      // WITHOUT its file, and the visitor is told so (a real visitor is never turned away because of someone else's files)
+      let droppedWhy = null;
+      if (kept.length) droppedWhy = fileRoom(form, ctx.ip, kept.reduce((n, [, c]) => n + c.file.data.length, 0), now);
+      if (droppedWhy) for (const [key, c] of kept) checked[key] = { dropped: c.file };
+      // the fields, as the form (or the variant) asks for them, BEFORE anything is written to the disk: a message that will
+      // be refused costs no file
+      const values = {};
+      const problems = {};
+      // phone numbers in international form, and the countries beside them (forms/phone.mjs)
+      const phones = {};
+      const countryOf = new Map();
+      for (const f of fields) {
+        if (f.format !== 'e164') continue;
+        phones[f.key] = phoneOf(f, posted.get(f.key), f.countryField ? posted.get(f.countryField) : '');
+        if (f.countryField) countryOf.set(f.countryField, f.key);
+      }
+      for (const f of fields) {
+        if (f.format === 'e164') {
+          const r = phones[f.key];
+          if (r.error && !spam) problems[f.key] = r.error;
+          values[f.key] = r.value ?? cleanText(posted.get(f.key)).slice(0, f.max);
+          continue;
+        }
+        if (countryOf.has(f.key)) {
+          const r = phones[countryOf.get(f.key)];
+          if (r.countryError && !spam) problems[f.key] = r.countryError;
+          else if (!r.country && f.required && !spam && !r.error) problems[f.key] = `${f.label} is required.`;
+          values[f.key] = r.country ?? '';
+          continue;
+        }
+        if (f.type === 'file') {
+          const c = checked[f.key];
+          if (c?.error) problems[f.key] = c.error;
+          values[f.key] = c?.file ? fileWords(c.file.name, c.file.type, c.file.data.length) : c?.dropped ? fileWords(c.dropped.name, c.dropped.type, c.dropped.data.length, false) : '';
+          continue;
+        }
+        const r = checkField(f, posted.get(f.key));
+        if (r.error && !spam) problems[f.key] = r.error;
+        values[f.key] = r.value ?? cleanText(posted.get(f.key), f.type === 'textarea').slice(0, f.max);
+      }
+      if (variantError && !spam) problems[form.variantBy] = variantError;
+      if (Object.keys(problems).length) throw new HttpError(400, 'invalid', Object.values(problems)[0], { fields: problems });
+      const email = form.email ? values[form.email] || null : null;
+      // and the caps the transaction checks again, read here too, so a refused message writes no file
+      if (!spam) {
+        const since = nowIso(now - DAY);
+        if (overCap()) throw new HttpError(429, 'too-many', form.limitMessage);
+        if (count("SELECT COUNT(*) AS n FROM form_messages WHERE form = ? AND status != 'spam' AND at > ? AND (ip = ? OR (? IS NOT NULL AND email = ?))", form.id, since, ctx.ip, email, email) >= form.perDay) throw new HttpError(429, 'too-many', form.limitMessage);
+      }
+      // written and hashed here, before the write transaction (a big write never holds the database's lock): the
+      // transaction only lists them, and what is not kept is removed again below
+      const staged = [];
+      for (const [field, c] of Object.entries(checked)) {
+        if (!c.file) continue;
+        const row = files.write({ form: form.id, field, name: c.file.name, type: c.file.type, data: c.file.data, at: nowIso(now) });
+        staged.push(row);
+        written.push(row.id);
       }
       // the counts and the store are one write transaction: two server processes (or two quick posts) cannot both
       // pass a limit with one message left (docs/SCALING.md)
@@ -356,15 +554,6 @@ export function createFormSubmit(app, deps = {}) {
         if (ctx.ip && count('SELECT COUNT(*) AS n FROM form_messages WHERE ip = ? AND at > ?', ctx.ip, since) >= MAX_PER_IP_DAY) throw new HttpError(429, 'too-many', form.limitMessage);
         if (ctx.ip && netCount(ctx.ip, since) >= MAX_PER_NET_DAY) throw new HttpError(429, 'too-many', form.limitMessage);
 
-        const values = {};
-        const problems = {};
-        for (const f of form.fields) {
-          const r = checkField(f, posted.get(f.key));
-          if (r.error && !spam) problems[f.key] = r.error;
-          values[f.key] = r.value ?? cleanText(posted.get(f.key), f.type === 'textarea').slice(0, f.max);
-        }
-        if (Object.keys(problems).length) throw new HttpError(400, 'invalid', Object.values(problems)[0], { fields: problems });
-        const email = form.email ? values[form.email] || null : null;
         if (!spam) {
           const seen = count("SELECT COUNT(*) AS n FROM form_messages WHERE form = ? AND status != 'spam' AND at > ? AND (ip = ? OR (? IS NOT NULL AND email = ?))", form.id, since, ctx.ip, email, email);
           if (seen >= form.perDay) throw new HttpError(429, 'too-many', form.limitMessage);
@@ -380,7 +569,7 @@ export function createFormSubmit(app, deps = {}) {
         // the place's parts, for a CRM's own fields (city, state by name, country by code)
         const place = where && (where.city || where.region || where.countryCode) ? JSON.stringify({ city: where.city, region: where.region, countryCode: where.countryCode }) : null;
         // the lead for analytics: the visitor id and the test mark are posted values, kept with the send
-        const lead = form.leads ? { vid: form.leads.vid ? cleanText(posted.get(form.leads.vid)) : null, test: form.leads.test ? cleanText(posted.get(form.leads.test)) === '1' : false } : null;
+        const lead = form.leads ? { vid: form.leads.vid ? cleanText(posted.get(form.leads.vid)).slice(0, 200) : null, test: form.leads.test ? cleanText(posted.get(form.leads.test)) === '1' : false } : null;
         // past the form's hourly cap (real messages only) the message is held: stored, the visitor answered, nobody
         // mailed until the hour calms down (releaseHeld)
         const held = !spam && !testOnly && hourCount(form, now) >= form.perHour;
@@ -397,15 +586,21 @@ export function createFormSubmit(app, deps = {}) {
         db.prepare('INSERT INTO form_messages (id, form, at, status, name, email, service, fields, meta, ip, user_agent, spam, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
           row.id, form.id, row.at, spam ? 'spam' : held ? 'held' : 'new', form.name ? values[form.name] || null : null, email, form.service ? values[form.service] || null : null, JSON.stringify(values), JSON.stringify(held && lead ? { ...meta, lead } : meta), ctx.ip, ctx.userAgent.slice(0, 300) || null, spam, place,
         );
+        // the files, listed with the message (written above): a failure from here undoes the message, and the files are removed below
+        for (const f of staged) files.record(row.id, { ...f, at: row.at });
+        if (droppedWhy) db.prepare('INSERT INTO form_events (message_id, at, change) VALUES (?, ?, ?)').run(row.id, row.at, `the file was not kept: ${droppedWhy}`);
         db.prepare('INSERT INTO form_events (message_id, at, change) VALUES (?, ?, ?)').run(row.id, row.at, spam ? `put aside as spam (${SPAM_WORDS[spam](form, spamWhy)})` : held ? `held: the form got more than ${form.perHour} messages in an hour; the team is told once it calms down` : 'sent from the site');
         if (unchecked) db.prepare('INSERT INTO form_events (message_id, at, change) VALUES (?, ?, ?)').run(row.id, row.at, `let through without the human check: ${unchecked}`);
         return { row, held, values, meta, lead };
       });
+      committed = true;
       if (out.again) {
+        files.undo(written);
         answer(req, res, 200, testOnly ? { message: TEST_WORDS, test: true } : { message: form.message }, testOnly ? null : form);
         return true;
       }
-      const { row, held, values, meta, lead } = out;
+      if (droppedWhy) tellFilesFull(form, now, droppedWhy);
+      const { row, held, meta, lead } = out;
       // stored: from here on the visitor's answer is a success, whatever the mail does
       if (held) tellHeld(form, now);
       else if (!spam && testOnly) {
@@ -417,13 +612,20 @@ export function createFormSubmit(app, deps = {}) {
       // kept as spam, but a real visitor may be behind it (an expired pass, a page older than the check): never a
       // thank-you for a message nobody will read
       if (spam === 'no-human') throw new HttpError(400, 'human-check', HUMAN_AGAIN);
-      answer(req, res, 200, testOnly ? { message: TEST_WORDS, test: true } : { message: form.message }, testOnly ? null : form);
+      answer(req, res, 200, testOnly ? { message: TEST_WORDS, test: true } : { message: droppedWhy ? `${form.message} ${FILES_DROPPED}` : form.message, ...(droppedWhy ? { fileKept: false } : {}) }, testOnly ? null : form);
     } catch (e) {
       if (!(e instanceof HttpError)) {
         console.error(`[markstage] form ${m[1]}:`, e?.stack ?? e);
         e = new HttpError(500, 'server-error', 'Something went wrong. Please try again later.');
       }
+      if (!committed) files.undo(written);
       if (e.status === 413) req.resume();
+      // a refused upload is not kept: the connection closes shortly after the answer is out
+      if (closeAfter.yes && e.status !== 200) {
+        // (no `Connection: close`: that makes Node cut the socket at once, and the visitor's browser would see a reset instead of the answer)
+        req.resume();
+        res.once('finish', () => setTimeout(() => req.destroy(), DRAIN_MS).unref());
+      }
       answer(req, res, e.status, { error: e.message, ...(e.extra?.fields ? { fields: e.extra.fields } : {}) }, form);
     }
     return true;
@@ -437,12 +639,35 @@ export function createFormSubmit(app, deps = {}) {
     const now = clock();
     const month = nowIso(now - 30 * DAY);
     let gone = 0;
-    for (const f of Object.values(forms())) if (f.keepDays) gone += Number(db.prepare('DELETE FROM form_messages WHERE form = ? AND at < ?').run(f.id, nowIso(now - f.keepDays * DAY)).changes);
+    // a message's files go with it (the disk first, then the message)
+    for (const f of Object.values(forms())) {
+      if (!f.keepDays) continue;
+      files.removeWhere('form = ? AND at < ?', f.id, nowIso(now - f.keepDays * DAY));
+      gone += Number(db.prepare('DELETE FROM form_messages WHERE form = ? AND at < ?').run(f.id, nowIso(now - f.keepDays * DAY)).changes);
+    }
+    files.removeWhere("status = 'spam' AND at < ?", month);
     gone += Number(db.prepare("DELETE FROM form_messages WHERE status = 'spam' AND at < ?").run(month).changes);
+    // a file is kept for a while, not for ever (the form's fileKeepDays, 90 by default); its message stays
+    // (for every form that has files, also one that is no longer in the config: it keeps the default)
+    for (const { form: id } of db.prepare('SELECT DISTINCT form FROM form_files').all()) {
+      const days = forms()[id]?.fileKeepDays ?? DEFAULT_KEEP_DAYS;
+      for (const r of files.expire(id, nowIso(now - days * DAY))) db.prepare('INSERT INTO form_events (message_id, at, change) VALUES (?, ?, ?)').run(r.message_id, nowIso(now), `the file ${r.name}.${r.type} was removed after ${days} days (fileKeepDays)`);
+    }
+    // and what no message holds any more (a file left by a crash)
+    files.sweep(now);
     const cleared = Number(db.prepare('UPDATE form_messages SET ip = NULL, user_agent = NULL WHERE at < ? AND (ip IS NOT NULL OR user_agent IS NOT NULL)').run(month).changes);
     if (gone || cleared) audit.log(null, 'forms.retention', { detail: { deleted: gone, cleared } });
     return { deleted: gone, cleared };
   }
 
-  return { handle, sweep, retry, releaseHeld, crm, leads };
+  /** For Site health: each form with a human check, whether it can run here, and how many messages skipped it in a day. */
+  function humanStatus(now = clock()) {
+    return Object.values(forms()).filter((f) => f.human).map((f) => {
+      const s = humanSettingsOf(f.human, human.env, { production: !testOnly });
+      const skipped = count("SELECT COUNT(*) AS n FROM form_events e JOIN form_messages m ON m.id = e.message_id WHERE m.form = ? AND e.change LIKE 'let through without the human check%' AND e.at > ?", f.id, nowIso(now - DAY));
+      return { form: f.id, label: f.label, kind: f.human.kind, state: s.on ? 'on' : s.reason === 'test-secret' ? 'test-secret' : 'off', reason: s.reason, problem: s.problem, skipped24h: skipped };
+    });
+  }
+
+  return { handle, sweep, retry, releaseHeld, crm, leads, files, humanStatus };
 }

@@ -12,6 +12,7 @@
 // Only the head is read with patterns (a few tags); the body is read later, by markdown.mjs, with the tolerant reader.
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { parseDate } from '@markstage/core/dates';
 import { attrsOf, decode } from '@markstage/core/html-tree';
 import { pathKey, skipped } from './paths.mjs';
 import { pageUrl } from './urls.mjs';
@@ -80,7 +81,7 @@ function readHead(html) {
 }
 
 /** A date string as the page wrote it when it is a real date, else null. */
-const dateOrNull = (s) => (s && !Number.isNaN(Date.parse(s)) ? s : null);
+const dateOrNull = (s) => (s && parseDate(s) ? s : null);
 
 export async function readPages(outDir, { siteUrl, skip = [] } = {}) {
   const base = String(siteUrl ?? '').replace(/\/+$/, '');

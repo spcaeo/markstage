@@ -365,6 +365,7 @@ The owner sets it in **Site settings → Search & AI → Social**. Every key is 
     "twitterCard": "summary_large_image",
     "twitterSite": "@exampleco",
     "image": "/share.png",
+    "imageAlt": "The Example Co logo on a lime background",
     "icons": { "favicon": "/favicon.svg", "appleTouchIcon": "/apple-touch-icon.png" }
   }
 }
@@ -377,6 +378,7 @@ The owner sets it in **Site settings → Search & AI → Social**. Every key is 
 | `twitterCard` | `summary_large_image` (a big picture above the title) or `summary` (a small square one) | `summary_large_image` |
 | `twitterSite` | the site's account on X, written with its `@` | none |
 | `image` | the share picture a page without its own gets (`og:image`, `twitter:image`) | none |
+| `imageAlt` | what the default share picture shows, in a few words (`og:image:alt`, `twitter:image:alt`); a page that shows its own picture keeps its own alt. Empty: the page's title | none |
 | `icons.favicon`, `icons.appleTouchIcon` | the tab icon and the phone home-screen icon | none |
 
 `image` and the icons are a path on the site (starts with one `/`) or a full `https://` address. The checks are
@@ -402,20 +404,73 @@ The `organization` part of the settings file is the company behind the site, wri
     "name": "Example Co",
     "legalName": "Example Co Ltd.",
     "logo": "/logo.png",
+    "image": "/team.jpg",
     "description": "Plan, track and ship work together.",
+    "slogan": "Ship it together.",
     "email": "hello@example.com",
     "phone": "+1 555 010 0100",
-    "address": "1 Main Street, Toronto",
+    "address": { "streetAddress": "1 Main Street", "addressLocality": "Toronto", "addressRegion": "ON", "postalCode": "M5V 2T6" },
     "country": "CA",
     "foundingYear": 2019,
-    "sameAs": ["https://www.linkedin.com/company/example", "https://x.com/exampleco"]
+    "numberOfEmployees": "11-50",
+    "founder": ["Sam Example", "Kim Example"],
+    "areaServed": ["CA", "US"],
+    "sameAs": ["https://www.linkedin.com/company/example", "https://x.com/exampleco"],
+    "contactPoint": [
+      { "contactType": "sales", "telephone": "+1 555 010 0101", "areaServed": ["CA", "US"], "availableLanguage": ["English", "French"] },
+      { "contactType": "customer support", "email": "help@example.com" }
+    ],
+    "location": [
+      { "name": "Toronto office", "address": { "streetAddress": "1 Main Street", "addressLocality": "Toronto", "addressCountry": "CA" }, "telephone": "+1 555 010 0100" }
+    ],
+    "hasOfferCatalog": {
+      "name": "Our services",
+      "items": [{ "name": "SEO audit", "description": "A full review of your site.", "url": "/services/seo-audit/", "price": 499, "priceCurrency": "CAD" }]
+    }
   }
 }
 ```
 
-`logo` is a path on the site or a full address; `country` is two letters; `sameAs` is the company's pages on other
-sites, one `https://` address each. Each wrong value is refused in plain words, by the editor, the server and the
-build alike.
+| Key | What it is | Written as |
+|---|---|---|
+| `name`, `legalName`, `description`, `slogan` | text | `name`, `legalName`, `description`, `slogan` |
+| `logo`, `image` | a path on the site or a full address | an `ImageObject` (`logo`, `image`) |
+| `email`, `phone` | public contacts | `email`, `telephone` (and the default support contact, below) |
+| `address` | the street as plain text (as it always was), or an object with `streetAddress`, `addressLocality`, `addressRegion`, `postalCode`, `addressCountry` | a `PostalAddress` |
+| `country` | two letters; the address's country when the address object has none | `addressCountry` |
+| `foundingYear` | four digits | `foundingDate` |
+| `numberOfEmployees` | a whole number (`25`) or a range (`"11-50"`) | a `QuantitativeValue` (`value`, or `minValue` and `maxValue`) |
+| `founder` | a name, or a list of names | one `Person` each |
+| `areaServed` | a place name or a country code, or a list | `areaServed` |
+| `sameAs` | the company's pages on other sites, one `https://` address each | `sameAs` |
+| `contactPoint` | a list (at most 10) of `{contactType, telephone, email, areaServed, availableLanguage}`; a type and a phone or an email are required | `ContactPoint`s |
+| `location` | a list (at most 30) of offices `{name, address, telephone}`; the address is required (text, or the parts of an address) | `Place`s with a `PostalAddress` |
+| `hasOfferCatalog` | `{name, items: [{name, description, url, type, price, priceCurrency}]}` (at most 50 items); `type` is `Service` (default) or `Product`; a price needs its currency | an `OfferCatalog` of `Offer`s for those services (see "Services and offers") |
+
+Each wrong value is refused in plain words, by the editor, the server and the build alike: a wrong part is named by its
+place in the file (`organization.contactPoint.1.email`) and left out, and the rest is kept. In the editor, every key is
+a field in **Search & AI → Organization**: contact points, offices and the catalog are lists of rows with **Add** and
+**Remove**. The plain `address` text and the `country` setting keep working: a file with only those writes the same
+node it always did.
+
+**Contact points.** With no `contactPoint` list, the `email` and `phone` make one `customer support` contact. With a
+list, the list is what is written, and the email and phone stay on the organization itself.
+
+### When the site also writes the Organization itself
+
+The Organization has one `@id` (`https://<site>/#organization`) on every page. If a page gives a node with that `@id`
+too (`jsonLd={[…]}`, or a collection's `schema`), the two are **merged into one node**, never written twice, and
+nothing the site wrote is lost to what the settings say:
+
+1. A property only one of them has is kept.
+2. Two objects (an address, a logo) are merged part by part, by these same rules.
+3. Two lists of plain values (`sameAs`, a list of types) are joined, without repeats.
+4. Two other lists (contact points, offices, offers) are not mixed: the **site's own list is used whole**, because a
+   list written on purpose is the complete list, and mixing it with the generated one would repeat or contradict
+   entries. So `phone` in the settings no longer replaces a richer `contactPoint` list the site wrote.
+5. Anything else (a name, a description): the **later** node wins, and the site's own `jsonLd` is always the last.
+
+The same rules merge any two nodes with one `@id` (`graphOf` in `@markstage/astro/seo/data`), at the place of the first.
 
 
 ## The head component
@@ -450,7 +505,8 @@ Open Graph tags (`og:site_name`, `og:locale` and one `og:locale:alternate` per o
 | robots | `robots` | the key named by `hreflang.robots` (default `seo.robots`); with none: `index, follow, max-image-preview:large` |
 | canonical | `canonical` | the key named by `hreflang.canonical` (default `seo.canonical`); with none: the page's own address |
 | picture and its alt | `image`, `imageAlt` | the collection's first `image` setting, with its `alt` and `altFallback` keys |
-| dates, tags | `published`, `modified`, `tags` | the collection's `date`, `modified` and `tags` fields |
+| dates | `published`, `modified` | see "Dates" below |
+| tags | `tags` | the collection's `tags` field |
 | author | `author` | the collection's `author` field: an author file (config `authors`) makes the Person, linked from the article and from `article:author`; any other text is the person's name |
 
 - **The title** gets the site's name after it (`Hello | Example Co`), unless the title already says it or the page is the
@@ -462,10 +518,41 @@ Open Graph tags (`og:site_name`, `og:locale` and one `og:locale:alternate` per o
   `x-default`, and `og:locale` is the copy's code (`en-CA` is written `en_CA`). A page marked noindex, or whose
   canonical is another address, writes no `hreflang`. Without `locales`, the page language of the `social` settings is
   used; `langOf(path)` from `@markstage/astro/seo/data` gives it for `<html lang>`.
+- **Picture details.** For the picture a card shows, the build reads the file and writes `og:image:width`,
+  `og:image:height`, `og:image:type` (`image/png`, `image/jpeg`, `image/webp`, `image/gif`, `image/avif`,
+  `image/svg+xml`), `og:image:secure_url` (for an `https://` picture) and the size in the page's `primaryImageOfPage`.
+  The file is found when the picture is a path under `public/` (`/share.png`), an address on the site itself
+  (`https://www.example.com/share.png`) or a media path in a media folder (`media.dir`). A picture on another site, one the
+  build makes later (`src/assets`, its `/_astro/...` address) or a missing file gets no size and no type, and nothing is
+  guessed. The reader is small and has no dependency (`src/seo/image-info.mjs`). The alt text of the default share picture
+  is `social.imageAlt`; a page's own picture takes the alt of its collection's image setting.
+- **Dates.** Which field feeds which tag, first one that has a value wins:
+
+  | Tag | Where it comes from |
+  |---|---|
+  | `article:published_time`, `datePublished` of the page | the `published` prop; the collection's `fields.published`; the `schema` mapping's `datePublished`; the collection's `fields.date` |
+  | `article:modified_time`, the WebPage's `dateModified` | the `modified` prop; the collection's `fields.modified` (default key `modified`); the `schema` mapping's `dateModified`; else the published date |
+  | the article's own `datePublished` and `dateModified` | what the `schema` mapping names (`datePublished: 'first'`), else nothing |
+
+  A site whose only date field is called `modified` would otherwise show the same time twice. Give it a second key:
+  `fields: { date: 'modified', published: 'firstPublished' }`, or map `datePublished` in `schema`.
+
+  **A date with no time zone** (`2026-10-19T21:50:29`, `2026-10-19`, `Oct 19, 2026 9:50 PM`) is read as a clock time in
+  `MARKSTAGE_TIME_ZONE` when that is set (an IANA name such as `America/Toronto`), and in UTC when it is not. It never
+  depends on the zone of the laptop or server that builds the site, so the same entry gives the same tag everywhere:
+  `2026-10-19T21:50:29` is `2026-10-19T21:50:29.000Z` with no zone set, and `2026-10-20T01:50:29.000Z` with
+  `MARKSTAGE_TIME_ZONE=America/Toronto`. A date that names its zone (`...Z`, `...+05:30`) is exact. A day with no time
+  is that day's midnight in the zone. A wrong zone name is reported once and UTC is used. The same reader is used by
+  the feeds (`pubDate`), the sitemap's `lastmod`, the `VideoObject`'s `uploadDate` and every schema date
+  (`@markstage/core/dates`: `parseDate`, `isoDate`). One thing it cannot fix: a `Date` object (for example from
+  `z.coerce.date()` in an Astro content schema) is already a moment in time, read by Astro in the building
+  machine's zone; keep such a field a string in the schema, or set `TZ` for the build.
 - **Tracking is never here.** The head kit adds it after the build, and never in a preview (see "Tracking").
 - The head kit runs after the build and adds its own `<link>`s beside these.
 
 ### Structured data from the fields
+
+(Services and offers have their own part further down: "Services and offers".)
 
 The graph holds the Organization (from the head settings), the site, the page, its breadcrumbs, and:
 
@@ -486,9 +573,57 @@ The graph holds the Organization (from the head settings), the site, the page, i
   `FAQPage`, a `video` section (`title`, `poster`, `uploadDate`, `embedUrl`) a `VideoObject`. A section with a
   part missing that Google requires makes nothing. `sections` and `sectionRules` props change which sections and keys.
   Honest scope: Google shows FAQ rich results for few sites; the markup is for meaning and AI answers, not a promise.
+- **A section can opt out.** A section whose value says `structuredData: false` makes no node: a `faq` section that is
+  only there for readers, or a `video` the site marks up itself. Only the exact value `false` switches it off. A site
+  that names the key differently sets `head: { structuredDataKey: 'noSchema' }` in `markstage.config` (or passes the
+  `structuredDataKey` prop to `<Head>`). Add the key to the section's own fields in the site's schema, so an editor can
+  turn it off in the editor.
+- **Text is plain.** Every piece of structured data text that can come from an HTML field is made plain by one helper,
+  `htmlText` (`@markstage/core/html-text`): the questions and answers of an FAQ, a video's title and description, a
+  breadcrumb's name, the page's name and description and the headline, description, name and section of a collection's
+  `schema`. Tags become spaces; entities become the characters they stand for, named (`&amp;`, `&nbsp;`, `&rsquo;`,
+  `&eacute;` …) and numeric (`&#160;`, `&#x2019;`); every kind of space (a no-break space, a thin space) becomes a normal
+  one; runs of white space become one; soft hyphens and zero-width characters are dropped. An entity is decoded once
+  (`&amp;nbsp;` is the text `&nbsp;`), an escaped tag (`&lt;b&gt;`) stays text, and something that is not an entity
+  (`AT&T`) is left alone. The tags and the meta description are not changed by this; it is only the JSON-LD text.
 - **Breadcrumbs**: the `trail` prop, the page itself last; one crumb makes none.
 - **Your own**: `jsonLd={[node, …]}` adds nodes to the graph; `faqNode`, `videoNode` and `breadcrumbNode` from
   `@markstage/astro/seo/data` build the usual ones.
+
+### Services and offers
+
+A collection of services maps to `Service` pages. `schema: { type: 'Service', ... }` takes the same field keys as an
+article, and:
+
+```js
+{ id: 'services', /* … */
+  schema: { type: 'Service', serviceType: 'kind', areaServed: 'areas', offers: 'plans',
+            hasOfferCatalog: { value: { name: 'Plans', items: [{ name: 'Basic' }, { name: 'Pro' }] } } } }
+```
+
+- The **provider** is the site's Organization (its `@id` is the same on every page) unless the mapping names another
+  (`provider: 'partner'`, a name or an address of an Organization's `@id`).
+- The **name**, description, address and picture follow the page's own words when the mapping does not name them.
+- `serviceType` is text; `areaServed` is a place name or country code, or a list of them.
+- `offers` reads a field that holds one offer or a list: `{name, description, url, price, priceCurrency,
+  availability, itemOffered}`. A price is a number or digits (`49`, `"49.00"`, `"$1,200"`); a currency is its three
+  letters (`"USD"`); `availability` is `InStock`, `OutOfStock`, `PreOrder` and so on. A price that is not a number
+  (`"from ten"`) and a currency that is not three letters are left out, never guessed. An offer with no name, price
+  or item is left out.
+- `hasOfferCatalog` takes `{name, items: [{name, description, url, type, price, priceCurrency}]}`; each item becomes an
+  Offer for a Service (or `type: 'Product'`).
+
+The same builders are in `@markstage/astro/seo/data` for a site that writes its own nodes (they return plain objects;
+a part that already has an `@type` is passed through as it is). They are built to be passed to `<Head jsonLd={[…]}>`:
+
+```js
+import { serviceNode, offerNode, offerCatalogNode, orgId } from '@markstage/astro/seo/data';
+const service = serviceNode({ id: `${url}#service`, name: 'SEO', serviceType: 'SEO', provider: orgId(site),
+  areaServed: ['CA', 'US'], offers: [{ name: 'Basic', price: 500, priceCurrency: 'CAD' }] }, { absolute });
+```
+
+`serviceNode` returns null without a name; `offerCatalogNode` without items; `offerNode` when it has no name, price
+or item.
 
 `headFor(config, props)` and `headHtml(model)` in `@markstage/astro/seo/data` give the same head without Astro, for a
 site that writes its own layout or a script.

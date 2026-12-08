@@ -26,8 +26,8 @@ export async function jsonRoute(ctx) {
   const { c, parts, method, send, HttpError } = ctx;
   if (parts[2] === 'schema' && parts.length === 3 && method === 'GET') {
     const s = await schemaOf(ctx.cfg, c, HttpError);
-    if (!s) return send(ctx.res, 404, { error: 'no-schema', message: `The collection "${c.id}" has no field schema (site config \`schema\`).` }), true;
-    return send(ctx.res, 200, { entry: s.schema }), true;
+    // a collection with no schema in the site config answers `entry: null`, so the editor's call is not a 404 in the console
+    return send(ctx.res, 200, { entry: s ? s.schema : null }), true;
   }
   if (parts[2] !== 'entries' || parts.length !== 4 || method !== 'PUT') return false;
   const body = await ctx.readBody(ctx.req);
