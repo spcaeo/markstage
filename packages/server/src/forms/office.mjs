@@ -146,6 +146,7 @@ const decodeRefs = (t) => t.replace(/&#(x[0-9a-fA-F]{1,6}|[0-9]{1,7});|&(amp|lt|
  */
 // the namespaces Word reads field marks in (transitional and strict), and markup compatibility's
 const W_MAIN = new Set(['http://schemas.openxmlformats.org/wordprocessingml/2006/main', 'http://purl.oclc.org/ooxml/wordprocessingml/main']);
+const PLAIN_FRAME = Object.freeze({ undo: [], unIgnore: [], ignored: false, branch: false });
 const FIELD_PARTS = new Set(['fldChar', 'instrText', 'delInstrText', 'fldSimple']);
 const prefixOf = (qname) => {
   const i = qname.indexOf(':');
@@ -226,6 +227,8 @@ export function fieldRisk(text) {
     let e = closing ? 1 : 0;
     while (e < tag.length && !isWs(tag.charCodeAt(e)) && tag.charCodeAt(e) !== 47) e++;
     const qname = tag.slice(closing ? 1 : 0, e);
+    // (every element has a name: "<>" or "< a>" is not XML)
+    if (qname === '') return { risk: 'unreadable' };
     const name = localName(qname);
     const isBranch = name === 'AlternateContent' || name === 'Choice' || name === 'Fallback';
     if (closing) {
@@ -241,8 +244,11 @@ export function fieldRisk(text) {
     // an instruction is plain text: an element inside one (an ignorable one Word removes, an mc:AlternateContent whose
     // branch Word picks) would change the word Word reads, "DD<x:j>Z</x:j>EAUTO" being a DDEAUTO to Word
     if (inInstr) return { risk: 'unreadable' };
-    const frame = { undo: [], unIgnore: [], ignored: false, branch: isBranch };
-    if (tag.includes('xmlns') || tag.includes('Ignorable')) {
+    // (most elements declare nothing: they share one empty frame, so millions of plain tags cost no memory)
+    const declares = tag.includes('xmlns') || tag.includes('Ignorable');
+    const ignoredHere = ignorable.size > 0 && ignorable.has(bound.get(prefixOf(qname)));
+    const frame = declares || ignoredHere || isBranch ? { undo: [], unIgnore: [], ignored: false, branch: isBranch } : PLAIN_FRAME;
+    if (declares) {
       const attrs = attrList(tag, e);
       for (const [key, value] of attrs) {
         if (key !== 'xmlns' && !key.startsWith('xmlns:')) continue;
@@ -261,12 +267,13 @@ export function fieldRisk(text) {
         }
       }
     }
-    frame.ignored = ignorable.has(bound.get(prefixOf(qname)));
-    if (FIELD_PARTS.has(name) && (!inWord(qname) || frame.ignored || ignoredAbove > 0)) return { risk: 'unreadable' };
+    const ignored = frame !== PLAIN_FRAME && ignorable.has(bound.get(prefixOf(qname)));
+    if (frame !== PLAIN_FRAME) frame.ignored = ignored;
+    if (FIELD_PARTS.has(name) && (!inWord(qname) || ignored || ignoredAbove > 0)) return { risk: 'unreadable' };
     if (selfClosing) undoScope(frame);
     else {
       stack.push(frame);
-      if (frame.ignored) ignoredAbove++;
+      if (ignored) ignoredAbove++;
       if (isBranch) branches.push(open.length);
     }
     const crossesBranch = () => branches.length > 0 && open.length <= branches[branches.length - 1];

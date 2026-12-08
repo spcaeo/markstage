@@ -4,6 +4,16 @@ What changed in each Markstage release, in plain words. The newest is first. Ver
 [semantic versioning](https://semver.org); while Markstage is 0.x, a minor version may change how things work.
 docs/RELEASES.md says how a release is made.
 
+## 0.8.1 (8 December 2026)
+
+0.8.0 with one fix, so its public checks pass. 0.8.0 itself was not published.
+
+### Fixed
+
+- Security: the Word-file check keeps its time linear on Node 22.13 too. A part of millions of plain tags no longer
+  builds a record per tag (plain tags share one), and a tag with no name (`<>`) is refused: a 16 MB part of them took
+  2.9 s on Node 22.13 and now takes a few milliseconds.
+
 ## 0.8.0 (8 December 2026)
 
 ### Fixed
