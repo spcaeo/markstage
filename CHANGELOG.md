@@ -4,6 +4,15 @@ What changed in each Markstage release, in plain words. The newest is first. Ver
 [semantic versioning](https://semver.org); while Markstage is 0.x, a minor version may change how things work.
 docs/RELEASES.md says how a release is made.
 
+## 0.13.1 (9 December 2026)
+
+### Fixed
+
+- The docs site deploys again. With the newer GitHub Pages actions of 0.13.0, uploading the pages and deploying them
+  in one job failed with "Fetching artifact metadata failed" (the deploy looked for the upload before GitHub listed
+  it). The workflow now builds and uploads in one job and deploys in a second that waits for it, as GitHub's own Pages
+  workflows do, and a test fails if the two are put back in one job.
+
 ## 0.13.0 (9 December 2026)
 
 ### Added

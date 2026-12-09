@@ -39,14 +39,14 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+# Two jobs, as GitHub's own Pages workflows have them: deploy-pages run in the same job as the upload can look for the
+# artifact before it is listed, and fail with "Fetching artifact metadata failed" (actions/deploy-pages#458, seen
+# here on 9 Dec 2026 with deploy-pages 5). A second job starts only after the upload is complete.
 jobs:
-  deploy:
+  build:
     if: github.repository == 'spcaeo/markstage'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -72,5 +72,15 @@ jobs:
         with:
           path: site
           include-hidden-files: true  # since v4 dotfiles are left out; site/.nojekyll must stay in
+
+  deploy:
+    if: github.repository == 'spcaeo/markstage'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5

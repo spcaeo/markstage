@@ -27,3 +27,20 @@ for (const f of fs.readdirSync(workflows).filter((n) => /\.ya?ml$/.test(n))) {
     });
   }
 }
+
+// deploy-pages in the same job as the upload can look for the artifact before it is listed and fail with "Fetching
+// artifact metadata failed" (actions/deploy-pages#458; the site deploy failed so twice on 9 Dec 2026). The deploy
+// runs in a job of its own that `needs` the one that uploads.
+for (const f of fs.readdirSync(workflows).filter((n) => /\.ya?ml$/.test(n))) {
+  const yml = fs.readFileSync(path.join(workflows, f), 'utf8');
+  if (!/actions\/deploy-pages@/.test(yml)) continue;
+  test(`${f}: the pages deploy runs in its own job, after the upload's job`, () => {
+    const jobs = yml.slice(yml.search(/^jobs:\s*$/m)).split(/\n(?=  [\w-]+:\s*$)/m).slice(1);
+    const deploy = jobs.filter((j) => /actions\/deploy-pages@/.test(j));
+    assert.equal(deploy.length, 1, `${f}: one job deploys the pages`);
+    assert.doesNotMatch(deploy[0], /actions\/upload-pages-artifact@/, `${f}: the upload and the deploy share a job`);
+    const upload = jobs.find((j) => /actions\/upload-pages-artifact@/.test(j));
+    const name = /^\s*([\w-]+):/.exec(upload ?? '')?.[1];
+    assert.ok(name && new RegExp(`needs:\\s*\\[?[^\\n]*\\b${name}\\b`).test(deploy[0]), `${f}: the deploy job needs the upload's job`);
+  });
+}

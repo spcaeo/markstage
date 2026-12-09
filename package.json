@@ -38,5 +38,5 @@
     "playwright": "1.65.2",
     "typescript": "7.0.2"
   },
-  "version": "0.13.0"
+  "version": "0.13.1"
 }
