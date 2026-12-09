@@ -63,7 +63,26 @@ test('a post: the article’s structured data is built from its fields, and its 
   assert.equal(post.headline, 'Hello world, the first post');
   assert.equal(post.articleSection, 'News');
   assert.equal(post.image.url, `${SITE}/uploads/2026/cover.jpg`);
-  assert.equal(post.mainEntityOfPage['@id'], `${SITE}/blog/hello/`);
+  assert.deepEqual(post.mainEntityOfPage, { '@id': `${SITE}/blog/hello/#webpage` });
+});
+
+test('the graph of every built page: one node per @id, and every bare {"@id"} reference points at a node in it', () => {
+  for (const file of ['index.html', 'about/index.html', 'blog/hello/index.html']) {
+    const g = graph(page(file));
+    const ids = g.map((n) => n['@id']).filter(Boolean);
+    assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], `${file}: an @id is used by two nodes`);
+    const refs = [];
+    const walk = (v, top) => {
+      if (Array.isArray(v)) return v.forEach((x) => walk(x));
+      if (!v || typeof v !== 'object') return;
+      const keys = Object.keys(v);
+      if (!top && keys.length === 1 && keys[0] === '@id') refs.push(v['@id']);
+      else if (!top && v['@type'] === 'WebPage') assert.fail(`${file}: a WebPage inside another node; refer to ${'#'}webpage instead`);
+      for (const k of keys) walk(v[k]);
+    };
+    for (const n of g) walk(n, true);
+    for (const r of refs) assert.ok(ids.includes(r), `${file}: ${r} is referred to but is not in the graph`);
+  }
 });
 
 test('the 404 page says noindex, and the head kit’s own links and the head are both there', () => {

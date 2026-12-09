@@ -62,7 +62,7 @@ test('an article is built from the fields; its headline is the page’s own unle
     headline: 'The visible headline',
     description: 'About hello.',
     inLanguage: 'en-US',
-    mainEntityOfPage: { '@type': 'WebPage', '@id': 'https://example.com/blog/hello/' },
+    mainEntityOfPage: { '@id': 'https://example.com/blog/hello/#webpage' },
     publisher: { '@id': 'https://example.com/#organization' },
   });
   const own = resolveSchema(cfg({ type: 'BlogPosting', headline: 'title' }), ctx());

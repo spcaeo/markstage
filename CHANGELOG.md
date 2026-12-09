@@ -4,6 +4,14 @@ What changed in each Markstage release, in plain words. The newest is first. Ver
 [semantic versioning](https://semver.org); while Markstage is 0.x, a minor version may change how things work.
 docs/RELEASES.md says how a release is made.
 
+## 0.9.1 (9 December 2026)
+
+### Fixed
+
+- An article's structured data no longer holds a second WebPage. Its `mainEntityOfPage` was an inline WebPage at the
+  page's address, beside the page's own `#webpage` node; it is now a reference to that node. A build test checks every
+  page's graph: one node per `@id`, and every reference points at a node in it.
+
 ## 0.9.0 (8 December 2026)
 
 ### Added

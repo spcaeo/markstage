@@ -118,7 +118,8 @@ export function resolveSchema(schema, ctx) {
     if (!node.description) put('description', page.description);
     if (!node.image && page.image) node.image = { '@type': 'ImageObject', url: page.image };
     if (!node.inLanguage && page.lang) node.inLanguage = page.lang;
-    node.mainEntityOfPage = { '@type': 'WebPage', '@id': url };
+    // a reference to the page's own WebPage node (the head kit always builds it at `<url>#webpage`), never a second WebPage
+    node.mainEntityOfPage = { '@id': `${url}#webpage` };
     if (orgId) {
       node.publisher = { '@id': orgId };
       if (!node.author) node.author = { '@id': orgId };
