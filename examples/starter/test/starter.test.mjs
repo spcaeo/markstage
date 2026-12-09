@@ -1,4 +1,4 @@
-// The starter works as shipped: it builds (live posts and the MDX guide, the draft left out), the "Edit this page" button is one
+// The starter works as shipped: it builds (live posts and the MDX guide, the draft left out, the footer's credit on), the "Edit this page" button is one
 // inline script when it is set, and in `astro dev` the editor page and its API answer at /markstage/.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -51,8 +51,23 @@ test('it builds: the home page, each live post, the MDX guide, the 404 page; the
   const guide = fs.readFileSync(path.join(outDir, 'guides/using-components/index.html'), 'utf8');
   assert.match(guide, /<aside class="callout callout--tip" role="note"><p class="callout__title">Try it<\/p>/, 'the MDX component is drawn');
   assert.doesNotMatch(home, /A draft post/);
+  // the footer's "Built with Markstage", on by default (Site settings → Footer turns it off)
+  assert.match(home, /<a class="ms-built-with__link" href="https:\/\/spcaeo\.github\.io\/markstage\/" target="_blank" rel="noopener"><span class="ms-built-with__text">Built with Markstage<\/span><\/a>/);
+  // "Read as": a link to the page's Markdown copy, which the head kit wrote; the 404 page has none, so it is plain text
+  assert.match(home, /<span class="ms-read-as" role="group" aria-label="Read as">/);
+  assert.match(home, /<a class="ms-read-as__choice ms-read-as__agent" href="\/index\.md" type="text\/markdown"/);
+  for (const f of ['index.md', 'posts/writing-in-markdown.md', 'guides/using-components.md']) assert.ok(files.includes(f), `${f}: the Markdown copy is built`);
+  const notFound = fs.readFileSync(path.join(outDir, '404.html'), 'utf8');
+  assert.match(notFound, /<span class="ms-read-as__choice ms-read-as__agent is-none" title="This page has no Markdown copy.">/);
   assert.match(home, /<link rel="canonical" href="https:\/\/www\.example\.com\/"/);
+  // the RSS feed, on by default: the dated posts and guides at /rss.xml, the draft not in it, linked from every head
+  const rss = fs.readFileSync(path.join(outDir, 'rss.xml'), 'utf8');
+  assert.match(rss, /<link>https:\/\/www\.example\.com\/posts\/welcome\/<\/link>/);
+  assert.match(rss, /<link>https:\/\/www\.example\.com\/guides\/using-components\/<\/link>/);
+  assert.doesNotMatch(rss, /a-draft-post/);
+  assert.match(home, /<link rel="alternate" type="application\/rss\+xml" title="My blog" href="https:\/\/www\.example\.com\/rss\.xml"/);
   const post = fs.readFileSync(path.join(outDir, 'posts/writing-in-markdown/index.html'), 'utf8');
+  assert.match(post, /href="\/posts\/writing-in-markdown\.md" type="text\/markdown"/);
   assert.match(post, /<article class="post">/);
   assert.match(post, /<div class="post__body">/, 'the classes the editor canvas draws in (editor.canvas)');
   assert.doesNotMatch(post, /<script>/, 'no inline script without an edit button');

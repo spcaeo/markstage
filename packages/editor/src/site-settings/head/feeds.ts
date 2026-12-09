@@ -1,13 +1,21 @@
-// The feeds list of Search & AI: a row per feed (title, its address with copy and open, what it lists), the open one
-// (#/settings/search-ai?feed=<id>) shown as a form under its row, and Add a feed. The rows edit the screen's draft; the
-// screen saves it. A refusal from the server shows under the field it is about (`errors`, by the setting's path).
+// The feeds of Search & AI: one switch (RSS feeds, on by default), then a row per feed (title, its address with copy
+// and open, what it lists), the open one (#/settings/search-ai?feed=<id>) shown as a form under its row, and Add a
+// feed. With nothing set the site has the automatic feed of its dated collections, shown as a row to change. The rows
+// edit the screen's draft; the screen saves it (feedsRaw). A refusal from the server shows under the field it is about
+// (`errors`, by the setting's path).
 import { copyable, siteUrl } from '../../copy';
 import { ic } from '../../icons';
 import { h, iconBtn, ht } from '../../panel-form';
 import type { FeedRow } from './doc';
-import { textField, uid } from './fields';
+import { isAutoFeeds } from './feeds-draft';
+import { switchRow, textField, uid } from './fields';
 
 export interface FeedsHost {
+  /** the switch: false makes no feed at all */
+  on: boolean;
+  setOn(on: boolean): void;
+  /** the automatic feed (the site's dated collections), to say so while the list is that one */
+  auto: FeedRow[];
   feeds: FeedRow[];
   collections: { id: string; label: string }[];
   edit: boolean;
@@ -44,9 +52,26 @@ export function feedsSection(host: FeedsHost): HTMLElement {
     h('h3', 'ms-locks__h', 'Feeds'),
     ht('p', 'ms-locks__lead', 'A feed lets people follow your newest pages in a feed reader. Each feed lists the live pages of the kinds you pick, newest first.'),
   );
+  const sw = h('div', 'ms-locks__rows ms-hk__switches');
+  sw.append(
+    switchRow({
+      label: 'RSS feeds',
+      hint: 'On until you turn it off. Each feed below is built with the site, with a link to it in every page’s head so feed readers find it.',
+      checked: host.on,
+      disabled: !host.edit,
+      onChange: (on) => host.setOn(on),
+    }).row,
+  );
+  sec.append(sw);
+  if (!host.on) return sec;
+  const auto = host.auto.length > 0 && isAutoFeeds({ on: true, feeds: host.feeds }, host.auto);
+  if (auto) {
+    const kinds = host.auto[0]!.collections.map((id) => host.collections.find((c) => c.id === id)?.label ?? id).join(', ');
+    sec.append(ht('p', 'ms-hk__hint ms-hk__auto', `Made for you: one feed of your dated pages (${kinds}), the newest ${host.auto[0]!.limit}, titled with the site’s name. Change it and your version is kept.`));
+  }
   const list = h('div', 'ms-locks__rows ms-hk__feeds');
   list.setAttribute('role', 'list');
-  if (!host.feeds.length) list.append(ht('p', 'ms-hk__empty', 'No feeds yet. A blog usually has one, at /rss.xml.'));
+  if (!host.feeds.length) list.append(ht('p', 'ms-hk__empty', 'No feeds yet. None of your kinds of page has a publish date, so none is made for you; add one to pick the pages yourself.'));
   host.feeds.forEach((f, i) => list.append(feedRow(host, f, i)));
   sec.append(list);
   if (host.edit) {

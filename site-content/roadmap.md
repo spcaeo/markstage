@@ -73,6 +73,27 @@ items:
     shipped: 0.12.0
     doc: docs/starter/
     rows: []
+  - id: built-with
+    title: A Built with Markstage credit
+    what: A ready-made footer credit, on by default, turned off or reworded in Site settings, per locale.
+    status: shipped
+    shipped: 0.13.0
+    doc: docs/footer/
+    rows: []
+  - id: read-as
+    title: Read as Human or Agent (Markdown)
+    what: A footer link to each page's Markdown copy, on by default, plain text with its reason where a page has none.
+    status: shipped
+    shipped: 0.13.0
+    doc: docs/footer/
+    rows: []
+  - id: rss-default
+    title: An RSS feed on by default
+    what: /rss.xml of the dated collections without setting anything, one switch to turn it off, /feed/ kept from WordPress.
+    status: shipped
+    shipped: 0.13.0
+    doc: docs/head-kit/
+    rows: []
   - id: server-canvas
     title: The real page on the server, too
     what: The built editor on a server draws each article inside its real page, as astro dev does today.

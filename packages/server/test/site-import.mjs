@@ -44,9 +44,9 @@ process.stdin.on('end', () => {
 `;
 
 /** A fixture with the import's site config, an author alice, and the hook (one commit). `hook: false` leaves it out. */
-export function importSite({ hook = true } = {}) {
+export function importSite({ hook = true, config = SITE_CONFIG } = {}) {
   const fx = makeFixture({ checks: false });
-  fs.writeFileSync(path.join(fx.site, 'markstage.config.mjs'), hook ? SITE_CONFIG : SITE_CONFIG.replace(/\n {2}redirects: .*\n/, '\n'));
+  fs.writeFileSync(path.join(fx.site, 'markstage.config.mjs'), hook ? config : config.replace(/\n {2}redirects: .*\n/, '\n'));
   fs.writeFileSync(path.join(fx.site, 'scripts/redirects.mjs'), HOOK);
   fs.mkdirSync(path.join(fx.site, 'src/content/authors'), { recursive: true });
   fs.writeFileSync(path.join(fx.site, 'src/content/authors/alice.json'), '{\n  "id": "alice",\n  "name": "Alice Example"\n}\n');
@@ -55,8 +55,8 @@ export function importSite({ hook = true } = {}) {
   return fx;
 }
 
-export async function importServer({ hook = true, outbound, clock } = {}) {
-  const fx = importSite({ hook });
+export async function importServer({ hook = true, outbound, clock, config } = {}) {
+  const fx = importSite({ hook, config });
   const srv = await startServer(fx, { core: await loadCore(), outbound, clock, overrides: { collections: [], authors: {} } });
   return { fx, srv };
 }

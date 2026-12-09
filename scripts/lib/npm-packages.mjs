@@ -20,11 +20,13 @@ export const BUDGET = {
   // core raised for the head kit's dates, offers, organization parts and HTML-to-text helper (src/dates.mjs, seo-offers.mjs, head-org-parts.mjs, html-text.mjs)
   // and raised again for the MDX FAQ reader, the breadcrumb setting and the editor-only pages (src/mdx-faq.mjs, markdown/plain.mjs, breadcrumbs.mjs, editor-only.mjs)
   // and again for the components setting (rich text in MDX props) and the list section (src/components-config.mjs, lists.mjs)
-  core: { files: 80, unpacked: 560_000, packed: 180_000 },
+  // and again for the footer parts' settings and the default feed (src/head-footer.mjs, head-feeds.mjs)
+  core: { files: 84, unpacked: 590_000, packed: 190_000 },
   editor: { files: 450, unpacked: 3_300_000, packed: 1_000_000 },
   // astro raised for the head component (src/seo/), the sitemap and redirects steps, the token check and the release line
   // and again for the MDX FAQ node, the breadcrumb trail and the editor-only step (src/seo/mdx-faq.mjs, src/seo/trail.mjs, src/head/editor-only.mjs)
-  astro: { files: 76, unpacked: 355_000, packed: 115_000 },
+  // and again for the footer parts (src/footer/: BuiltWith.astro, ReadAs.astro and their data)
+  astro: { files: 80, unpacked: 375_000, packed: 122_000 },
   server: { files: 250, unpacked: 2_300_000, packed: 750_000 },
 };
 

@@ -1,0 +1,90 @@
+---
+// "Read as: Human | Agent (Markdown)": the page itself, and a link to the Markdown copy the head kit writes of it
+// (docs/FOOTER.md). On a page with no copy (hidden from search engines, the 404 page, a path left out) the Markdown
+// choice is plain text with a short reason. On by default; the owner turns it off and edits its words, per locale, in
+// Site settings → Footer. It draws nothing when it is off.
+//
+//   import ReadAs from '@markstage/astro/ReadAs.astro';
+//   <footer>… <ReadAs /></footer>                       a page that may be noindex: <ReadAs robots={robots} />
+//
+// One group (role="group", named by its words) with "Human" as the current choice (aria-current); 24px tap targets and a
+// visible focus ring. Style it with the classes (ms-read-as, ms-read-as__label, __choice, __human, __agent, __sep) or the
+// custom properties --ms-footer-text, --ms-footer-link, --ms-footer-current and --ms-footer-focus; the rules below have
+// no weight (:where), so any rule of the site wins.
+import { bind as bindings } from '../bind.mjs';
+import { footerOf, markdownPathOf } from './index.mjs';
+
+export interface Props {
+  /** the page's robots ("noindex, follow" or a list): a noindex page has no Markdown copy */
+  robots?: string | string[];
+  /** the page's fields (or its entry): its robots are read from them as <Head> reads them, when `robots` is not given */
+  data?: Record<string, unknown>;
+  entry?: { id: string; data: Record<string, unknown> };
+  /** the page's address; the page being drawn by default */
+  path?: string;
+  /** the words, when the site keeps them itself (its settings entry); the settings' words by default */
+  words?: { label?: string; human?: string; agent?: string; noCopy?: string };
+  /** the path of `words` in the entry being edited (the settings page), so the words are edited where they stand */
+  bind?: string;
+  class?: string;
+}
+
+const { robots, data, entry, path, words: own = {}, bind, class: extra } = Astro.props;
+const { readAs } = await footerOf(Astro);
+const md = readAs.enabled ? await markdownPathOf(Astro, { robots, data, entry, path }) : null;
+const pick = (k: 'label' | 'human' | 'agent' | 'noCopy') => (typeof own[k] === 'string' && own[k].trim()) || readAs[k];
+const w = { label: pick('label'), human: pick('human'), agent: pick('agent'), noCopy: pick('noCopy') };
+const at = (k: string) => bindings(bind ? `${bind}.${k}` : null);
+---
+{readAs.enabled && (
+  <span class:list={['ms-read-as', extra]} role="group" aria-label={w.label}>
+    <span class="ms-read-as__label" aria-hidden="true"><span class="ms-read-as__words" {...at('label')}>{w.label}</span>:</span>{' '}
+    <span class="ms-read-as__choice ms-read-as__human" aria-current="true" {...at('human')}>{w.human}</span>{' '}
+    <span class="ms-read-as__sep" aria-hidden="true">|</span>{' '}
+    {md ? (
+      <a class="ms-read-as__choice ms-read-as__agent" href={md} type="text/markdown" data-ms-no-copy={w.noCopy}><span class="ms-read-as__words" {...at('agent')}>{w.agent}</span></a>
+    ) : (
+      <span class="ms-read-as__choice ms-read-as__agent is-none" title={w.noCopy}><span class="ms-read-as__words" {...at('agent')}>{w.agent}</span><span class="ms-read-as__why">. {w.noCopy}</span></span>
+    )}
+  </span>
+)}
+
+<style is:global>
+  :where(.ms-read-as) {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.5em;
+    color: var(--ms-footer-text, inherit);
+  }
+  :where(.ms-read-as__choice) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    min-width: 24px;
+  }
+  :where(.ms-read-as__human) {
+    color: var(--ms-footer-current, inherit);
+    font-weight: 600;
+  }
+  :where(a.ms-read-as__agent) {
+    color: var(--ms-footer-link, inherit);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  :where(a.ms-read-as__agent:focus-visible) {
+    outline: 2px solid var(--ms-footer-focus, currentColor);
+    outline-offset: 2px;
+  }
+  :where(.ms-read-as__agent.is-none) {
+    cursor: help;
+  }
+  :where(.ms-read-as__why) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

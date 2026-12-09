@@ -1,0 +1,7 @@
+---
+import Base from '../../layouts/Base.astro';
+export function getStaticPaths() {
+  return [{ params: { id: 'hello' } }];
+}
+---
+<Base title="Hello"><p>Hello.</p></Base>

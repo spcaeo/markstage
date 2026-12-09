@@ -2,7 +2,7 @@
 // settings file the editor writes (@markstage/core/head readHead) and then, over the built pages in the output folder:
 //   1. a Markdown copy of every indexable page next to it (/<path>.md, the home page /index.md)    markdown.mjs
 //   2. the OKF bundle (/okf/index.md and one file per page) and llms.txt / llms-full.txt            okf.mjs, llms.mjs
-//   3. the RSS feeds of the collections the settings name                                           feeds.mjs
+//   3. the RSS feeds: the settings' own, or by default one at /rss.xml of the dated collections     feeds.mjs
 //   3b. /sitemap.xml (the pages that are indexable and their own canonical) and /robots.txt, when the settings
 //      switch them on                                                                                sitemap.mjs
 //   4. in every page's head: the <link>s to its Markdown copy, the OKF bundle and the feeds, and the one tracking
@@ -14,19 +14,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { readHead, markdownPath, robotsText, tracks } from '@markstage/core/head';
+import { feedsOf, readHead, markdownPath, robotsText, tracks } from '@markstage/core/head';
 import { alternates as localeAlternates, localeOfPath, localePath, readFrontmatter } from '@markstage/core';
 import { readPages } from './pages.mjs';
 import { pageMarkdown } from './markdown.mjs';
 import { okfFiles } from './okf.mjs';
 import { llmsFiles } from './llms.mjs';
-import { feedFiles } from './feeds.mjs';
+import { feedFiles, noFeedWarning, siteFeeds } from './feeds.mjs';
 import { sitemapFiles } from './sitemap.mjs';
 import { OWN_TAG, trackingTags } from './tracking.mjs';
 import { notLivePages } from './hidden.mjs';
 import { pathKey } from './paths.mjs';
 import { pageUrl } from './urls.mjs';
-import { headLinks, rewritePage } from './rewrite.mjs';
+import { headLinks, readAsWithoutCopy, rewritePage } from './rewrite.mjs';
 
 /** The settings file read and checked; a broken file stops the build with every problem listed. */
 export function loadHead(cfg) {
@@ -38,7 +38,7 @@ export function loadHead(cfg) {
       throw new Error(`markstage: ${cfg.head.file} is not valid JSON: ${e.message}`);
     }
   }
-  const { head, issues } = readHead(raw, { collections: cfg.collections.map((c) => c.id) });
+  const { head, issues } = readHead(raw, { collections: cfg.collections.map((c) => c.id), locales: cfg.locales?.list?.map((l) => l.code) ?? [] });
   if (issues.length) throw new Error(`markstage: ${cfg.head.file} has ${issues.length === 1 ? 'a problem' : `${issues.length} problems`}:\n${issues.map((i) => `  ${i.path || '(file)'}: ${i.message}`).join('\n')}`);
   return head;
 }
@@ -123,8 +123,18 @@ export async function buildHead({ cfg, outDir, logger = console }) {
   }
   if (head.markdown.llms) for (const f of llmsFiles(docs, { siteName: cfg.siteName, siteUrl, copies: head.markdown.pages })) if (writeOwn(outDir, f.path, f.text, kept)) done.llms++;
 
-  const feeds = await feedFiles(cfg, head, { siteUrl, readFrontmatter });
+  // the automatic feed (no feeds in the settings) is left out where the site builds its own feed, so it never gets two
+  const ownFeeds = siteFeeds(outDir);
+  let list = feedsOf(head, { collections: cfg.collections, siteName: cfg.siteName });
+  if (head.feedMode === 'auto' && ownFeeds.length) {
+    logger.info(`Markstage head kit: the site builds its own feed (${ownFeeds.join(', ')}), so the automatic /rss.xml is left out.`);
+    list = [];
+  }
+  done.feedMode = head.feedMode;
+  const feeds = await feedFiles(cfg, { ...head, feeds: list }, { siteUrl, readFrontmatter });
   for (const f of feeds) if (writeOwn(outDir, f.path, f.text, kept)) done.feeds.push(f.path);
+  const none = noFeedWarning(cfg, { feeds: list, own: ownFeeds, why: head.feedMode === 'off' ? `feeds is false in ${cfg.head.file}` : null });
+  if (none) logger.warn(none);
 
   // no tracking outside the live site: the Markstage server builds release previews, branch previews and the checks'
   // work trees with MARKSTAGE_NO_TRACKING=1, so their visits never count in the owner's analytics
@@ -132,14 +142,22 @@ export async function buildHead({ cfg, outDir, logger = console }) {
   const tags = trackingTags(offline ? {} : head.tracking);
   done.tracking = tags.tools;
   const own = new Map();
-  // every page gets the tracking loader and the bundle and feed links; only an indexed page links its own copy
+  const noCopy = [];
+  // every page gets the tracking loader and the bundle and feed links; only an indexed page links its own copy, and
+  // <ReadAs />'s link on a page that got no copy becomes its plain text (the component was not told the page is noindex)
   for (const page of pages) {
     const before = fs.readFileSync(page.file, 'utf8');
     for (const t of tags.tools) if (OWN_TAG[t].test(before)) own.set(t, (own.get(t) ?? 0) + 1);
     const links = headLinks({ siteUrl, markdown: mdOf.get(page.path) ?? null, okf: okfIndex, feeds, sitemap: sitemapPath });
-    const html = rewritePage(before, { links, tags });
+    let html = rewritePage(before, { links, tags });
+    if (!mdOf.has(page.path)) {
+      const fixed = readAsWithoutCopy(html);
+      if (fixed.changed) (html = fixed.html), noCopy.push(page.path);
+    }
     if (html !== before) fs.writeFileSync(page.file, html);
   }
+  done.readAsFixed = noCopy;
+  if (noCopy.length) logger.warn(`Markstage head kit: <ReadAs /> linked to a Markdown copy the build did not write on ${noCopy.length === 1 ? 'this page' : `${noCopy.length} pages`}, so the link is plain text there: ${noCopy.slice(0, 10).join(', ')}${noCopy.length > 10 ? ', …' : ''}. Give <ReadAs> the page's robots (robots={…}) so astro dev and the editor show the same.`);
   if (offline && tracks(head)) logger.info('Markstage head kit: tracking left out of this build (a preview: MARKSTAGE_NO_TRACKING or MARKSTAGE_PREVIEW is set).');
   for (const [t, n] of own) logger.warn(`Markstage head kit: ${n === 1 ? 'a page already loads' : `${n} pages already load`} ${t} itself, so each visit there counts twice. Take the site's own tag out, or the ID out of Site settings → Tracking.`);
   if (kept.length) logger.warn(`Markstage head kit: the site builds ${kept.length === 1 ? 'this file' : 'these files'} itself, so ${kept.length === 1 ? 'it was' : 'they were'} kept: ${kept.join(', ')}`);

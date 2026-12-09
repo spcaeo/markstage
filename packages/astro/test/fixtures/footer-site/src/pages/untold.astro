@@ -1,0 +1,5 @@
+---
+// noindex in its own head, but <ReadAs> is not told: the build makes its link plain text
+import Base from '../layouts/Base.astro';
+---
+<Base title="Untold" robots="noindex" tell={false}><p>Not for search engines either.</p></Base>

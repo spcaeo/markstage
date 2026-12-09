@@ -24,6 +24,7 @@ import { faqConfigOf } from './mdx-faq.mjs';
 import { componentsConfigOf } from './components-config.mjs';
 import { listsConfigOf } from './lists.mjs';
 import { schemaConfigOf } from './seo-schema.mjs';
+import { isDated } from './head-feeds.mjs';
 
 const COLLECTION_ID = /^[a-z][a-z0-9-]{0,39}$/;
 const KEY = /^[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*)*$/;
@@ -488,6 +489,9 @@ export function normalizeConfig(raw, root, { site = null } = {}) {
       hasStatus: Boolean(c.hasStatus),
       fields: { title: 'title', author: 'author', tags: 'tags', date: 'date', modified: 'modified', excerpt: 'excerpt', slug: null, url: null, ...(c.fields ?? {}) },
       url,
+      // its entries come out over time (it names its date field or has a date setting, and has pages): the head kit's
+      // automatic RSS feed lists it (head-feeds.mjs)
+      dated: isDated(c),
       group: typeof c.group === 'function' ? c.group : null,
       settings: [],
       seo: null,

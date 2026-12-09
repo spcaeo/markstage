@@ -1,0 +1,49 @@
+---
+// "Built with Markstage": a small credit for the site's footer, linking to the project page in a new tab (no nofollow).
+// On by default; the owner turns it off and edits its words, per locale, in Site settings → Footer (docs/HEAD-KIT.md
+// "Footer parts"). It draws nothing when it is off.
+//
+//   import BuiltWith from '@markstage/astro/BuiltWith.astro';
+//   <footer>… <BuiltWith /></footer>
+//
+// The look is plain on purpose and takes the footer's own font and colour. Style it with the classes (ms-built-with,
+// ms-built-with__link) or the custom properties --ms-footer-text, --ms-footer-link and --ms-footer-focus; the rules
+// below have no weight (:where), so any rule of the site wins.
+import { bind as bindings } from '../bind.mjs';
+import { PROJECT_URL, footerOf } from './index.mjs';
+
+export interface Props {
+  /** the words, when the site keeps them itself (its settings entry); the settings' words by default */
+  text?: string;
+  /** the path of `text` in the entry being edited (the settings page), so the words are edited where they stand */
+  bind?: string;
+  class?: string;
+}
+
+const { text, bind, class: extra } = Astro.props;
+const { builtWith } = await footerOf(Astro);
+const words = (typeof text === 'string' && text.trim()) || builtWith.text;
+---
+{builtWith.enabled && (
+  <span class:list={['ms-built-with', extra]}>
+    <a class="ms-built-with__link" href={PROJECT_URL} target="_blank" rel="noopener"><span class="ms-built-with__text" {...bindings(bind)}>{words}</span></a>
+  </span>
+)}
+
+<style is:global>
+  :where(.ms-built-with) {
+    color: var(--ms-footer-text, inherit);
+  }
+  :where(.ms-built-with__link) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    color: var(--ms-footer-link, inherit);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  :where(.ms-built-with__link:focus-visible) {
+    outline: 2px solid var(--ms-footer-focus, currentColor);
+    outline-offset: 2px;
+  }
+</style>

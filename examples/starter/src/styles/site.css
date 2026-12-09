@@ -92,6 +92,13 @@ main {
 .site-foot a {
   color: inherit;
 }
+.site-foot__parts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin: 0;
+}
 
 /* the home page */
 .intro h1 {

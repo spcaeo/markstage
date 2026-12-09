@@ -1,4 +1,5 @@
-// The RSS 2.0 feeds the settings name (head.feeds, @markstage/core/head), made from the collections' own entry files
+// The RSS 2.0 feeds (core's feedsOf: the settings' own, or the automatic /rss.xml of the dated collections), made from
+// the collections' own entry files
 // (not the HTML): dates, excerpts, tags and authors are fields there. One <channel> per feed with an atom:link to
 // itself; one <item> per live entry.
 //   - Live means what the site's own build calls live (authors-files isLive, docs/API.md "Site-side contract"): not a
@@ -103,6 +104,42 @@ function feedXml(feed, items, { siteName, siteUrl }) {
     '  </channel>',
     '</rss>',
   ].join('\n')}\n`;
+}
+
+/** The feeds the site builds itself: the .xml files at the top of the output folder that are RSS or Atom. */
+export function siteFeeds(outDir) {
+  let names = [];
+  try {
+    names = fs.readdirSync(outDir).filter((n) => n.endsWith('.xml'));
+  } catch {
+    return [];
+  }
+  return names
+    .filter((n) => {
+      try {
+        const fd = fs.openSync(path.join(outDir, n), 'r');
+        const buf = Buffer.alloc(1024);
+        const got = fs.readSync(fd, buf, 0, 1024, 0);
+        fs.closeSync(fd);
+        return /<(rss|feed)\b/i.test(buf.subarray(0, got).toString('utf8'));
+      } catch {
+        return false;
+      }
+    })
+    .map((n) => `/${n}`)
+    .sort();
+}
+
+/**
+ * The build log's plain warning when a site with dated collections makes no feed and builds none of its own, or null.
+ * `why` says why there is none ("feeds is false in src/site/head.json", "head is not in markstage.config").
+ */
+export function noFeedWarning(cfg, { feeds = [], own = [], why = null } = {}) {
+  const dated = (cfg.collections ?? []).filter((c) => c.dated);
+  if (!dated.length || feeds.length || own.length || !why) return null;
+  const names = dated.map((c) => c.label ?? c.id);
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  return `Markstage: ${list} ${names.length === 1 ? 'has' : 'have'} dated pages, but the site makes no RSS feed (${why}), so people who follow new posts in a feed reader see nothing. ${why.startsWith('head') ? 'Add head to markstage.config and the head kit writes /rss.xml (docs/HEAD-KIT.md "Feeds").' : 'Turn the feed on in Site settings → Search & AI.'}`;
 }
 
 export async function feedFiles(cfg, head, { siteUrl, readFrontmatter } = {}) {

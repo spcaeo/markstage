@@ -1,6 +1,6 @@
 {
   "name": "@markstage/astro",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Markstage for Astro: the editor in `astro dev` (no sign-in, 127.0.0.1 only), its production build for a Markstage server (markstage build-editor) and the site config loader.",
   "keywords": [
     "markstage",
@@ -57,6 +57,12 @@
     "./Img.astro": "./src/Img.astro",
     "./List.astro": "./src/List.astro",
     "./Prose.astro": "./src/Prose.astro",
+    "./BuiltWith.astro": "./src/footer/BuiltWith.astro",
+    "./ReadAs.astro": "./src/footer/ReadAs.astro",
+    "./footer": {
+      "types": "./src/footer/index.d.ts",
+      "default": "./src/footer/index.mjs"
+    },
     "./seo": "./src/seo/Head.astro",
     "./seo/data": {
       "types": "./src/seo/index.d.ts",
@@ -91,8 +97,8 @@
     "test": "node --test \"test/**/*.test.mjs\""
   },
   "dependencies": {
-    "@markstage/core": "0.12.0",
-    "@markstage/editor": "0.12.0",
+    "@markstage/core": "0.13.0",
+    "@markstage/editor": "0.13.0",
     "yaml": "^2.9.1"
   },
   "peerDependencies": {

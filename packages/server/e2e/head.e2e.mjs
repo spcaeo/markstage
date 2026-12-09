@@ -203,8 +203,24 @@ describe('Site settings → Search & AI and Tracking', { skip }, () => {
     await page.getByRole('button', { name: 'Stop leaving out page 1' }).click();
     await saveBtn('Save the settings').click();
     await page.getByText('The settings are saved. The site builds them now.').waitFor();
-    assert.deepEqual(onDisk().feeds, []);
+    assert.equal('feeds' in onDisk(), false, 'no feed listed: feeds leaves the file and the automatic one applies (none here: the posts name no date field)');
     assert.deepEqual(onDisk().markdown.skip, []);
+    await app.jobs.idle();
+    // the switch: off writes false and hides the list; on again leaves feeds out of the file
+    await page.getByLabel('RSS feeds', { exact: true }).uncheck();
+    assert.equal(await page.getByRole('button', { name: 'Add a feed' }).count(), 0, 'no list while it is off');
+    await saveBtn('Save the settings').click();
+    await page.getByText('The settings are saved. The site builds them now.').waitFor();
+    assert.equal(onDisk().feeds, false);
+    await app.jobs.idle();
+    await page.reload();
+    await page.getByRole('heading', { name: 'Search & AI', level: 2 }).waitFor();
+    assert.equal(await page.getByLabel('RSS feeds', { exact: true }).isChecked(), false, 'the reload shows it off');
+    await page.getByLabel('RSS feeds', { exact: true }).check();
+    await page.getByText(/No feeds yet\. None of your kinds of page has a publish date/).waitFor();
+    await saveBtn('Save the settings').click();
+    await page.getByText('The settings are saved. The site builds them now.').waitFor();
+    assert.equal('feeds' in onDisk(), false);
     await app.jobs.idle();
   });
 
@@ -465,6 +481,47 @@ describe('Site settings → Search & AI and Tracking', { skip }, () => {
     await app.jobs.idle();
   });
 
+  test('Footer: the credit and Read as are on with their words; a word too long is refused under it; Save writes only the footer; the switches turn them off', async () => {
+    const before = onDisk();
+    await page.locator('.ms-site-settings__parts a', { hasText: 'Footer' }).click();
+    await page.getByRole('heading', { name: 'Footer', level: 2 }).waitFor();
+    assert.equal(page.url().includes('#/settings/footer'), true);
+    const credit = page.getByLabel('Built with Markstage', { exact: true });
+    assert.equal(await credit.isChecked(), true, 'on by default');
+    assert.match(await page.locator('.ms-hk__switch .ms-hk__hint').first().textContent(), /in a new tab/);
+    const words = page.getByLabel('Words of the link');
+    assert.equal(await words.inputValue(), 'Built with Markstage', 'the words in use');
+    assert.equal(await saveBtn('Save the footer').isDisabled(), true, 'nothing to save yet');
+    // Read as: on, with its four words, each with its default
+    assert.equal(await page.getByLabel('Read as: Human | Agent (Markdown)', { exact: true }).isChecked(), true);
+    const readAs = page.locator('[data-part="readAs"]');
+    assert.deepEqual(await readAs.locator('.ms-hk__field > label').allTextContents(), ['Name of the choice', 'This page', 'The Markdown copy', 'When a page has no copy']);
+    assert.equal(await readAs.getByLabel('The Markdown copy').inputValue(), 'Agent (Markdown)');
+    assert.match(await readAs.locator('.ms-hk__hint').last().textContent(), /<ReadAs \/>/);
+    await words.fill('x'.repeat(81));
+    await saveBtn('Save the footer').click();
+    await page.locator('.ms-hk__msg', { hasText: /longer than 80 characters/ }).waitFor();
+    assert.deepEqual(onDisk(), before, 'nothing written');
+    await words.fill('Made with Markstage');
+    await shot('8-footer');
+    await saveBtn('Save the footer').click();
+    await page.getByText(/The footer is saved/).waitFor();
+    assert.deepEqual(onDisk(), { ...before, footer: { builtWith: { text: 'Made with Markstage' } } }, 'only the footer changed');
+    assert.match(fx.git('log', '-1', '--format=%s', '--', FILE).trim(), /^Site settings: footer$/);
+    await app.jobs.idle();
+    await page.reload();
+    await page.getByRole('heading', { name: 'Footer', level: 2 }).waitFor();
+    assert.equal(await page.getByLabel('Words of the link').inputValue(), 'Made with Markstage');
+    await page.getByLabel('Built with Markstage', { exact: true }).uncheck();
+    assert.equal(await page.getByLabel('Words of the link').count(), 0, 'the words hide while it is off');
+    await page.getByLabel('Read as: Human | Agent (Markdown)', { exact: true }).uncheck();
+    await saveBtn('Save the footer').click();
+    await page.getByText(/The footer is saved/).waitFor();
+    assert.deepEqual(onDisk().footer, { builtWith: { enabled: false, text: 'Made with Markstage' }, readAs: { enabled: false } }, 'off, and the words kept for when it is on again');
+    await app.jobs.idle();
+    await shot('9-footer-off', { phone: true });
+  });
+
   test('an editor does not see the parts: not in the list, and the address says so', async () => {
     // another browser: the owner stays signed in in the first one
     const other = await browser.newContext({ viewport: { width: 1380, height: 900 } });
@@ -474,7 +531,7 @@ describe('Site settings → Search & AI and Tracking', { skip }, () => {
       await signIn(p, ed, '#/settings/tokens');
       await p.locator('.ms-site-settings__parts a', { hasText: 'Tokens' }).waitFor();
       assert.deepEqual(await p.locator('.ms-site-settings__parts a').allTextContents(), ['Tokens']);
-      for (const part of ['search-ai', 'tracking']) {
+      for (const part of ['search-ai', 'tracking', 'footer']) {
         await p.goto(`${BASE}/markstage/#/settings/${part}`);
         await p.getByText(/Not available to you/).waitFor();
         assert.equal(await p.getByRole('button', { name: /^Save/ }).count(), 0);

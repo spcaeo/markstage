@@ -25,6 +25,7 @@ import { V, optimizeDepsFor, virtualPlugin } from './client.mjs';
 import { editButtonScript, loadConfig, normalizeConfig } from './config.mjs';
 import { keepsEditorPages, removeEditorOnly } from './head/editor-only.mjs';
 import { buildHead } from './head/index.mjs';
+import { noFeedWarning, siteFeeds } from './head/feeds.mjs';
 import { buildRedirects } from './head/redirects.mjs';
 
 export { defineConfig } from './config.mjs';
@@ -129,6 +130,11 @@ export default function markstage(options = {}) {
       // written over the built pages; only with `head` in markstage.config
       'astro:build:done': async ({ dir, logger }) => {
         if (builtConfig?.head && options.head !== false) await buildHead({ cfg: builtConfig, outDir: fileURLToPath(dir), logger });
+        else if (builtConfig && !builtConfig.head) {
+          // no head kit: a site with dated collections hears that it has no feed, unless it builds its own
+          const none = noFeedWarning(builtConfig, { own: siteFeeds(fileURLToPath(dir)), why: 'head is not in markstage.config' });
+          if (none) logger.warn(none);
+        }
         // the built-in redirects store (docs/REDIRECTS.md): `_redirects`, a page at each old path, redirects.nginx
         if (builtConfig?.redirectStore && options.redirects !== false) buildRedirects({ cfg: builtConfig, outDir: fileURLToPath(dir), logger });
       },

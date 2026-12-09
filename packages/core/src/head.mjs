@@ -2,21 +2,27 @@
 // AI, Tracking) and kept as one JSON file in the content repo (`head.file` in markstage.config, docs/HEAD-KIT.md):
 //   markdown  a Markdown copy of every page for AI tools (/<path>.md, the home page /index.md), the OKF bundle
 //             (/okf/index.md and one file per page) and llms.txt / llms-full.txt, each with its <link> in the head
-//   feeds     RSS feeds of collections (/rss.xml), each with its <link> in the head
+//   feeds     RSS feeds of collections (/rss.xml), each with its <link> in the head: automatic for the dated
+//             collections unless the settings say false or list their own (head-feeds.mjs)
 //   social    the site-wide defaults of a page's head: site name, page language, Twitter card, @handle, share picture, icons
 //   organization  who the site belongs to (name, logo, contacts, profile links), for the structured data of every page
 //   sitemap   /sitemap.xml, from the pages the kit already knows are indexable, and robots.txt with the AI crawlers kept out
 //   tracking  analytics tags by ID only (Google Tag Manager, Google Analytics 4, Ahrefs, Skald, Plausible); the build
 //             writes the one loader script itself, so no pasted code runs
+//   footer    the ready-made footer parts (<BuiltWith />, <ReadAs />): each one's switch and its words, per locale
 // Pure: the site's build, the server's settings API and the editor all read the file through readHead(), so the three
 // agree on what is allowed. Nothing here touches the disk.
 
 import { ROBOTS_DEFAULTS, SITEMAP_DEFAULTS, readRobots, readSitemap } from './head-crawl.mjs';
 import { ORG_DEFAULTS, orgDefaults, readOrganization } from './head-org.mjs';
 import { SOCIAL_DEFAULTS, readSocial } from './head-social.mjs';
+import { FOOTER_DEFAULTS, footerDefaults, readFooter } from './head-footer.mjs';
+import { feedModeOf } from './head-feeds.mjs';
+export { AUTO_FEED, autoFeeds, feedModeOf, feedsOf, isDated } from './head-feeds.mjs';
 export { AI_CRAWLERS, robotsText } from './head-crawl.mjs';
 export { ORG_DEFAULTS, ORG_FIELDS } from './head-org.mjs';
 export { SOCIAL_DEFAULTS, SOCIAL_FIELDS, TWITTER_CARDS } from './head-social.mjs';
+export { FOOTER_DEFAULTS, FOOTER_FIELDS, FOOTER_PARTS, PROJECT_URL, footerWords } from './head-footer.mjs';
 
 export const HEAD_DEFAULTS = Object.freeze({
   markdown: { pages: true, okf: true, llms: true, skip: [] },
@@ -26,6 +32,7 @@ export const HEAD_DEFAULTS = Object.freeze({
   sitemap: SITEMAP_DEFAULTS,
   robots: ROBOTS_DEFAULTS,
   tracking: { gtm: '', ga4: '', ads: '', ahrefs: '', skald: '', plausible: '', gtmLoad: 'first-interaction', adsLabel: '', adsPages: [] },
+  footer: FOOTER_DEFAULTS,
 });
 
 /** The tracking tools, the shape of their ID, and words for the editor (label, hint, example). */
@@ -56,15 +63,18 @@ const str = (v) => (typeof v === 'string' ? v.trim() : '');
 /**
  * The settings in `raw` (the parsed file, or null when it does not exist yet), checked: {head, issues}. `head` always
  * has every part (the defaults fill what is missing or wrong); `issues` are [{path, message}] in plain words, empty
- * when the file is fine. `collections` are the site's collection ids: a feed may only list those.
+ * when the file is fine. `collections` are the site's collection ids: a feed may only list those. `locales` are the
+ * site's locale codes: the footer's translations may only name those. `head.feedMode` says what `feeds` asks for:
+ * 'auto' (missing or []), 'off' (false) or 'own' (a list); feedsOf() turns it into the feeds the site gets.
  */
-export function readHead(raw, { collections = [] } = {}) {
+export function readHead(raw, { collections = [], locales = [] } = {}) {
   const issues = [];
   const bad = (p, message) => issues.push({ path: p, message });
-  const head = structuredClone({ ...HEAD_DEFAULTS, markdown: { ...HEAD_DEFAULTS.markdown }, social: { ...SOCIAL_DEFAULTS, icons: { ...SOCIAL_DEFAULTS.icons } }, organization: orgDefaults(), sitemap: { ...SITEMAP_DEFAULTS }, robots: { ...ROBOTS_DEFAULTS, blockAi: [], disallow: [] }, tracking: { ...HEAD_DEFAULTS.tracking } });
+  const head = structuredClone({ ...HEAD_DEFAULTS, markdown: { ...HEAD_DEFAULTS.markdown }, social: { ...SOCIAL_DEFAULTS, icons: { ...SOCIAL_DEFAULTS.icons } }, organization: orgDefaults(), sitemap: { ...SITEMAP_DEFAULTS }, robots: { ...ROBOTS_DEFAULTS, blockAi: [], disallow: [] }, tracking: { ...HEAD_DEFAULTS.tracking }, footer: footerDefaults() });
+  head.feedMode = 'auto';
   if (raw === null || raw === undefined) return { head, issues };
   if (!isObj(raw)) return { head, issues: [{ path: '', message: 'The settings must be a JSON object.' }] };
-  for (const k of Object.keys(raw)) if (!(k in HEAD_DEFAULTS) && k !== '$comment') bad(k, `“${k}” is not a setting here (markdown, feeds, social, organization, sitemap, robots, tracking).`);
+  for (const k of Object.keys(raw)) if (!(k in HEAD_DEFAULTS) && k !== '$comment') bad(k, `“${k}” is not a setting here (markdown, feeds, social, organization, sitemap, robots, tracking, footer).`);
 
   if (raw.markdown !== undefined) {
     if (!isObj(raw.markdown)) bad('markdown', 'markdown must be an object.');
@@ -86,9 +96,11 @@ export function readHead(raw, { collections = [] } = {}) {
     }
   }
 
+  if (raw.feeds === false) head.feedMode = 'off';
   if (raw.feeds !== undefined) {
-    if (!Array.isArray(raw.feeds)) bad('feeds', 'feeds must be a list.');
-    else {
+    if (raw.feeds !== false && !Array.isArray(raw.feeds)) bad('feeds', 'feeds must be a list of feeds, or false for no feeds.');
+    else if (Array.isArray(raw.feeds)) {
+      head.feedMode = feedModeOf(raw.feeds);
       const ids = new Set();
       const paths = new Set();
       raw.feeds.forEach((f, i) => {
@@ -126,6 +138,7 @@ export function readHead(raw, { collections = [] } = {}) {
   readOrganization(raw.organization, head.organization, bad);
   readSitemap(raw.sitemap, head.sitemap, bad);
   readRobots(raw.robots, head.robots, bad);
+  readFooter(raw.footer, head.footer, bad, { locales });
 
   if (raw.tracking !== undefined) {
     if (!isObj(raw.tracking)) bad('tracking', 'tracking must be an object.');

@@ -1,0 +1,11 @@
+{
+  "footer": {
+    "builtWith": { "text": "Made with Markstage" },
+    "translations": {
+      "fr": {
+        "builtWith": { "text": "Fait avec Markstage" },
+        "readAs": { "label": "Lire en", "human": "Humain", "agent": "Agent (Markdown)", "noCopy": "Cette page n’a pas de copie Markdown." }
+      }
+    }
+  }
+}

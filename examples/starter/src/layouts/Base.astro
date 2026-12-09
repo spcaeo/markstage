@@ -1,5 +1,7 @@
 ---
 import '../styles/site.css';
+import BuiltWith from '@markstage/astro/BuiltWith.astro';
+import ReadAs from '@markstage/astro/ReadAs.astro';
 
 interface Props {
   title: string;
@@ -26,7 +28,9 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
     </header>
     <main><slot /></main>
     <footer class="site-foot">
-      <p>Made with <a href="https://astro.build/">Astro</a>, edited with <a href="https://github.com/spcaeo/markstage">Markstage</a>.</p>
+      {/* "Read as: Human | Agent (Markdown)" and "Built with Markstage": each on until the owner turns it off
+          (Site settings → Footer), with the words from the settings (docs/FOOTER.md) */}
+      <p class="site-foot__parts"><ReadAs /><BuiltWith /></p>
     </footer>
   </body>
 </html>

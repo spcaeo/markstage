@@ -4,6 +4,43 @@ What changed in each Markstage release, in plain words. The newest is first. Ver
 [semantic versioning](https://semver.org); while Markstage is 0.x, a minor version may change how things work.
 docs/RELEASES.md says how a release is made.
 
+## 0.13.0 (9 December 2026)
+
+### Added
+
+- A "Built with Markstage" credit for the site's footer: `<BuiltWith />` from `@markstage/astro/BuiltWith.astro`, a
+  link to the project page that opens in a new tab (never `nofollow`). It is on by default and in the starter's
+  footer; the owner turns it off with one switch, and changes its words (per locale), in the new **Site settings →
+  Footer**, kept in the head settings file as `footer` (docs/FOOTER.md). It takes the footer's own font and colour,
+  with documented class names and custom properties for the site's theme tokens. The starter now has `head` in its
+  config, so it also builds a Markdown copy of every page and llms.txt.
+- "Read as: Human | Agent (Markdown)" for the site's footer: `<ReadAs />` from `@markstage/astro/ReadAs.astro` links
+  to the page's Markdown copy (`type="text/markdown"`), so people and agents find it. On a page with no copy (marked
+  noindex, the 404 page, a page left out) the Markdown choice is plain text that says why, and the build turns a link
+  it could not back with a copy into that text, so the link never points at nothing. It is on by default and in the
+  starter's footer; the owner turns it off and changes its words, per locale, in **Site settings → Footer**
+  (`footer.readAs`). One labelled group, "Human" marked as the current choice, 24px tap targets, a visible focus ring
+  and the same theme tokens as the credit. `markdownPathOf(Astro)` in `@markstage/astro/footer` gives the address for a
+  site that draws its own (docs/FOOTER.md).
+
+### Changed
+
+- An RSS feed is on by default. A site with dated collections (a collection that names its date field, or has a date
+  setting, and has a `url`) now gets `/rss.xml` of them, newest first, at most 50, titled with the site name, with its
+  link in every page's head, without setting anything. In the head settings, `feeds` left out or `[]` means this
+  automatic feed, `false` means no feed, and a list means exactly those feeds. **Site settings → Search & AI** has an
+  "RSS feeds" switch and shows the automatic feed as a row to change. A site that builds its own feed (an RSS or Atom
+  file at the top of the output) keeps it, and the automatic one is left out. The build log says plainly when a site
+  with dated collections makes no feed. A WordPress import sends the old `/feed/` to the site's feed. To keep a site
+  without a feed, set `"feeds": false` (docs/HEAD-KIT.md "Feeds").
+- Dependency updates, 9 December 2026: 14 npm packages move to their newest minor or patch version (the editor's
+  Tiptap 3.35.1 and CodeMirror, Playwright 1.65.2, sharp, `@astrojs/mdx` 8.1.6). The workflows that build the docs site
+  and the Docker image use newer GitHub actions (`configure-pages` 6, `upload-pages-artifact` 5, `deploy-pages` 5,
+  `docker/login-action` 4.8.0). The newer upload step leaves out files that start with a dot, so the workflow now asks
+  for them (`site/.nojekyll`), and a test fails if it stops.
+- From 0.13.0 the four packages are published to npm by the public repo's release workflow (npm trusted
+  publishing, with provenance: the npm page links each version to the build that made it), not from a laptop.
+
 ## 0.12.0 (9 December 2026)
 
 ### Added

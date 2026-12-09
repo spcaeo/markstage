@@ -40,6 +40,9 @@ export default {
   ],
   // pictures added in the editor are saved here and served as they are (/uploads/…)
   media: { dir: 'public/uploads' },
+  // the head kit (docs/HEAD-KIT.md): a Markdown copy of every page, llms.txt and the RSS feed, and the footer's
+  // "Built with Markstage", each set by the owner in Site settings (the file is made on the first save there)
+  head: { file: 'src/site/head.json', main: 'main' },
   // the site's dark colours turn on with <html data-theme="dark"> (site.css): the editor can show both
   themes: { dark: { attr: 'data-theme', value: 'dark' } },
   editor: {

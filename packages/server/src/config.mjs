@@ -187,6 +187,9 @@ export function normalizeCollection(c, contentRoot) {
     ask: [],
     labels: {},
     url: typeof c.url === 'string' ? c.url : null,
+    // its entries come out over time: it names its date field and has pages (core's isDated; a site config's own
+    // collections bring theirs), for the head kit's automatic RSS feed
+    dated: typeof c.dated === 'boolean' ? c.dated : typeof c.url === 'string' && typeof c.fields?.date === 'string' && c.fields.date !== '',
     defaultAuthor: defaultAuthorOf(c),
   };
 }

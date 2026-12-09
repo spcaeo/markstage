@@ -68,3 +68,22 @@ export function rewritePage(html, { links = '', tags = { head: '', bodyStart: ''
   if (tags.bodyStart) out = out.replace(/<body\b[^>]*>/i, (b) => b + tags.bodyStart);
   return out;
 }
+
+const READ_AS_LINK = /<a\b([^<>]*\bdata-ms-no-copy\s*=[^<>]*)>([\s\S]*?)<\/a\s*>/gi;
+
+/**
+ * <ReadAs />'s link to a Markdown copy the build did not write (a page whose own head says noindex, which the
+ * component was not told), made the plain text with its reason that the component draws for a page with no copy, so
+ * the live page never links to a file that is not there. Returns the page and how many links were changed.
+ */
+export function readAsWithoutCopy(html) {
+  let changed = 0;
+  const out = html.replace(READ_AS_LINK, (all, attrs, inner) => {
+    const a = attrsOf(attrs.replace(/\/\s*$/, ''));
+    if (!/(^|\s)ms-read-as__agent(\s|$)/.test(a.class ?? '')) return all;
+    changed++;
+    const why = a['data-ms-no-copy'] ?? '';
+    return `<span class="${esc(`${a.class} is-none`)}" title="${esc(why)}">${inner}<span class="ms-read-as__why">. ${esc(why)}</span></span>`;
+  });
+  return { html: out, changed };
+}

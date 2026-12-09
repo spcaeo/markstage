@@ -60,9 +60,9 @@ examples/starter`.
 | `src/content/posts/*.md` | Posts, in Markdown: three live and one draft |
 | `src/content/guides/*.mdx` | Guides, in MDX: one, using the `Callout` component ([MDX.md](MDX.md)) |
 | `src/content.config.ts` | The two content collections and their fields (`draft`, `publishAt` for Markstage's status) |
-| `markstage.config.mjs` | What Markstage edits: the two collections, their settings fields, the media folder, the editor's CSS and canvas, the dark theme and the "Edit this page" button ([CONFIG.md](CONFIG.md)) |
+| `markstage.config.mjs` | What Markstage edits: the two collections, their settings fields, the media folder, the head kit ([HEAD-KIT.md](HEAD-KIT.md)), the editor's CSS and canvas, the dark theme and the "Edit this page" button ([CONFIG.md](CONFIG.md)) |
 | `src/pages/` | The home page (posts and guides), a post page, a guide page and the 404 page |
-| `src/layouts/Base.astro`, `src/styles/site.css` | The look: one column, light and dark, a system font for the frame and a serif for reading |
+| `src/layouts/Base.astro`, `src/styles/site.css` | The look: one column, light and dark, a system font for the frame and a serif for reading. The footer has "Read as: Human | Agent (Markdown)" and the "Built with Markstage" credit ([FOOTER.md](FOOTER.md)) |
 | `src/lib/live.ts` | Which entries are built: not drafts, and not scheduled for later (`MARKSTAGE_BUILD_TIME`) |
 | `src/components/Callout.astro` | A boxed note for guides; in the editor, a card whose type and title change in the side panel |
 | `public/uploads/` | Pictures added in the editor (made on the first upload) |
@@ -79,6 +79,10 @@ site's packages may be installed. The type comment at its top still gives an edi
 - The name: `src/layouts/Base.astro` (`SITE`), `src/pages/index.astro` and `siteName` in `markstage.config.mjs`.
 - The address: `site` in `astro.config.mjs` (canonical links).
 - The look: `src/styles/site.css`. The editor draws pages with the same file, so what writers see is the page.
+- The footer: "Read as: Human | Agent (Markdown)" (a link to each page's Markdown copy) and "Built with Markstage"
+  are on until you turn them off in **Site settings → Footer** (on a Markstage server), or set
+  `"footer": {"builtWith": {"enabled": false}}` (or `readAs`) in `src/site/head.json`. Their words are changed there
+  too ([FOOTER.md](FOOTER.md)).
 - The content: delete the sample posts and guide, or keep them as notes. A new collection is a folder, a
   collection in `src/content.config.ts` and one in `markstage.config.mjs`.
 

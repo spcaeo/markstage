@@ -55,7 +55,7 @@ export function headSettings(cfg) {
       throw new Error(`markstage: ${cfg.head.file} is not valid JSON: ${e.message}`);
     }
   }
-  const { head, issues } = readHead(raw, { collections: cfg.collections.map((c) => c.id) });
+  const { head, issues } = readHead(raw, { collections: cfg.collections.map((c) => c.id), locales: cfg.locales?.list?.map((l) => l.code) ?? [] });
   if (issues.length) throw new Error(`markstage: ${cfg.head.file} has ${issues.length === 1 ? 'a problem' : `${issues.length} problems`}:\n${issues.map((i) => `  ${i.path || '(file)'}: ${i.message}`).join('\n')}`);
   cache.set(cfg.head.absFile, { key, head });
   return head;

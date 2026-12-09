@@ -1,6 +1,6 @@
 {
   "name": "@markstage/editor",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Markstage editor: the browser client (TipTap 3, vanilla TypeScript) that edits content on the site's own design.",
   "keywords": [
     "markstage",
@@ -47,20 +47,20 @@
     "test": "node --test \"test/*.test.ts\""
   },
   "dependencies": {
-    "@codemirror/commands": "^6.8.1",
-    "@codemirror/lang-markdown": "^6.3.3",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-markdown": "^6.5.3",
     "@codemirror/language": "^6.11.2",
-    "@codemirror/search": "^6.5.11",
+    "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.5.2",
-    "@codemirror/view": "^6.38.1",
+    "@codemirror/view": "^6.44.2",
     "@lezer/highlight": "^1.2.5",
-    "@markstage/core": "0.12.0",
-    "@tiptap/core": "3.32.2",
-    "@tiptap/extension-drag-handle": "3.32.2",
-    "@tiptap/extension-link": "3.32.2",
-    "@tiptap/extension-table": "3.32.2",
-    "@tiptap/extensions": "3.32.2",
-    "@tiptap/pm": "3.32.2",
-    "@tiptap/starter-kit": "3.32.2"
+    "@markstage/core": "0.13.0",
+    "@tiptap/core": "3.35.1",
+    "@tiptap/extension-drag-handle": "3.35.1",
+    "@tiptap/extension-link": "3.35.1",
+    "@tiptap/extension-table": "3.35.1",
+    "@tiptap/extensions": "3.35.1",
+    "@tiptap/pm": "3.35.1",
+    "@tiptap/starter-kit": "3.35.1"
   }
 }

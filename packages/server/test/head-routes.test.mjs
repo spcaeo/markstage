@@ -60,6 +60,9 @@ describe('Head settings API', () => {
     assert.deepEqual(g.json.issues, []);
     assert.deepEqual(g.json.head.markdown, { pages: true, okf: true, llms: true, skip: [] });
     assert.deepEqual(g.json.collections, [{ id: 'posts', label: 'Posts' }, { id: 'pages', label: 'Pages' }]);
+    // no feeds set: automatic, and none is made, since neither collection names a date field
+    assert.equal(g.json.feedMode, 'auto');
+    assert.deepEqual(g.json.autoFeeds, []);
     assert.deepEqual(g.json.trackers.map((t) => t.id), ['gtm', 'ga4', 'ads', 'ahrefs', 'skald', 'plausible']);
     const gtm = g.json.trackers[0];
     assert.equal(gtm.label, 'Google Tag Manager');
@@ -214,6 +217,26 @@ describe('Head settings API', () => {
     assert.match(gitLog(fx, FILE)[0], /\|Site settings: sitemap and robots$/);
   });
 
+  test('the footer parts: GET gives their words, defaults and the locales; PUT checks them in plain words and names them in the commit', async () => {
+    const cur = (await admin.get('/head')).json;
+    assert.deepEqual(cur.head.footer.builtWith, { enabled: true, text: 'Built with Markstage' });
+    assert.equal(cur.footer.defaults.builtWith.text, 'Built with Markstage');
+    assert.match(cur.footer.fields.builtWith.text.hint, /new tab/);
+    assert.deepEqual(cur.footer.locales, [], 'a site without locales');
+    const bad = structuredClone(cur.settings);
+    bad.footer = { builtWith: { enabled: 'no', text: 'x'.repeat(81) }, credits: {} };
+    const refused = await admin.put('/head', { version: cur.version, settings: bad });
+    assert.equal(refused.status, 422, refused.text);
+    assert.deepEqual(refused.json.issues.map((i) => i.path).sort(), ['footer.builtWith.enabled', 'footer.builtWith.text', 'footer.credits']);
+    const next = structuredClone(cur.settings);
+    next.footer = { builtWith: { enabled: false, text: 'Made with Markstage' } };
+    const r = await admin.put('/head', { version: cur.version, settings: next });
+    assert.equal(r.status, 202, r.text);
+    assert.equal((await job(r.json.job)).status, 'succeeded');
+    assert.match(gitLog(fx, FILE)[0], /\|Site settings: footer$/);
+    assert.deepEqual((await admin.get('/head')).json.head.footer.builtWith, { enabled: false, text: 'Made with Markstage' });
+  });
+
   test('a save whose build fails goes back to what it was', async () => {
     const cur = (await admin.get('/head')).json;
     fs.writeFileSync(`${fx.failMarker}.build`, '');
@@ -277,5 +300,27 @@ describe('Head settings API: a site that does not use it', () => {
     const r = await admin.put('/head', { version: null, settings: {} });
     assert.equal(r.status, 404);
     assert.ok(!fs.existsSync(path.join(fx.site, 'src/site/head.json')));
+  });
+});
+
+describe('Head settings API: a site with dated posts', () => {
+  let fx;
+  let srv;
+  let admin;
+  before(async () => {
+    fx = headFixture(SITE_CONFIG.replace("url: '/blog/{id}/' }", "url: '/blog/{id}/', fields: { date: 'publishedAt' } }").replace('  head: {},', "  siteName: 'Example Co',\n  head: {},"));
+    srv = await startServer(fx, { core: await loadCore(), overrides: { collections: [] } });
+    admin = await as(srv, 'administrator');
+  });
+  after(() => srv.close());
+
+  test('GET: the automatic feed of the posts while nothing is set; off once feeds is false', async () => {
+    const g = await admin.get('/head');
+    assert.equal(g.json.feedMode, 'auto');
+    assert.deepEqual(g.json.autoFeeds, [{ id: 'rss', title: 'Example Co', description: '', path: '/rss.xml', collections: ['posts'], limit: 50 }]);
+    const r = await admin.put('/head', { version: null, settings: { feeds: false } });
+    assert.equal(r.status, 202, r.text);
+    await srv.app.jobs.idle();
+    assert.equal((await admin.get('/head')).json.feedMode, 'off');
   });
 });

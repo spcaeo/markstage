@@ -7,7 +7,11 @@ MDX files in your repo, as small git diffs. This package is the Astro integratio
 - `markstage build-editor`, the same editor built for a [Markstage server](https://www.npmjs.com/package/@markstage/server)
   (sign-in, roles, history, publish);
 - the site config loader (`defineConfig`) and the helpers a site's pages may use (`/bind`, `/authors`, `/pages`,
-  `/topics`).
+  `/topics`);
+- ready-made footer parts, on by default and switched off in Site settings → Footer: `<BuiltWith />`
+  (`/BuiltWith.astro`), `<ReadAs />` (`/ReadAs.astro`, a link to the page's Markdown copy), and their data in
+  `/footer`
+  ([docs/FOOTER.md](https://github.com/spcaeo/markstage/blob/main/docs/FOOTER.md)).
 
 It needs Node.js 22.13 or newer and Astro 7.4 or newer.
 

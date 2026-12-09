@@ -24,6 +24,7 @@ import { checkRules } from '../convert/rules.mjs';
 import { DOC_LINK, isRichText, richTextToHtml, richTextWords } from '../convert/prismic.mjs';
 import { makePlan } from '../plan.mjs';
 import { resolveMapping } from './mapping.mjs';
+import { siteFeedPath } from '../../head/feed-path.mjs';
 
 /** The year and month folder an upload of the old site sits in ("2024/05" of /wp-content/uploads/2024/05/x.jpg, or Ghost's /content/images/2024/05/), or null. */
 export function keptFolder(url) {
@@ -453,6 +454,12 @@ export async function makeSitePlan(app, ctx, entries, { bundle, mapping: given, 
   for (const a of authors.values()) {
     const to = a.slug && app.authors?.enabled ? app.authors.url(a.slug) : null;
     if (to) for (const u of a.oldUrls ?? []) add(u, to);
+  }
+  // WordPress's feed, /feed/, goes to the site's own (the head kit's /rss.xml), so its readers keep getting new posts
+  if (bundle.kind === 'wordpress') {
+    const feed = await siteFeedPath(app.config);
+    if (feed) add('/feed/', feed);
+    else if (app.config.head) review.push({ kind: 'feed', text: 'The old site’s feed, /feed/, has nowhere to go: this site makes no RSS feed. Turn it on in Site settings → Search & AI.' });
   }
 
   // ---- 7. what a person should look at

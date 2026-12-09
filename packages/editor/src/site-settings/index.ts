@@ -1,5 +1,5 @@
 // Site settings (#/settings/<part>): what an owner or administrator sets for the whole site, a part at a time (Locks,
-// Alerts, Search & AI and Tracking (the head kit, only on a site that uses it), the promotion rules at #/settings/environments/rules, the custom roles at #/settings/roles), with the parts
+// Alerts, Search & AI, Tracking and Footer (the head kit, only on a site that uses it), the promotion rules at #/settings/environments/rules, the custom roles at #/settings/roles), with the parts
 // as links at the top. Tokens
 // (#/settings/tokens) are each person's own, so everyone signed in reaches that part. My alerts (#/my-alerts) is each
 // person's own; the shell imports this file with the admin screens.
@@ -11,6 +11,7 @@ import { mountTokens } from '../environments/tokens';
 import { mountRoles } from '../roles';
 import { config, viewerRole } from '../runtime';
 import { mountAlerts } from './alerts';
+import { mountFooter } from './head/footer';
 import { mountSearchAi } from './head/search-ai';
 import { mountTracking } from './head/tracking';
 import { mountLocks } from './locks';
@@ -22,6 +23,7 @@ const PARTS: Record<string, { title: string; href?: string; everyone?: boolean; 
   alerts: { title: 'Alerts', mount: mountAlerts },
   'search-ai': { title: 'Search & AI', head: true, mount: mountSearchAi },
   tracking: { title: 'Tracking', head: true, mount: mountTracking },
+  footer: { title: 'Footer', head: true, mount: mountFooter },
   environments: { title: 'Promotion rules', href: '#/settings/environments/rules', mount: mountRules },
   roles: { title: 'Roles', mount: mountRoles },
   tokens: { title: 'Tokens', everyone: true, mount: mountTokens },

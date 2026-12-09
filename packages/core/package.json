@@ -1,6 +1,6 @@
 {
   "name": "@markstage/core",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Markstage core: Markdown <-> editor document with block packs, surgical saves, frontmatter.",
   "keywords": [
     "markstage",

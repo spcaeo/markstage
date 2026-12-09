@@ -69,6 +69,8 @@ export function createHead(app) {
   }
 
   const collectionList = () => config.collections.map((c) => ({ id: c.id, label: c.label }));
+  /** What readHead checks names against: the site's collections (a feed's) and locales (the footer's translations). */
+  const scope = () => ({ collections: config.collections.map((c) => c.id), locales: config.locales?.list?.map((l) => l.code) ?? [] });
   const mayRead = (ctx) => {
     if (!can(ctx.user, 'design.read')) throw forbidden();
   };
@@ -85,6 +87,7 @@ export function createHead(app) {
     if (part('organization')) names.push('organization');
     if (part('sitemap') || part('robots')) names.push('sitemap and robots');
     if (part('tracking')) names.push('tracking');
+    if (part('footer')) names.push('footer');
     return `Site settings: ${names.join(' and ') || 'head'}`;
   }
 
@@ -116,9 +119,9 @@ export function createHead(app) {
 
   async function save(ctx, { version, settings }) {
     if (!can(ctx.user, 'head.write')) throw forbidden('Only an owner or administrator can change these settings.');
-    if (!isObj(settings)) throw badRequest('Send the settings as an object: { markdown, feeds, social, organization, sitemap, robots, tracking }.');
+    if (!isObj(settings)) throw badRequest('Send the settings as an object: { markdown, feeds, social, organization, sitemap, robots, tracking, footer }.');
     const { readHead } = await core();
-    const { issues } = readHead(settings, { collections: config.collections.map((c) => c.id) });
+    const { issues } = readHead(settings, scope());
     if (issues.length) throw new HttpError(422, 'invalid', issues[0].message, { issues });
     const text = `${JSON.stringify(settings, null, 2)}\n`;
     const out = await repoLock.run(async () => {
@@ -141,10 +144,10 @@ export function createHead(app) {
       mayRead(ctx);
       const canEdit = can(ctx.user, 'head.write');
       if (!cfg) return { enabled: false, canEdit };
-      const { readHead, TRACKERS, GTM_LOADS, SOCIAL_FIELDS, TWITTER_CARDS, ORG_FIELDS, AI_CRAWLERS } = await core();
+      const { readHead, autoFeeds, TRACKERS, GTM_LOADS, SOCIAL_FIELDS, TWITTER_CARDS, ORG_FIELDS, AI_CRAWLERS, FOOTER_FIELDS, FOOTER_DEFAULTS } = await core();
       const cur = read();
       const { raw, parseIssue } = parse(cur);
-      const checked = readHead(raw, { collections: config.collections.map((c) => c.id) });
+      const checked = readHead(raw, scope());
       return {
         enabled: true,
         canEdit,
@@ -154,6 +157,10 @@ export function createHead(app) {
         head: checked.head,
         issues: parseIssue ? [parseIssue, ...checked.issues] : checked.issues,
         collections: collectionList(),
+        // what the file's feeds asks for (auto: missing or []; off: false; own: a list) and the automatic feed of the
+        // dated collections, which the screen shows while nothing is set (docs/HEAD-KIT.md "Feeds")
+        feedMode: checked.head.feedMode,
+        autoFeeds: autoFeeds(config.collections, { siteName: config.siteName ?? '' }),
         // the pattern as the source of a regular expression, so the editor checks an ID as it is typed the way the build will
         trackers: Object.entries(TRACKERS).map(([id, t]) => ({ id, label: t.label, hint: t.hint, example: t.example, pattern: t.pattern.source })),
         gtmLoads: GTM_LOADS,
@@ -162,6 +169,9 @@ export function createHead(app) {
         organization: { fields: ORG_FIELDS },
         // the AI crawlers robots.txt can keep out: id, the name it sends, who runs it, what it is for
         crawlers: AI_CRAWLERS,
+        // the footer parts' words (label, hint, the longest a word may be) and their defaults, and the site's locales
+        // (each may have the words in its own language), for Site settings → Footer
+        footer: { fields: FOOTER_FIELDS, defaults: FOOTER_DEFAULTS, locales: (config.locales?.list ?? []).map((l) => ({ code: l.code, label: l.label ?? l.code, default: Boolean(l.default) })) },
       };
     });
 

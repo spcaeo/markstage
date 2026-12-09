@@ -9,6 +9,7 @@ import { h, iconBtn, ht } from '../../panel-form';
 import { isStale, issuesOf } from './check';
 import { type FeedRow, type HeadDoc, type Raw, saveHead } from './doc';
 import { feedsSection } from './feeds';
+import { type FeedsDraft, feedsDraftOf, feedsRaw } from './feeds-draft';
 import { type BarState, saveBar, switchRow, uid } from './fields';
 import { type Part, mountHeadPart } from './screen';
 import { type CrawlDraft, crawlDraftOf, crawlSection, robotsRaw, sitemapRaw } from './crawl';
@@ -22,15 +23,15 @@ interface Draft {
   okf: boolean;
   llms: boolean;
   skip: string[];
-  feeds: FeedRow[];
+  feeds: FeedsDraft;
   social: SocialDraft;
   organization: OrgDraft;
   crawl: CrawlDraft;
 }
 
 const draftOf = (doc: HeadDoc): Draft => {
-  const { markdown, feeds } = doc.head!;
-  return structuredClone({ pages: markdown.pages, okf: markdown.okf, llms: markdown.llms, skip: markdown.skip, feeds, social: socialDraftOf(doc), organization: orgDraftOf(doc), crawl: crawlDraftOf(doc) });
+  const { markdown } = doc.head!;
+  return structuredClone({ pages: markdown.pages, okf: markdown.okf, llms: markdown.llms, skip: markdown.skip, feeds: feedsDraftOf(doc), social: socialDraftOf(doc), organization: orgDraftOf(doc), crawl: crawlDraftOf(doc) });
 };
 
 /** The addresses a switch makes: each with copy and open icons, written out in full. */
@@ -148,7 +149,13 @@ function make(doc: HeadDoc, ctx: ScreenCtx, reload: () => Promise<void>): Part {
       organizationSection({ doc, draft: draft.organization, edit, errors, changed, redraw: draw }),
       crawlSection({ doc, draft: draft.crawl, edit, errors, changed, redraw: draw }),
       feedsSection({
-        feeds: draft.feeds,
+        on: draft.feeds.on,
+        setOn: (on) => {
+          draft.feeds.on = on;
+          draw();
+        },
+        auto: doc.autoFeeds ?? [],
+        feeds: draft.feeds.feeds,
         collections: doc.collections ?? [],
         edit,
         open: picked,
@@ -172,7 +179,9 @@ function make(doc: HeadDoc, ctx: ScreenCtx, reload: () => Promise<void>): Part {
     const raw: Raw = { ...(doc.settings ?? {}) };
     const md = raw.markdown && typeof raw.markdown === 'object' && !Array.isArray(raw.markdown) ? (raw.markdown as Raw) : {};
     raw.markdown = { ...md, pages: draft.pages, okf: draft.okf, llms: draft.llms, skip: draft.skip };
-    raw.feeds = draft.feeds.map((f) => ({ id: f.id, title: f.title.trim(), ...(f.description.trim() ? { description: f.description.trim() } : {}), path: f.path.trim(), collections: f.collections, limit: f.limit }));
+    const feeds = feedsRaw(draft.feeds, doc.autoFeeds ?? []);
+    if (feeds === undefined) delete raw.feeds;
+    else raw.feeds = feeds;
     const social = socialRaw(draft.social);
     if (social) raw.social = social;
     else delete raw.social;
@@ -195,7 +204,7 @@ function make(doc: HeadDoc, ctx: ScreenCtx, reload: () => Promise<void>): Part {
         errors = issuesOf(err);
         // the first feed with a problem opens, so the message is in view
         const bad = [...errors.keys()].map((k) => /^feeds\.(\d+)\./.exec(k)?.[1]).find((n) => n !== undefined);
-        const feed = bad === undefined ? null : draft.feeds[Number(bad)]?.id ?? null;
+        const feed = bad === undefined ? null : draft.feeds.feeds[Number(bad)]?.id ?? null;
         if (feed) ctx.go({ params: { feed } }, true);
         ctx.toast(`Not saved: ${(err as Error).message}`, 'error');
       }

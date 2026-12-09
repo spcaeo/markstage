@@ -1,10 +1,11 @@
 // The head kit's settings as the editor holds them (docs/HEAD-KIT.md "The settings screens and API"): the server's
 // GET / PUT head, the settings one part draws, and the save that every part shares (Undo, a stale version, the
-// server's plain-word refusals). Search & AI and Tracking each change their own keys and keep every other key of the
+// server's plain-word refusals). Search & AI, Tracking and Footer each change their own keys and keep every other key of the
 // file as it was, so one part never undoes the other.
 import { request } from '../../api';
 import type { ScreenCtx } from '../../host';
 import { type Tracker, isStale } from './check';
+import type { FooterMeta } from './footer-draft';
 
 export interface FeedRow {
   id: string;
@@ -54,9 +55,15 @@ export interface HeadDoc {
     robots: { enabled: boolean; blockAi: string[]; disallow: string[] };
     /** the tools' IDs, gtmLoad and the Ads conversion's label (text), and its pages (adsPages, a list) */
     tracking: Record<string, string | string[]>;
+    /** the footer parts (builtWith…): each one's switch and words, and `translations` by locale code */
+    footer?: Record<string, unknown>;
   };
   issues?: { path: string; message: string }[];
   collections?: { id: string; label: string }[];
+  /** what the file's `feeds` asks for: 'auto' (missing or []), 'off' (false) or 'own' (a list) */
+  feedMode?: 'auto' | 'off' | 'own';
+  /** the automatic feed of the site's dated collections (none when it has none): what 'auto' makes */
+  autoFeeds?: FeedRow[];
   trackers?: Tracker[];
   gtmLoads?: string[];
   /** the Social part's words per field, and the card shapes */
@@ -65,6 +72,8 @@ export interface HeadDoc {
   crawlers?: { id: string; agent: string; by: string; what: string }[];
   /** the Organization part's words per field */
   organization?: { fields: Record<string, { label: string; hint: string; example: string }> };
+  /** the Footer part's words per part and field, their defaults and the site's locales */
+  footer?: FooterMeta;
 }
 
 export const loadHead = () => request<HeadDoc>('head');

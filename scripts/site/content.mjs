@@ -37,6 +37,13 @@ export const DOC_GROUPS = [
         summary: 'What the head kit builds: a Markdown copy of every page, the OKF bundle, llms.txt, RSS feeds and analytics tags by ID, all set in Site settings.',
       },
       {
+        id: 'footer',
+        file: 'FOOTER.md',
+        title: 'Footer parts: Built with Markstage and Read as',
+        seo: 'Footer Parts: Built with Markstage and Read as Markdown',
+        summary: 'Ready-made footer parts for an Astro site: a Built with Markstage credit and a link to each page’s Markdown copy, each with one switch in Site settings.',
+      },
+      {
         id: 'redirects',
         file: 'REDIRECTS.md',
         title: 'Redirects: a built-in store and import',

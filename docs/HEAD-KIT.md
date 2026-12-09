@@ -1,7 +1,7 @@
 # The head kit: Markdown for AI tools, feeds and tracking
 
-What Markstage puts into every page's head and next to the pages, set by the site's owner in the editor (Site
-settings → Search & AI, Tracking). Design and reasons: [plans/2026-11-26-head-kit-design.md](plans/2026-11-26-head-kit-design.md).
+What Markstage puts into every page's head and next to the pages, and the ready-made parts of its footer, set by the
+site's owner in the editor (Site settings → Search & AI, Tracking, Footer). Design and reasons: [plans/2026-11-26-head-kit-design.md](plans/2026-11-26-head-kit-design.md).
 
 ## Turning it on
 
@@ -19,7 +19,8 @@ settings → Search & AI, Tracking). Design and reasons: [plans/2026-11-26-head-
 2. Build as usual (`astro build`). The kit runs at the end of the build, over the pages in the output folder, so
    it covers every page: Markdown and MDX entries, pages built from JSON sections and the site's own pages. In
    `astro dev` and the Markstage preview it adds nothing.
-3. The owner sets what it puts out in the editor: **Site settings → Search & AI** and **Site settings → Tracking**.
+3. The owner sets what it puts out in the editor: **Site settings → Search & AI**, **Site settings → Tracking** and
+   **Site settings → Footer**.
    Until the settings file exists, the Markdown copies, the OKF bundle and llms.txt are on, with no feeds and no
    tracking. A settings file with a mistake stops the build and lists each problem in plain words.
 
@@ -73,7 +74,8 @@ Every page's `<head>` points to its copy, so a tool that knows the page finds it
 <link rel="alternate" type="text/markdown" title="Markdown version of this page" href="https://example.com/posts/hello.md">
 ```
 
-Turn it off with `"markdown": {"pages": false}` in the settings file.
+Turn it off with `"markdown": {"pages": false}` in the settings file. People find it through the footer's "Read as:
+Human | Agent (Markdown)" ([FOOTER.md](FOOTER.md)).
 
 ### How a copy is made
 
@@ -258,8 +260,27 @@ title and `Canonical:` address, so a tool can tell where a page begins.
 
 ## Feeds
 
-Set `feeds` in the settings file (Site settings → Search & AI). Each feed has an `id`, a `title`, a `path` ending in
-`.xml`, the `collections` it lists, an optional `description` and a `limit` (1 to 500, default 50).
+A site with dated pages gets an RSS feed without setting anything. `feeds` in the settings file (Site settings →
+Search & AI) says which feeds the build writes:
+
+| `feeds` | The feeds |
+|---|---|
+| left out, or `[]` | **Automatic**: one feed at `/rss.xml` of every dated collection, newest first, at most 50, titled with `siteName`. A site with no dated collection gets none |
+| `false` | None at all |
+| a list | Exactly those, and no automatic one |
+
+A collection is **dated** when its config names its date field (`fields: {date: 'publishedAt'}`) or has a date setting
+(`{type: 'date', key: 'date'}`), and it has a `url`: posts, news, case studies. A collection of plain pages has
+neither, so it is not in the feed; `fields: {date: null}` keeps a collection out. `[]` counts as left out because it
+was the old default: a file that has it gets the automatic feed too. To have no feed, write `false`.
+
+If the site builds its own feed (an `.xml` file at the top of the output folder that is RSS or Atom, such as one from
+`@astrojs/rss`), the automatic one is left out, so the site never has two. When a site with dated collections makes no
+feed at all (`feeds: false`, or no `head` in `markstage.config`) and builds none of its own, the build log says so in
+plain words.
+
+Each feed you list has an `id`, a `title`, a `path` ending in `.xml`, the `collections` it lists, an optional
+`description` and a `limit` (1 to 500, default 50).
 
 ```json
 {
@@ -787,24 +808,38 @@ or item.
 site that writes its own layout or a script.
 
 
+## Footer parts
+
+Ready-made parts for a site's footer, on by default and turned off in **Site settings → Footer**, with their words in
+the same settings file (`footer`), per locale: "Built with Markstage" (`<BuiltWith />`) and "Read as: Human | Agent
+(Markdown)" (`<ReadAs />`, a link to the page's Markdown copy). What each draws, its settings,
+its look and its data for a site that draws its own: [FOOTER.md](FOOTER.md).
+
+
 ## The settings screens and API
 
 <!-- head-kit: settings (settings-ui) -->
 
-The owner sets everything above in **Site settings**, two parts that show only on a site with `head` in
+The owner sets everything above in **Site settings**, three parts that show only on a site with `head` in
 `markstage.config` and only to an owner or an administrator (an editor opening their address is told "Not available
 to you"):
 
 - **Search & AI** (`#/settings/search-ai`): three switches (a Markdown copy of every page, the OKF bundle, llms.txt),
   each with one sentence of why and, while it is on, the addresses it makes in full (`https://<siteUrl>/index.md`,
   `/okf/index.md`, `/llms.txt`, `/llms-full.txt`) with the shared copy and open icons; a list of page paths to leave
-  out; the feeds. A feed is a row (title, its address with copy and open); the open one is in the URL
+  out; the feeds: one switch, **RSS feeds** (off writes `"feeds": false`), and while it is on a row per feed. With
+  nothing set the row is the automatic feed, said in a line above it; changing it saves the list, and a list that is
+  the automatic one again is saved by leaving `feeds` out. A feed is a row (title, its address with copy and open); the open one is in the URL
   (`#/settings/search-ai?feed=<id>`) and shows its form: title, address (ends in `.xml`), short description, the kinds
   of page it lists (the site's collections, by their labels) and how many items. A feed's `id` is made from its
   address and never shown. Then **Social**: the site name, page language, the card shape on X, the handle, the
   default share picture and the two icons, each with one sentence under it, and **Organization**: the company's name,
   logo, contacts and profile links, and **Sitemap and robots.txt**: the two switches with their addresses, a switch for
   pictures, the AI crawlers to keep out (each by who runs it and what it does) and paths to keep every crawler out of.
+- **Footer** (`#/settings/footer`): one switch per footer part ("Built with Markstage", "Read as"), with one sentence of what it is
+  and, while it is on, its words (each field shows the words in use; emptied, it goes back to the default). On a site
+  with more than one locale, each other locale has its own fields, empty for "the main words" with those as the
+  placeholder. See "Footer parts" above.
 - **Tracking** (`#/settings/tracking`): one field per tool (Tag Manager, Analytics 4, Ahrefs, Skald, Plausible) with
   its hint under it and the tool's own example as the placeholder. An ID is checked as it is typed with the
   pattern the build uses (the server sends it as the source of a regular expression), the message sits under the
@@ -822,7 +857,7 @@ and the open feed.
 `src/site/head.json`), written pretty-printed (two spaces, a newline), inside the content repo and never through a
 link. Everyone who may look at the design reads it; `head.write` (owner, administrator) changes it, audited as
 `head.write`. A save is checked by core's `readHead` (the same checks as the build and the editor), committed
-("Site settings: search and AI", "…: tracking", or both), and followed by the build and deploy job a design save
+("Site settings: search and AI", "…: tracking", "…: footer", or the parts that changed), and followed by the build and deploy job a design save
 starts; if that job fails the file is put back.
 
 

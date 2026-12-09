@@ -593,6 +593,9 @@ are kept in `markstage/import/<source>.json` in the site's repository, for the s
 site with no redirects hook finds its paths there too. An address a page of the site already answers is never
 redirected.
 
+From WordPress, the old feed `/feed/` goes to the site's own feed (the head kit's `/rss.xml`, HEAD-KIT.md "Feeds"),
+so its readers keep getting new posts. When the site makes no feed, the review list says so instead.
+
 ## Safety
 
 - **Only public addresses are read.** Every request (the API, each picture) goes through the server's SSRF guard:

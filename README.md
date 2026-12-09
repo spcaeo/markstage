@@ -726,6 +726,18 @@ Shipped in 0.12.0:
   starts the server and saves a post in the editor, on Node 24 and, for everything but Astro's own build, on 22.13
   ([docs/PUBLISHING.md](docs/PUBLISHING.md) "npm").
 
+Shipped in 0.13.0:
+
+- **A Built with Markstage credit.** `<BuiltWith />` from `@markstage/astro` puts "Built with Markstage" in the
+  footer, linking to the project page; it is on by default, and the owner turns it off or changes its words, per
+  locale, in Site settings → Footer ([docs/FOOTER.md](docs/FOOTER.md)).
+- **Read as Human or Agent (Markdown).** `<ReadAs />` puts "Read as: Human | Agent (Markdown)" in the footer, a link
+  to each page's Markdown copy for people and AI agents; a page with no copy says why instead. On by default, turned
+  off or reworded in Site settings → Footer ([docs/FOOTER.md](docs/FOOTER.md)).
+- **An RSS feed on by default.** A site with dated collections gets `/rss.xml` of them without setting anything; one
+  switch in Site settings → Search & AI turns it off, and a WordPress import sends the old `/feed/` there
+  ([docs/HEAD-KIT.md](docs/HEAD-KIT.md) "Feeds").
+
 Planned, later:
 
 - **Adapters beyond Astro.** The core has no framework in it; Astro is the first adapter.

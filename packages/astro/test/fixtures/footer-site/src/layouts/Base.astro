@@ -1,0 +1,12 @@
+---
+import BuiltWith from '@markstage/astro/BuiltWith.astro';
+import ReadAs from '@markstage/astro/ReadAs.astro';
+const { title, lang = 'en', robots, tell = true } = Astro.props;
+---
+<html lang={lang}>
+  <head><meta charset="utf-8" /><title>{title}</title>{robots && <meta name="robots" content={robots} />}</head>
+  <body>
+    <main><h1>{title}</h1><slot /></main>
+    <footer class="foot"><ReadAs robots={tell ? robots : undefined} /> <BuiltWith class="foot__credit" /></footer>
+  </body>
+</html>

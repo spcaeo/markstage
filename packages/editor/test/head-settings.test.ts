@@ -133,3 +133,57 @@ test('⌘K finds Search & AI and Tracking by their plain words, for a manager on
   assert.equal(screenIndex('administrator', []).some((s) => s.href.includes('search-ai') || s.href.includes('tracking')), false, 'a site without head has neither');
   assert.equal(screenIndex('editor', [], { head: true }).some((s) => s.href.includes('search-ai') || s.href.includes('tracking')), false, 'an editor does not');
 });
+
+test('the Footer draft writes a part only when it is off or its words are not the defaults, and each locale’s own words', async () => {
+  const { footerDraftOf, footerRaw } = await import('../src/site-settings/head/footer-draft.ts');
+  const { FOOTER_DEFAULTS, FOOTER_FIELDS } = await import('@markstage/core/head');
+  const defaults = FOOTER_DEFAULTS as never;
+  const meta = { fields: FOOTER_FIELDS, defaults, locales: [{ code: 'en', label: 'English', default: true }, { code: 'fr', label: 'Français', default: false }] };
+  const fresh = footerDraftOf({ head: { footer: structuredClone(FOOTER_DEFAULTS) }, footer: meta } as never);
+  assert.equal(fresh.parts.builtWith!.enabled, true);
+  assert.equal(fresh.parts.builtWith!.words.text, 'Built with Markstage', 'the field shows the words in use');
+  assert.deepEqual(Object.keys(fresh.translations), ['fr'], 'the main locale has no translation of its own');
+  assert.equal(footerRaw(fresh, defaults), null, 'nothing changed: nothing written');
+  fresh.parts.builtWith!.enabled = false;
+  assert.deepEqual(footerRaw(fresh, defaults), { builtWith: { enabled: false } });
+  fresh.parts.builtWith!.enabled = true;
+  fresh.parts.builtWith!.words.text = '  Made  with Markstage ';
+  fresh.translations.fr!.builtWith!.text = ' Fait avec Markstage ';
+  assert.deepEqual(footerRaw(fresh, defaults), { builtWith: { text: 'Made with Markstage' }, translations: { fr: { builtWith: { text: 'Fait avec Markstage' } } } });
+  // what the file says comes back as it was: a save with no change writes the same file
+  const saved = footerDraftOf({ head: { footer: { builtWith: { enabled: true, text: 'Made with Markstage' }, translations: { fr: { builtWith: { text: 'Fait avec Markstage' } } } } }, footer: meta } as never);
+  assert.deepEqual(footerRaw(saved, defaults), { builtWith: { text: 'Made with Markstage' }, translations: { fr: { builtWith: { text: 'Fait avec Markstage' } } } });
+  // Read as: off with its words kept; a translation of one word
+  saved.parts.readAs!.enabled = false;
+  saved.translations.fr!.readAs!.label = 'Lire en';
+  assert.deepEqual(footerRaw(saved, defaults), { builtWith: { text: 'Made with Markstage' }, readAs: { enabled: false }, translations: { fr: { builtWith: { text: 'Fait avec Markstage' }, readAs: { label: 'Lire en' } } } });
+});
+
+test('the feeds draft: the automatic feed while nothing is set, false when off, left out while it is the automatic one', async () => {
+  const { feedsDraftOf, feedsRaw, isAutoFeeds } = await import('../src/site-settings/head/feeds-draft.ts');
+  const auto = [{ id: 'rss', title: 'Example Co', description: '', path: '/rss.xml', collections: ['posts'], limit: 50 }];
+  const head = { feeds: [] } as never;
+  const fresh = feedsDraftOf({ head, feedMode: 'auto', autoFeeds: auto });
+  assert.deepEqual(fresh, { on: true, feeds: auto }, 'the automatic feed is shown as a row');
+  assert.equal(isAutoFeeds(fresh, auto), true);
+  assert.equal(feedsRaw(fresh, auto), undefined, 'unchanged: feeds stays out of the file');
+  fresh.feeds[0]!.limit = 20;
+  assert.deepEqual(feedsRaw(fresh, auto), [{ id: 'rss', title: 'Example Co', path: '/rss.xml', collections: ['posts'], limit: 20 }], 'changed: the list is the site’s own');
+  assert.equal(isAutoFeeds(fresh, auto), false);
+  fresh.feeds.splice(0, 1);
+  assert.equal(feedsRaw(fresh, auto), false, 'the last feed removed: no feeds');
+  assert.equal(feedsRaw({ on: false, feeds: auto }, auto), false, 'the switch off');
+  assert.deepEqual(feedsDraftOf({ head, feedMode: 'off', autoFeeds: auto }), { on: false, feeds: [] });
+  // a site with no dated collection: nothing is made, and an empty list stays out of the file
+  assert.equal(feedsRaw(feedsDraftOf({ head, feedMode: 'auto', autoFeeds: [] }), []), undefined);
+  const own = { feeds: [{ ...auto[0]!, id: 'blog', path: '/blog/rss.xml' }] } as never;
+  assert.deepEqual(feedsDraftOf({ head: own, feedMode: 'own', autoFeeds: auto }).feeds.map((f) => f.path), ['/blog/rss.xml']);
+});
+
+test('⌘K finds the Footer part by its plain words, for a manager on a site that uses the head settings', () => {
+  const on = screenIndex('administrator', [], { head: true });
+  assert.deepEqual(searchScreens('built with', 'administrator', on).map((s) => s.href), ['#/settings/footer']);
+  assert.deepEqual(searchScreens('credit', 'owner', screenIndex('owner', [], { head: true })).map((s) => s.href), ['#/settings/footer']);
+  assert.deepEqual(searchScreens('read as', 'administrator', on).map((s) => s.href), ['#/settings/footer']);
+  assert.equal(screenIndex('editor', [], { head: true }).some((s) => s.href === '#/settings/footer'), false, 'an editor does not');
+});
