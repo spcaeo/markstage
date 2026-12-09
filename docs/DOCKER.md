@@ -9,8 +9,8 @@ pre-release: try it on a copy of your site first.
   your own changes, build it from a clone: `docker build -f deploy/Dockerfile -t markstage-server .`, and use
   `markstage-server` wherever this page says `ghcr.io/spcaeo/markstage:latest`.
 - **What it needs from the site.** A git working copy of an Astro site with Markstage set up: the
-  [starter](STARTER.md), or your own site ([CONFIG.md](CONFIG.md)). Since the `@markstage/*` packages are not on
-  npm yet, the site carries them in `vendor/` (the starter does that for you).
+  [starter](STARTER.md), or your own site ([CONFIG.md](CONFIG.md)). The site takes the `@markstage/*` packages
+  from npm (from 0.12.0) or carries them in `vendor/`, as the starter does by default.
 - The full deploy guide (nginx, https, previews, backups, alerts) is [DEPLOY.md](DEPLOY.md); this page is the image.
 
 ## Try it: one command

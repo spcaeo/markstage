@@ -30,7 +30,8 @@ test('"on npm from x.y.z" names the next release while the npm item is being bui
   const found = files.flatMap((f) => [...fs.readFileSync(path.join(REPO_ROOT, f), 'utf8').matchAll(/on npm from v?(\d+\.\d+\.\d+)/gi)].map((m) => ({ f, v: m[1] })));
   assert.ok(found.some((x) => x.f === 'README.md'), 'README says from which release the packages are on npm');
   for (const { f, v } of found) {
-    if (item.status === 'shipped') assert.ok(notAfter(v, VERSION), `${f}: "on npm from ${v}", but ${VERSION} is the newest release`);
+    if (item.status === 'shipped' && String(item.shipped) === 'next') assert.equal(v, NEXT, `${f}: "on npm from ${v}", but the npm item ships in the next release, ${NEXT}`);
+    else if (item.status === 'shipped') assert.ok(notAfter(v, VERSION), `${f}: "on npm from ${v}", but ${VERSION} is the newest release`);
     else assert.equal(v, NEXT, `${f}: "on npm from ${v}" while the npm item is ${item.status}; the next release is ${NEXT}`);
   }
 });

@@ -14,8 +14,41 @@ import * as stubCore from './stub-core.mjs';
 
 process.removeAllListeners('warning');
 
-// scratch space outside the repo (MARKSTAGE_TEST_TMP overrides)
-export const TMP_ROOT = process.env.MARKSTAGE_TEST_TMP ?? path.join(os.tmpdir(), 'markstage-server-tests');
+// Scratch space outside the repo (MARKSTAGE_TEST_TMP overrides the base). Each test process has a folder of its own,
+// removed when the process exits, so fixtures (sites, data, built previews with node_modules copies) never pile up:
+// before this, 29 GB had gathered. MARKSTAGE_KEEP_TEST_TMP=1 keeps it to look at. A folder a killed process left behind
+// is swept by the next run once it is over STALE_MS old and its process is gone.
+export const TMP_BASE = process.env.MARKSTAGE_TEST_TMP ?? path.join(os.tmpdir(), 'markstage-server-tests');
+export const TMP_ROOT = path.join(TMP_BASE, `p${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
+const STALE_MS = 6 * 60 * 60 * 1000;
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === 'EPERM';
+  }
+};
+fs.mkdirSync(TMP_ROOT, { recursive: true });
+for (const name of fs.readdirSync(TMP_BASE)) {
+  const at = path.join(TMP_BASE, name);
+  const pid = Number(/^p(\d+)-/.exec(name)?.[1]);
+  try {
+    if (at === TMP_ROOT || (pid && alive(pid)) || Date.now() - fs.statSync(at).mtimeMs < STALE_MS) continue;
+    fs.rmSync(at, { recursive: true, force: true });
+  } catch {
+    // another run removed it first, or it is in use: the next run tries again
+  }
+}
+if (!process.env.MARKSTAGE_KEEP_TEST_TMP) {
+  process.on('exit', () => {
+    try {
+      fs.rmSync(TMP_ROOT, { recursive: true, force: true, maxRetries: 2 });
+    } catch {
+      // swept by a later run
+    }
+  });
+}
 
 export const testPassword = () => `T3st-${crypto.randomBytes(12).toString('base64url')}`;
 

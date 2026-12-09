@@ -1,6 +1,6 @@
 {
   "name": "@markstage/server",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Markstage production server: sign-in, roles, content API, publish jobs, revisions, media, audit log.",
   "keywords": [
     "markstage",
@@ -51,7 +51,7 @@
     "test:e2e": "node e2e/run.mjs"
   },
   "dependencies": {
-    "@markstage/core": "0.11.0"
+    "@markstage/core": "0.12.0"
   },
   "optionalDependencies": {
     "sharp": "^0.35.5"

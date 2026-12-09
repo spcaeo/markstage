@@ -4,6 +4,20 @@ What changed in each Markstage release, in plain words. The newest is first. Ver
 [semantic versioning](https://semver.org); while Markstage is 0.x, a minor version may change how things work.
 docs/RELEASES.md says how a release is made.
 
+## 0.12.0 (9 December 2026)
+
+### Added
+
+- The four packages are on npm: `@markstage/core`, `@markstage/editor`, `@markstage/astro` and
+  `@markstage/server`. A site installs `@markstage/astro` (and `@markstage/server` for a team) with no clone, and
+  `scripts/create-site.mjs --npm` makes a new site that takes them from npm (docs/STARTER.md).
+
+### Fixed
+
+- Test runs no longer leave their fixtures behind: each server test process keeps them in a folder of its own, removed
+  when it exits, and a folder a killed run left is swept by a later one (29 GB had gathered in the system's temp
+  folder). A guard test fails when a test makes a temporary folder and never removes it.
+
 ## 0.11.0 (9 December 2026)
 
 ### Added

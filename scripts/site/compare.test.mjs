@@ -259,7 +259,9 @@ describe('the roadmap is the one list behind every "coming" badge', () => {
       return [...block.matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => m[1].replace(/[.:,]$/, ''));
     };
     const titles = (status) => items.filter((i) => i.status === status).map((i) => i.title);
-    assert.deepEqual(list(`${STATUS['in-progress'].group}:`), titles('in-progress'));
+    // a status with no items has no heading (roadmap.mjs leaves the empty group out of /roadmap/ too)
+    if (titles('in-progress').length) assert.deepEqual(list(`${STATUS['in-progress'].group}:`), titles('in-progress'));
+    else assert.ok(!section.includes(`${STATUS['in-progress'].group}:`), `README Roadmap has "${STATUS['in-progress'].group}:" but nothing is in progress`);
     assert.deepEqual(list('Planned, later:'), titles('planned'));
   });
 

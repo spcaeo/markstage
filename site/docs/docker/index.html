@@ -126,8 +126,8 @@ pre-release: try it on a copy of your site first.</p>
 GitHub Actions when a release is tagged in the public repo (since 0.4.0; <code>.github/workflows/image.yml</code>). To run
 your own changes, build it from a clone: <code>docker build -f deploy/Dockerfile -t markstage-server .</code>, and use
 <code>markstage-server</code> wherever this page says <code>ghcr.io/spcaeo/markstage:latest</code>.</li><li><strong>What it needs from the site.</strong> A git working copy of an Astro site with Markstage set up: the
-<a href="../starter/">starter</a>, or your own site (<a href="../config/">CONFIG.md</a>). Since the <code>@markstage/*</code> packages are not on
-npm yet, the site carries them in <code>vendor/</code> (the starter does that for you).</li><li>The full deploy guide (nginx, https, previews, backups, alerts) is <a href="../deploy/">DEPLOY.md</a>; this page is the image.</li></ul>
+<a href="../starter/">starter</a>, or your own site (<a href="../config/">CONFIG.md</a>). The site takes the <code>@markstage/*</code> packages
+from npm (from 0.12.0) or carries them in <code>vendor/</code>, as the starter does by default.</li><li>The full deploy guide (nginx, https, previews, backups, alerts) is <a href="../deploy/">DEPLOY.md</a>; this page is the image.</li></ul>
 <h2 id="try-it-one-command">Try it: one command</h2>
 <p>From the folder that holds your site (<code>my-blog</code> here):</p>
 <pre data-lang="sh"><code class="language-sh">docker run -d --name markstage \

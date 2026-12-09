@@ -23,12 +23,12 @@ Open **http://127.0.0.1:18237/markstage/** and write. The blog itself is at http
 `npm install` and makes the first git commit. `--no-install` and `--no-git` skip those two steps. From inside the
 clone, `npm run create-site -- ../my-blog` does the same.
 
-**Why a clone, and `vendor/`?** The `@markstage/*` packages are not on npm yet. Until they are, the new site takes
-them from tarballs in its own `vendor/` folder (under 1 MB), so it installs on its own, on any machine and in the
+**Why a clone, and `vendor/`?** By default the new site takes this clone's packages from tarballs in its own
+`vendor/` folder (under 1 MB), so it installs on its own, on any machine and in the
 Docker image, with no path back to the clone. There is no one-command `npm create` yet: the starter's files come
 from the clone.
 
-**From npm instead: `--npm`.** The packages are on npm from 0.12.0. With that release out, add `--npm`:
+**From npm instead: `--npm`.** The packages are on npm from 0.12.0. Add `--npm`:
 
 ```sh
 node markstage/scripts/create-site.mjs my-blog --npm
@@ -37,7 +37,7 @@ node markstage/scripts/create-site.mjs my-blog --npm
 The site then takes `@markstage/astro` from npm at the clone's version (exactly that version: the four packages
 move together), with no `vendor/` and no overrides, and updates like any npm package. `vendor/` stays the default
 for now, because it also works for a clone between releases, where the version on npm is older than the code.
-Before 0.12.0 is published, `--npm` fails at `npm install` (the packages are not there yet). How the packages are
+How the packages are
 made and checked before a publish: [PUBLISHING.md](PUBLISHING.md) "npm".
 
 **From a template instead: `--template <name>`.** The starter is a small blog. A template is a whole site: the

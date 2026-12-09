@@ -6,7 +6,7 @@ Please read them before you open a pull request.
 
 ## Set up
 
-Markstage is not on npm yet: you work from a clone. Running every test needs **Node 24** (the editor's tests are
+To work on Markstage itself you work from a clone (a site just installs the packages from npm). Running every test needs **Node 24** (the editor's tests are
 TypeScript that Node runs directly) and **git** with a name and email set (the tests make commits in throwaway
 repos). Markstage itself runs on Node 22.13 or newer.
 

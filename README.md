@@ -288,10 +288,7 @@ your browser. Publishing, users and settings answer "Not in the demo" there ([ho
 
 You need **Node.js 22.13 or newer** and **git**; to add it to your own site, the site needs **Astro 7.4 or newer**
 (which itself needs Node.js 22.23.4 or newer on the 22 line).
-**Not on npm yet: install from a clone.** The `@markstage/*` packages are not published to npm, so each way below
-starts from a clone of this repository.
-
-**Install from npm (on npm from 0.12.0).** Once 0.12.0 is out, a site needs no clone:
+**Install from npm.** The `@markstage/*` packages are on npm from 0.12.0, so a site needs no clone:
 
 ```sh
 npm install @markstage/astro                  # the editor, in astro dev
@@ -307,7 +304,7 @@ Then add the integration and describe your content as Option 2 shows, and for th
 
 ### Option 0: start a new site from the starter
 
-Not one command yet (the packages are not on npm), but three:
+Not one command yet (the starter's files come from the clone), but three:
 
 ```sh
 git clone https://github.com/spcaeo/markstage.git
@@ -722,12 +719,12 @@ Shipped in 0.11.0:
   ([docs/CONFIG.md](docs/CONFIG.md) "Fields of a JSON entry"). When the author folder is also a collection, the
   Authors screen's rules hold on every path: private fields stay hidden, and an author with posts is not deleted.
 
-Being built now, for 0.12.0:
+Shipped in 0.12.0:
 
-- **Packages on npm**, so a site installs `@markstage/astro` and `@markstage/server` without a clone. The packages
-  are ready: each ships only what runs (checked on every push), and CI installs them from their tarballs in a new
-  site, builds it, starts the server and saves a post in the editor, on Node 24 and, for everything but Astro's own
-  build, on 22.13 ([docs/PUBLISHING.md](docs/PUBLISHING.md) "npm").
+- **Packages on npm.** A site installs `@markstage/astro` and `@markstage/server` without a clone. Each package
+  ships only what runs (checked on every push), and CI installs them from their tarballs in a new site, builds it,
+  starts the server and saves a post in the editor, on Node 24 and, for everything but Astro's own build, on 22.13
+  ([docs/PUBLISHING.md](docs/PUBLISHING.md) "npm").
 
 Planned, later:
 

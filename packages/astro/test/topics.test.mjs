@@ -5,11 +5,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { normalizeConfig } from '../src/config.mjs';
 import { readTopics, topicsOf } from '../src/topics.mjs';
 
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'markstage-topics-')));
+after(() => fs.rmSync(root, { recursive: true, force: true }));
 const dir = path.join(root, 'markstage/topics');
 fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, 'editing.json'), JSON.stringify({ title: 'Editing', pillar: 'posts/guide', members: ['posts/loose'], groups: [{ id: 'modes', name: 'Modes', lead: 'posts/canvas', members: ['posts/source', 'posts/keys'] }, { id: 'other', name: 'Other', lead: null, members: ['posts/far'] }] }));

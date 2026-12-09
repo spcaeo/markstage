@@ -173,14 +173,14 @@ export const PRIVATE_ONLY = {
 export const INSTALL = [
   {
     title: 'Try the example blog',
-    text: 'Markstage is not on npm yet: install it from a clone. Clone the repo, install, and open the editor on the example blog. Needs Node.js 22.13 or newer and git.',
+    text: 'Clone the repo, install, and open the editor on the example blog. Needs Node.js 22.13 or newer and git.',
     url: 'http://127.0.0.1:18233/markstage/',
     cmd: ['git clone https://github.com/spcaeo/markstage.git', 'cd markstage && npm install', 'npm run dev -w examples/blog'],
   },
   {
     title: 'Add it to your Astro site',
-    text: 'Your site needs Astro 7.4 or newer. In your site’s folder next to the clone, link the packages (they are not on npm yet), add markstage() to the integrations in astro.config.mjs and describe your collections in markstage.config.mjs.',
-    cmd: ['npm install ../markstage/packages/core ../markstage/packages/editor ../markstage/packages/astro'],
+    text: 'Your site needs Astro 7.4 or newer. In your site’s folder, install the package from npm, add markstage() to the integrations in astro.config.mjs and describe your collections in markstage.config.mjs.',
+    cmd: ['npm install @markstage/astro'],
     doc: 'config',
   },
   {

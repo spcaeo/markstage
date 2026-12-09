@@ -69,7 +69,9 @@ items:
   - id: npm
     title: Packages on npm
     what: Install @markstage/astro and @markstage/server from npm, without a clone of the repository.
-    status: in-progress
+    status: shipped
+    shipped: 0.12.0
+    doc: docs/starter/
     rows: []
   - id: server-canvas
     title: The real page on the server, too

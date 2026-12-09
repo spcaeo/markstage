@@ -119,9 +119,8 @@
         <p class="lead left">Set up an Astro site for Markstage in one file: collections, page URLs, settings fields, frames, page types, topics, forms, media and the editor canvas.</p>
         <nav class="toc" aria-label="On this page"><p class="docs-group-title">On this page</p><ul><li><a href="#top-level">Top level</a></li><li><a href="#forms">Forms</a></li><li><a href="#collections">Collections</a></li><li><a href="#post-settings">Post settings</a></li><li><a href="#locales-and-hreflang">Locales and hreflang</a></li><li><a href="#editor">Editor</a></li><li><a href="#worked-example-the-example-blog">Worked example: the example blog</a></li><li><a href="#worked-example-a-two-locale-business-site">Worked example: a two-locale business site</a></li></ul></nav>
         <div class="prose">
-<blockquote><p><strong>Not on npm yet: install from a clone.</strong> The <code>@markstage/*</code> packages are not published to npm. Clone this
-repository next to your site and link them, as the README's <a href="https://github.com/spcaeo/markstage/blob/main/README.md#quick-start" rel="noopener">quick start</a> shows
-(Option 2). Your site needs Astro 7.4 or newer.
+<blockquote><p><strong>Install from npm:</strong> <code>npm install @markstage/astro</code> (on npm from 0.12.0), or link the packages from a clone, as
+the README's <a href="https://github.com/spcaeo/markstage/blob/main/README.md#quick-start" rel="noopener">quick start</a> shows. Your site needs Astro 7.4 or newer.
 To see the editor first with nothing to install, try the <a href="https://spcaeo.github.io/markstage/demo/" rel="noopener">live demo</a>.</p></blockquote>
 <p>A site tells Markstage what it edits, and how to draw it, in one file at the project root:
 <code>markstage.config.mjs</code>, <code>.js</code> or <code>.ts</code> (the first found, in that order). Both sides read it with the same loader,
