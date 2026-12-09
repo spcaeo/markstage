@@ -4,6 +4,8 @@
 // and at 390 (the fidelity guard, packages/editor/scripts/canvas-fidelity.mjs), the frame following the canvas when
 // a panel narrows it, "What readers see" in the URL, and a block pack's live part of the page (the example blog's
 // list of contents, EditorPack.shell) following the headings as they are typed, with its Post settings switch.
+// And an author's page, a JSON entry whose own fields its page marks with bind() (src/pages/author/[slug].astro): the
+// pages editor draws each of them where the page does, at the same size, and lists them in Details.
 // Nothing is saved. Every browser opened here is closed in
 // `after`, and the dev server is stopped.
 //
@@ -16,7 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before, describe, test } from 'node:test';
 import { checkFidelity, report } from '../../editor/scripts/canvas-fidelity.mjs';
-import { CANVAS_SHELL_PORT, SHOTS, pw, skip, blank } from './support.mjs';
+import { CANVAS_SHELL_PORT, SHOTS, boundFidelity, pw, skip, blank } from './support.mjs';
 
 const BASE = `http://127.0.0.1:${CANVAS_SHELL_PORT}`;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -149,5 +151,26 @@ describe('the canvas in its page (canvas.shell)', { skip, timeout: 240_000 }, ()
     await page.waitForFunction(() => document.querySelectorAll('.ms-pg nav.post__contents a').length > 0);
     assert.deepEqual(await items(), [...h2s, 'Added heading two']);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'canvas-shell-contents.png') });
+  });
+
+  test('an author’s page, its name, role and bio bound with bind(): the pages editor draws each as the page does, and lists them in Details', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    try {
+      const p = await ctx.newPage();
+      await p.goto(`${BASE}/markstage/#/p/people/alex-rivera`);
+      const frame = p.frameLocator('.msp-frame');
+      for (const f of ['name', 'designation', 'bio']) await frame.locator(`[data-ms-field="${f}"]`).waitFor({ timeout: 60_000 });
+      await p.waitForFunction(() => document.querySelector('.ms-status')?.dataset.status !== 'loading');
+      const bad = await boundFidelity(frame, async (width, height) => {
+        const real = await (await browser.newContext({ viewport: { width, height } })).newPage();
+        await real.goto(`${BASE}/author/alex-rivera/`);
+        return real;
+      });
+      assert.deepEqual(bad, []);
+      await p.getByRole('button', { name: 'Details' }).click();
+      assert.deepEqual(await p.locator('.ms-pagepanel [data-path]').evaluateAll((els) => els.map((e) => e.dataset.path)), ['name', 'designation', 'bio']);
+    } finally {
+      await ctx.close();
+    }
   });
 });

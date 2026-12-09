@@ -41,7 +41,10 @@ export function suggestKit(app, ctx) {
       }
       const summary = file && store.summarize(c, id, file.text);
       if (!file || !readable(ctx.user, c, summary)) throw notFound('That entry is not available to you.');
-      return { c, id, text: file.text, summary, fields: store.fieldsOf(c, file.text), abs: file.abs };
+      // as the person may see it: what the Authors screen hides from them (another author's email) never reaches a
+      // prompt, for every kind (entries.redactText, as the MCP's reads)
+      const text = app.entries.redactText(ctx.user, c, id, file.text);
+      return { c, id, text, summary, fields: store.fieldsOf(c, text), abs: file.abs };
     },
 
     /**

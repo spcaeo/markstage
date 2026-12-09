@@ -11,7 +11,7 @@ import { after, before, describe, test } from 'node:test';
 import { loadConfig } from '../src/app.mjs';
 import { injectTag } from '../src/preview/agent.mjs';
 import { createDevPaths } from '../src/preview/dev-paths.mjs';
-import { createPreviewSite, relinkOutside } from '../src/preview/site.mjs';
+import { copyModules, createPreviewSite, relinkOutside } from '../src/preview/site.mjs';
 import { as, freePort, makeFixture, startServer } from './helpers.mjs';
 
 // stands in for `astro dev`: serves entry files from its working dir (the clone), echoes what it received
@@ -526,6 +526,24 @@ test('relinkOutside: a package linked from outside node_modules by a relative li
   assert.ok(fs.existsSync(path.join(to, '@tool', 'astro')));
   assert.equal(fs.readlinkSync(path.join(to, '.bin', 'plain')), '../plain', 'links inside stay relative');
   assert.equal(fs.readlinkSync(path.join(to, 'abs')), path.join(run, 'tool'));
+  fs.rmSync(run, { recursive: true, force: true });
+});
+
+test('copyModules: a site whose node_modules is a link gets a real copy; the installed packages it links to are never changed', async () => {
+  const run = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ms-modules-'));
+  // a monorepo's node_modules (a workspace package linked by a relative link), and a site whose node_modules links to it
+  const real = path.join(run, 'repo', 'node_modules');
+  fs.mkdirSync(path.join(run, 'repo', 'packages', 'astro'), { recursive: true });
+  fs.mkdirSync(path.join(real, '@x'), { recursive: true });
+  fs.symlinkSync('../../packages/astro', path.join(real, '@x', 'astro'));
+  fs.mkdirSync(path.join(run, 'site'));
+  fs.symlinkSync(real, path.join(run, 'site', 'node_modules'));
+  const to = path.join(run, 'data', 'preview', 'site', 'node_modules');
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  await copyModules(path.join(run, 'site', 'node_modules'), to);
+  assert.equal(fs.lstatSync(to).isSymbolicLink(), false, 'a copy of its own: the dev server writes caches into it');
+  assert.equal(fs.readlinkSync(path.join(to, '@x', 'astro')), path.join(run, 'repo', 'packages', 'astro'), 'the package found from the copy');
+  assert.equal(fs.readlinkSync(path.join(real, '@x', 'astro')), '../../packages/astro', 'the installed link as it was');
   fs.rmSync(run, { recursive: true, force: true });
 });
 

@@ -67,7 +67,10 @@ export function createAutosaveHistory(app, entries) {
 
     router.add('GET', '/collections/:c/entries/:id/autosaves/:aid', async (ctx) => {
       const c = store.collection(ctx.params.c);
-      const { row, text } = await get(ctx.user.id, c, ctx.params.id, ctx.params.aid);
+      const got = await get(ctx.user.id, c, ctx.params.id, ctx.params.aid);
+      const { row } = got;
+      // the snapshot stands on the file: what the Authors screen hides from this person (another author's email) is left out
+      const text = entries.redactText(ctx.user, c, ctx.params.id, got.text);
       let parsed = {};
       try {
         parsed = entries.parse(c, text);

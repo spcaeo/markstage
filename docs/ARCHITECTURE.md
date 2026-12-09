@@ -48,7 +48,11 @@ formDemo, faq, prosCons). Markstage began as an editor inside that site's repo a
   fields edit inline on the page; everything else in the side panel from the schema (labels, enums, arrays add /
   remove / reorder, image picker). Sections add / remove / reorder / duplicate from the page outline. Save writes
   only the changed paths and keeps the file's JSON formatting, so Keystatic still reads and writes it with 0 diff.
-- **Other collections** (authors, categories, clusters, settings): schema-driven forms, same JSON engine.
+- **Other collections** (authors, categories, clusters, settings): schema-driven forms, same JSON engine. A JSON
+  collection may name top-level fields of its entries in its `settings` (an author's `name`, `bio`, `avatar`; docs/
+  CONFIG.md "Fields of a JSON entry"): they show in the entry's Details panel, and a page that marks them with a
+  top-level path (`data-ms-field="name"`) has them edited in place like a section's fields, through the same page
+  agent, field filter (`pages/frame-fields.ts`) and save.
 
 ## The writer's journey (Ghost / WordPress parity)
 

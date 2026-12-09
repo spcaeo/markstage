@@ -49,7 +49,7 @@ const SITE_CONFIG = `export default {
 const BODY = 'We make _small_ things.\n\n* one\n* two\n\nLast words here.';
 const PAGE = `${JSON.stringify({ title: 'Home', uri: '/home/', sections: [{ discriminant: 'prose', value: { heading: 'Our story', body: BODY } }, { discriminant: 'list', value: { heading: 'Latest' } }] }, null, 2)}\n`;
 
-// stands in for `astro dev`: the prose section drawn as Prose.astro draws it (heading text, body Markdown as HTML)
+// stands in for `astro dev`: the prose section drawn as Prose.astro draws it (the heading with set:html, body Markdown as HTML)
 const FAKE_DEV = `import fs from 'node:fs';
 import http from 'node:http';
 import { markdownToHtml } from ${JSON.stringify(TO_HTML)};
@@ -61,7 +61,7 @@ http.createServer((req, res) => {
     if (d.uri !== url) continue;
     const body = (d.sections ?? []).map((s, i) => {
       const p = 'sections.' + i + '.value.';
-      const h = '<h2 class="ms-prose__heading" data-ms-field="' + p + 'heading" data-ms-kind="text">' + esc(s.value?.heading) + '</h2>';
+      const h = '<h2 class="ms-prose__heading" data-ms-field="' + p + 'heading" data-ms-kind="text">' + (s.value?.heading ?? '') + '</h2>';
       const inner = s.discriminant === 'prose' ? '<div class="ms-prose__body" data-ms-field="' + p + 'body" data-ms-kind="markdown">' + markdownToHtml(s.value.body) + '</div>' : '<ul class="ms-list"><li>A post</li></ul>';
       return '<section data-ms-section="' + i + '" style="min-height:200px;padding:48px 64px">' + h + inner + '</section>';
     });
@@ -172,5 +172,30 @@ describe('the built-in list and prose sections in the pages editor', { skip, tim
     await page.keyboard.type(' Now more.');
     await save();
     assert.equal(saved().sections[0].value.body, 'We make _small_ things.\n\n* one\n* two\n\nLast words here. Now more.');
+  });
+
+  test('a section heading that holds markup is edited as the page draws it: the words, never the tags, on the canvas', async () => {
+    const d = saved();
+    d.sections[0].value.heading = 'Our <em>story</em> &amp; more';
+    fs.writeFileSync(file(), `${JSON.stringify(d, null, 2)}\n`);
+    fx.git('commit', '-q', '-am', 'A heading with markup');
+    await open(0);
+    const h = frame().locator('[data-ms-field="sections.0.value.heading"]');
+    assert.equal(await h.innerText(), 'Our story & more', 'the page draws it');
+    await h.click();
+    await frame().locator('[data-ms-field="sections.0.value.heading"].ms-editing').waitFor();
+    assert.equal(await h.innerText(), 'Our story & more', 'the canvas shows the same words while it is edited');
+    assert.equal(await h.locator('em').count(), 1);
+    await h.evaluate((el) => {
+      const r = el.ownerDocument.createRange();
+      r.selectNodeContents(el);
+      r.collapse(false);
+      const sel = el.ownerDocument.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+    });
+    await page.keyboard.type(' now');
+    await save();
+    assert.equal(saved().sections[0].value.heading, 'Our <em>story</em> &amp; more now');
   });
 });

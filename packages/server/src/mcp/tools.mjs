@@ -63,7 +63,9 @@ export function toolkit(app, ctx, call, scrub) {
     }
     const summary = file && store.summarize(c, String(id), file.text);
     if (!file || !readable(ctx.user, c, summary)) throw notFound(`No entry "${id}" in ${c.id}, or it is not available to you.`);
-    return { c, id: String(id), text: file.text, version: file.version, summary };
+    // as the person may see it: what the Authors screen hides from them (another author's email) is left out; a save
+    // of this text keeps it in the file (entries.keepPrivate)
+    return { c, id: String(id), text: app.entries.redactText(ctx.user, c, String(id), file.text), version: file.version, summary };
   };
   /** Whether this person may read c/id as it is on the site now (a file not there hides nothing). */
   const canSee = (cid, id) => {
@@ -221,7 +223,7 @@ export const TOOLS = [
           if (hits.length >= SEARCH_MAX) break;
           const inTitle = t.scrub(e.title).toLowerCase().includes(q) || e.id.includes(q);
           // searched and cut in the scrubbed text: a secret is neither found nor half shown
-          const text = t.scrub(t.store.read(c, e.id).text);
+          const text = t.scrub(t.app.entries.redactText(t.ctx.user, c, e.id, t.store.read(c, e.id).text));
           const at = text.toLowerCase().indexOf(q);
           if (!inTitle && at < 0) continue;
           hits.push({ ...brief(c, e), where: inTitle ? 'title' : 'text', around: at < 0 ? '' : text.slice(Math.max(0, at - 80), at + q.length + 80).replace(/\s+/g, ' ').trim() });

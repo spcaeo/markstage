@@ -27,8 +27,10 @@ export function historyRoutes(router, app, entries) {
   router.add('GET', '/collections/:c/entries/:id/revisions/:sha', async (ctx) => {
     const c = coll(ctx);
     const rev = await revision(c, ctx.params.id, ctx.params.sha);
-    const source = await git.show(rev.sha, relOf(c, ctx.params.id));
-    if (source === null) return { sha: rev.sha, source: null, deleted: true };
+    const shown = await git.show(rev.sha, relOf(c, ctx.params.id));
+    if (shown === null) return { sha: rev.sha, source: null, deleted: true };
+    // what the Authors screen hides from this person (another author's email) is not in an old copy either
+    const source = entries.redactText(ctx.user, c, ctx.params.id, shown);
     let parsed = {};
     try {
       parsed = entries.parse(c, source);
@@ -69,13 +71,17 @@ export function historyRoutes(router, app, entries) {
   router.add('GET', '/collections/:c/entries/:id/compare', async (ctx) => {
     const c = coll(ctx);
     const rel = relOf(c, ctx.params.id);
-    const from = await side(ctx, c, ctx.params.id, ctx.query.get('from') ?? '');
-    const to = await side(ctx, c, ctx.params.id, ctx.query.get('to') ?? 'current');
+    // each side as this person may see it: what the Authors screen hides from them (another author's email) is left
+    // out, and git's diff, which would show it, is not given (the compare is drawn from the two sides)
+    const hides = entries.privateKeys(ctx.user, c, ctx.params.id).length > 0;
+    const seen = (s) => (s.source === null || !hides ? s : { ...s, source: entries.redactText(ctx.user, c, ctx.params.id, s.source) });
+    const from = seen(await side(ctx, c, ctx.params.id, ctx.query.get('from') ?? ''));
+    const to = seen(await side(ctx, c, ctx.params.id, ctx.query.get('to') ?? 'current'));
     // git's own diff between two commits, or a commit and the file; none when a side is not in git (an autosave)
     const gitSide = (s) => s.commit ?? (s.sha === 'current' ? null : undefined);
     const a = gitSide(from);
     const b = gitSide(to);
-    const diff = a && b !== undefined && from.source !== null && to.source !== null ? await git.diff(a, b, rel) : null;
+    const diff = !hides && a && b !== undefined && from.source !== null && to.source !== null ? await git.diff(a, b, rel) : null;
     // docs=1: each side parsed too (the rendered side-by-side compare and block restore need the documents)
     const docs = flag(ctx.query, 'docs');
     const clean = ({ commit: _c, text: _t, ...rest }) => (docs ? { ...rest, ...parsed(c, rest.source) } : rest);

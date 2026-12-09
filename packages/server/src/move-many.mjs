@@ -194,6 +194,8 @@ export function moveManyRoutes(router, app, entries) {
       let can;
       try {
         can = entries.assertEditable(ctx, c, summary);
+        // an author file whose posts still name it keeps its id: the Authors screen's rename moves them (authors/ entryLeaves)
+        if (newId !== ref.id) app.authors?.entryLeaves?.(c, ref.id, 'move');
       } catch (e) {
         fail(e.message);
         continue;

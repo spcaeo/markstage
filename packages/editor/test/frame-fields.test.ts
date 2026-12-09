@@ -3,7 +3,7 @@
 // taken, and never code injection, status, SEO, author or a site's hidden fields.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { frameFieldOk, frameFields } from '../src/pages/frame-fields.ts';
+import { frameFieldOk, frameFields, topFieldOf } from '../src/pages/frame-fields.ts';
 import { inferField } from '../src/pages/schema.ts';
 import type { BoundField } from '../src/pages/types.ts';
 
@@ -114,4 +114,64 @@ test('without parts, a path outside a section is still refused (an ordinary page
   assert.equal(frameFieldOk({ path: 'header.note', kind: 'text' }, settingsRoot, settingsData, none), false);
   assert.equal(frameFieldOk({ path: 'sections.0.value.heading', kind: 'text' }, settingsRoot, settingsData, none), true);
   assert.deepEqual(frameFields([{ path: 'header.note', kind: 'text' }, { path: 'seo.title', kind: 'text' }], settingsRoot, settingsData, none, PARTS).map((f) => f.path), ['header.note']);
+});
+
+// ---- the fields of a JSON entry (config: a JSON collection's settings name top-level fields, core site-config.mjs pageFieldOf) ----
+
+const authorData = {
+  id: 'ann',
+  name: 'Ann Example',
+  bio: 'Writes about **data**.',
+  avatar: '2024/ann.png',
+  photo: { src: '2024/ann-big.png', alt: 'Ann' },
+  website: 'https://ann.example',
+  featured: true,
+  email: 'ann@example.com',
+  seo: { title: 'Ann' },
+  sections: [{ discriminant: 'hero', value: { heading: 'Hi' } }],
+};
+const authorRoot = inferField(authorData);
+const TOP = [
+  { type: 'text', key: 'name' },
+  { type: 'textarea', key: 'bio' },
+  { type: 'image', key: 'avatar' },
+  { type: 'image', key: 'photo.src', alt: 'photo.alt' },
+  { type: 'switch', key: 'featured' },
+  { type: 'text', key: 'website' },
+];
+const top = (path: string, kind: BoundField['kind'], hidden = none) => frameFieldOk({ path, kind }, authorRoot, authorData, hidden, null, TOP);
+
+test('a JSON entry’s declared fields are taken from the page: text in place, a picture for the panel', () => {
+  assert.equal(top('name', 'text'), true);
+  assert.equal(top('bio', 'text'), true);
+  assert.equal(top('avatar', 'image'), true, 'a picture kept as a path');
+  assert.equal(top('photo.src', 'image'), true, 'a picture’s file, as declared');
+  assert.equal(top('photo', 'image'), true, 'the picture’s object (its file and alt text)');
+  assert.equal(top('sections.0.value.heading', 'text'), true, 'the sections are still taken');
+});
+
+test('a JSON entry: only declared fields, of a kind that fits; never an undeclared key, an address, SEO or a hidden one', () => {
+  for (const path of ['email', 'id', 'seo.title', 'photo.alt', 'nope']) assert.equal(top(path, 'text'), false, path);
+  assert.equal(top('name', 'image'), false, 'text is not a picture');
+  assert.equal(top('avatar', 'text'), false, 'a picture’s file is set in the panel');
+  assert.equal(top('photo.src', 'text'), false);
+  assert.equal(top('featured', 'text'), false, 'a switch is set in the panel');
+  assert.equal(top('name', 'list'), false);
+  // a text or textarea field holds plain text: a page (or a forged message) that calls it rich or Markdown is not taken
+  assert.equal(top('name', 'rich'), false, 'a text field taken as rich would let markup in');
+  assert.equal(top('bio', 'rich'), false);
+  assert.equal(top('bio', 'markdown'), false);
+  assert.equal(top('name', 'text', (p) => p === 'name'), false, 'a hidden field');
+  assert.equal(frameFieldOk({ path: 'name', kind: 'text' }, authorRoot, authorData, none), false, 'without declared fields: not taken, as before');
+  const kept = frameFields([{ path: 'name', kind: 'text' }, { path: 'email', kind: 'text' }, { path: 'photo', kind: 'image' }], authorRoot, authorData, none, null, TOP);
+  assert.deepEqual(kept.map((f) => f.path), ['name', 'photo']);
+});
+
+test('the declared field a page path stands for', () => {
+  assert.equal(topFieldOf(TOP, 'name')?.key, 'name');
+  assert.equal(topFieldOf(TOP, 'photo')?.key, 'photo.src');
+  assert.equal(topFieldOf(TOP, 'photo.src')?.key, 'photo.src');
+  assert.equal(topFieldOf(TOP, 'avatar.src'), null);
+  assert.equal(topFieldOf(TOP, 'email'), null);
+  assert.equal(topFieldOf([], 'name'), null);
 });

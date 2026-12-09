@@ -142,7 +142,9 @@ export async function applySiteConfig(config, mod) {
       askFrom: Object.fromEntries((c.settings ?? []).filter((f) => f.type === 'select' && typeof f.key === 'string' && typeof f.from === 'string' && (c.newEntry?.ask ?? []).includes(f.key)).map((f) => [f.key, f.from])),
       // the category and tag fields (settings of type tags): their names are capped like tags (content/limits.mjs)
       tagFields: (c.settings ?? []).filter((f) => f.type === 'tags' && typeof f.key === 'string').map((f) => f.key),
-      labels: Object.fromEntries((c.settings ?? []).filter((f) => typeof f.key === 'string').map((f) => [f.key, String(f.label ?? f.key)])),
+      labels: Object.fromEntries([...(c.settings ?? []), ...(c.pageFields ?? [])].filter((f) => typeof f.key === 'string').map((f) => [f.key, String(f.label ?? f.key)])),
+      // the top-level fields a JSON collection declares (core's site-config.mjs pageFieldOf): a picture's file among them is a link
+      pageFields: c.pageFields ?? [],
       group: c.group,
       // its entries sorted into another collection's (core's groups): the lists give each one its groupId
       groups: c.groups ?? null,

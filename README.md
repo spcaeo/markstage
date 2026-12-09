@@ -291,7 +291,7 @@ You need **Node.js 22.13 or newer** and **git**; to add it to your own site, the
 **Not on npm yet: install from a clone.** The `@markstage/*` packages are not published to npm, so each way below
 starts from a clone of this repository.
 
-**Install from npm (on npm from 0.11.0).** Once 0.11.0 is out, a site needs no clone:
+**Install from npm (on npm from 0.12.0).** Once 0.12.0 is out, a site needs no clone:
 
 ```sh
 npm install @markstage/astro                  # the editor, in astro dev
@@ -715,7 +715,14 @@ Shipped in 0.10.0:
   ([docs/HEAD-KIT.md](docs/HEAD-KIT.md), [docs/CONFIG.md](docs/CONFIG.md)).
 - **nginx redirects load.** One map and one written-out `return` per status ([docs/REDIRECTS.md](docs/REDIRECTS.md)).
 
-Being built now, for 0.11.0:
+Shipped in 0.11.0:
+
+- **Fields of a JSON entry.** An author's name, bio and photo, or a category's heading, are declared in the
+  collection's `settings`, shown in a **Details** panel and edited in place on the page with `bind()`
+  ([docs/CONFIG.md](docs/CONFIG.md) "Fields of a JSON entry"). When the author folder is also a collection, the
+  Authors screen's rules hold on every path: private fields stay hidden, and an author with posts is not deleted.
+
+Being built now, for 0.12.0:
 
 - **Packages on npm**, so a site installs `@markstage/astro` and `@markstage/server` without a clone. The packages
   are ready: each ships only what runs (checked on every push), and CI installs them from their tarballs in a new

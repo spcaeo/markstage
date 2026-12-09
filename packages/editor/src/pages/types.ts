@@ -69,7 +69,7 @@ export interface BoundField {
 /** Messages between the editor and the page agent (agent.ts). Every message has a `markstage` key. */
 export type ToPage =
   | { markstage: 'page:hello' }
-  | { markstage: 'page:on'; values: Record<string, unknown>; locked?: string[] }
+  | { markstage: 'page:on'; values: Record<string, unknown>; locked?: string[]; plain?: string[] }
   | { markstage: 'page:values'; values: Record<string, unknown> }
   | { markstage: 'page:reveal'; path?: string; section?: number }
   | { markstage: 'page:track'; on: boolean }

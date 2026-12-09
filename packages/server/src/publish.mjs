@@ -174,6 +174,8 @@ export function publishRoutes(router, app, entries, history) {
       if (ctx.query.get('version') !== cur.version) throw conflict('This entry changed since you opened it.', { version: cur.version });
       const summary = store.summarize(c, id, cur.text);
       if (!entries.permissions(ctx, c, summary).delete) throw forbidden('You cannot delete this entry.');
+      // an author file whose posts still name it: the Authors screen's rule (authors/ entryLeaves)
+      app.authors?.entryLeaves?.(c, id, 'delete');
       const trashId = newId('tr');
       db.prepare('INSERT INTO trash (id, collection, entry_id, title, author, text, deleted_at, deleted_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
         trashId,

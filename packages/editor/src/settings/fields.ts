@@ -80,12 +80,14 @@ export function counter(el: HTMLElement, length: number, max?: number): void {
 /** The server's hard limits (content/limits.mjs): a title 300, a description 500, a name 100, an address part 200. */
 export const HARD = { title: 300, description: 500, name: 100, segment: 200 };
 
-export function textInput(f: { key: string; label: string; hint?: string; max?: number; placeholder?: string }, ctx: FieldCtx, area = false, placeholder = () => f.placeholder ?? ''): DrawnField {
+export function textInput(f: { key: string; label: string; hint?: string; max?: number; limit?: number; placeholder?: string }, ctx: FieldCtx, area = false, placeholder = () => f.placeholder ?? ''): DrawnField {
   const { el, id, count, after } = frame(f.label, f.hint);
   const input = area ? h('textarea', 'ms-input ms-input--area') : h('input', 'ms-input');
   input.id = id;
-  // `max` is the advice (60 for a search title); the hard line is the server's, so the field stops there
-  input.maxLength = area ? HARD.description : HARD.title;
+  // `max` is the advice (60 for a search title); the hard line is the server's, so the field stops there. A field with
+  // a `limit` of its own (a JSON entry's declared field) is never cut: the count shows it, red past the limit, and
+  // the server's answer names it
+  if (f.limit === undefined) input.maxLength = area ? HARD.description : HARD.title;
   if (input instanceof HTMLInputElement) input.type = 'text';
   if (input instanceof HTMLTextAreaElement) autoGrow(input, 3);
   input.addEventListener('input', () => {

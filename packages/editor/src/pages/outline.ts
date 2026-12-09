@@ -49,6 +49,9 @@ export interface OutlineOpts {
   /** the page's own settings (search result, share card) are in the panel (the URL's ps=1), and opening or closing them;
    *  left out when the collection names none */
   sharing?: { open: () => boolean; toggle: () => void };
+  /** the entry's own fields the collection declares (an author's name and photo) are in the panel (the URL's
+   *  ps=details), and opening or closing them; left out when it declares none */
+  details?: { open: () => boolean; toggle: () => void };
 }
 
 const EDITORS = ['owner', 'administrator', 'editor'];
@@ -93,6 +96,15 @@ export class Outline {
   constructor(private o: OutlineOpts) {
     this.el = h('nav', 'msp-outline');
     this.el.setAttribute('aria-label', 'Page sections');
+    if (o.details) {
+      const b = h('button', 'ms-btn ms-btn--sm msp-outline__page');
+      b.type = 'button';
+      b.innerHTML = `${ic('pencil', 14)}<span>Details</span>`;
+      b.title = 'This page’s own fields, outside its sections';
+      b.addEventListener('click', () => o.details!.toggle());
+      this.detailsBtn = b;
+      this.el.append(b);
+    }
     if (o.sharing) {
       const b = h('button', 'ms-btn ms-btn--sm msp-outline__page');
       b.type = 'button';
@@ -144,9 +156,11 @@ export class Outline {
   }
 
   private sharingBtn: HTMLButtonElement | null = null;
+  private detailsBtn: HTMLButtonElement | null = null;
 
   draw(): void {
     this.sharingBtn?.setAttribute('aria-pressed', String(this.o.sharing!.open()));
+    this.detailsBtn?.setAttribute('aria-pressed', String(this.o.details!.open()));
     freshLockRules();
     const n = sections(this.o.model).length;
     const adding = this.o.adding();

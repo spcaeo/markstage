@@ -90,6 +90,8 @@ export function install(win: Window, send: (msg: object) => void): Agent {
   let values: Record<string, unknown> = {};
   let on = false;
   let locked = new Set<string>();
+  // the declared plain-text fields of a JSON entry (an author's name, bio): drawn as text, never as markup
+  let plain = new Set<string>();
   // shown: what the page drew; start: the stored value as the element reads it back; original: the stored value
   let editing: { el: HTMLElement; path: string; shown: string; start: string; original: unknown; html: boolean; drawn: boolean; sent: string } | null = null;
   let hover: HTMLElement | null = null;
@@ -117,8 +119,13 @@ export function install(win: Window, send: (msg: object) => void): Agent {
     return { fields, sections };
   }
 
-  /** The stored value as markup: text with markup in it is edited as markup, so nothing in it is lost. */
-  const asHtml = (el: HTMLElement, v: unknown) => kindOf(el) === 'rich' || kindOf(el) === 'markdown' || looksLikeHtml(String(v ?? ''));
+  /**
+   * The stored value as markup. A rich or markdown field always is. A declared plain-text field of a JSON entry (an
+   * author's name or bio: `plain`, from the editor) never is: the page draws it as text, so "Use the <b> tag" stays words.
+   * A section's text field is markup when it holds markup, as sites draw it with set:html (Prose.astro), so nothing in
+   * it is lost and the canvas matches the page.
+   */
+  const asHtml = (el: HTMLElement, v: unknown) => kindOf(el) === 'rich' || kindOf(el) === 'markdown' || (!plain.has(el.dataset.msField!) && looksLikeHtml(String(v ?? '')));
 
   function startEdit(el: HTMLElement): void {
     if (editing?.el === el) return;
@@ -310,6 +317,7 @@ export function install(win: Window, send: (msg: object) => void): Agent {
     else if (msg.markstage === 'page:on') {
       values = { ...msg.values };
       locked = new Set(Array.isArray(msg.locked) ? msg.locked.filter((p): p is string => typeof p === 'string') : []);
+      plain = new Set(Array.isArray(msg.plain) ? msg.plain.filter((p): p is string => typeof p === 'string') : []);
       for (const el of doc.querySelectorAll<HTMLElement>('[data-ms-field]')) el.classList.toggle('ms-locked', locked.has(el.dataset.msField!));
       on = true;
       if (!style.isConnected) doc.head.append(style);

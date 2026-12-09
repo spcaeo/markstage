@@ -33,8 +33,10 @@ export async function createAuthors(app) {
   };
   const mayManage = (user) => can(user, 'authors.manage');
   const own = (user, slug) => Boolean(user?.authorSlug) && user.authorSlug === slug;
+  /** Who sees an author's whole profile (the private email too): editors and above, and the author themselves. */
+  const seesAll = (user, slug) => mayManage(user) || own(user, slug);
   const shown = (user, a, posts) => {
-    const p = mayManage(user) || own(user, a.slug) ? a.profile : core.publicProfile(a.profile);
+    const p = seesAll(user, a.slug) ? a.profile : core.publicProfile(a.profile);
     return { ...p, url: core.authorUrl(acfg, a.slug), version: a.version, posts: posts.length, live: posts.filter((x) => x.status === 'published').length };
   };
   const authorOf = (user) => app.entries.authorOf(user);
@@ -51,6 +53,87 @@ export async function createAuthors(app) {
     if (!added.length) return;
     const bad = core.authorProblems(now, known(), { only: added });
     if (bad.length) throw new HttpError(422, 'unknown-author', bad[0].message, { fields: { [c.fields.author]: bad[0].message }, authors: bad });
+  }
+
+  /**
+   * Author files kept as a JSON collection too (a collection whose folder is authors.dir, its fields edited in the pages
+   * editor): an entry save keeps the profile's rules, as the Authors screen does (a name, a website and profile links
+   * that are addresses, a picture from the library, the lengths). Only the profile fields the save changed are
+   * checked, so an old file still saves. Both paths take the file's hash as its version, so a save made from an old
+   * copy on one is a conflict (409) on the other, never a lost edit.
+   */
+  function checkFile(c, after, before) {
+    if (c.format !== 'json' || c.absDir !== acfg.absDir) return;
+    const at = (data, key) => key.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), data);
+    const asked = {};
+    for (const k of core.PROFILE_KEYS) {
+      const key = acfg.fields[k];
+      if (!key || k === 'archived') continue;
+      const v = at(after, key);
+      if (JSON.stringify(v) !== JSON.stringify(at(before, key))) asked[k] = v ?? '';
+    }
+    if (!Object.keys(asked).length) return;
+    const bad = core.profileProblems(core.cleanProfile(asked));
+    const first = Object.keys(bad)[0];
+    if (first) throw new HttpError(422, 'invalid', bad[first], { fields: Object.fromEntries(Object.entries(bad).map(([k, m]) => [acfg.fields[k], m])) });
+  }
+
+  // ---- the same rule on every other way to an author's file (the folder kept as a JSON collection too) ------------
+  // The profile fields publicProfile leaves out (the email), as keys of the file: hidden from whoever does not see all.
+  const all = Object.fromEntries(core.PROFILE_KEYS.map((k) => [k, k]));
+  const PRIVATE = core.PROFILE_KEYS.filter((k) => !(k in core.publicProfile(all))).map((k) => acfg.fields[k]).filter(Boolean);
+  const at = (data, key) => key.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), data);
+
+  /** The keys of entry c/id that `user` may not see: [] unless it is an author file and they do not see all of it. */
+  function privateKeys(user, c, id) {
+    if (c.format !== 'json' || c.absDir !== acfg.absDir || seesAll(user, String(id))) return [];
+    return PRIVATE;
+  }
+  /** The entry's data as `user` may see it (a copy without the private keys). */
+  function redactData(user, c, id, data) {
+    const keys = privateKeys(user, c, id).filter((k) => at(data, k) !== undefined);
+    if (!keys.length) return data;
+    const out = structuredClone(data);
+    for (const k of keys) {
+      const segs = k.split('.');
+      const parent = segs.length === 1 ? out : at(out, segs.slice(0, -1).join('.'));
+      if (parent && typeof parent === 'object') delete parent[segs.at(-1)];
+    }
+    return out;
+  }
+  /** The entry's file text as `user` may see it: the private keys taken out, the rest byte for byte. */
+  function redactText(user, c, id, text) {
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      return text;
+    }
+    const keys = privateKeys(user, c, id).filter((k) => at(data, k) !== undefined);
+    return keys.length ? converter.applyJsonChanges(text, keys.map((path) => ({ path, delete: true })), c) : text;
+  }
+  /**
+   * The text a save by `user` writes, with the private keys as they are in the file now: they were never sent to
+   * them, so a save never wipes or changes them, whichever route its text comes by (changes, data, source, an agent).
+   */
+  function keepText(user, c, id, before, after) {
+    const keys = privateKeys(user, c, id);
+    if (!keys.length || before === null || before === after) return after;
+    let was;
+    let now;
+    try {
+      was = JSON.parse(before);
+      now = JSON.parse(after);
+    } catch {
+      return after;
+    }
+    const ops = [];
+    for (const k of keys) {
+      const v = at(was, k);
+      if (JSON.stringify(v) === JSON.stringify(at(now, k))) continue;
+      ops.push(v === undefined ? { path: k, delete: true } : { path: k, value: v });
+    }
+    return ops.length ? converter.applyJsonChanges(after, ops, c) : after;
   }
 
   const patchOf = (body, whole) => {
@@ -87,6 +170,19 @@ export async function createAuthors(app) {
     if (posts.length) throw new HttpError(409, 'author-has-posts', `${posts.length === 1 ? 'One entry names' : `${posts.length} entries name`} this author. ${what}`, { posts });
   };
   const moved = (list) => list.map((h) => ({ collection: h.c.id, id: h.id, title: h.title }));
+  /**
+   * The author folder kept as a collection too: an author file deleted or given another id through the entry routes
+   * (a delete, the trash, a move) keeps the Authors screen's rule. One whose posts still name it is refused with the
+   * same 409 author-has-posts; the Authors screen gives the posts to another author, or moves them with a rename. A
+   * new id is given there only (409 author-rename otherwise): its rename also writes the slug key in the file and
+   * redirects the author page's old address.
+   */
+  function entryLeaves(c, id, how) {
+    if (c.format !== 'json' || c.absDir !== acfg.absDir) return;
+    const what = how === 'move' ? 'Rename it on the Authors screen, which moves them with it.' : 'Give them to another author first, on the Authors screen.';
+    hasPosts(authoredEntries(store, core, acfg), String(id), what);
+    if (how === 'move') throw new HttpError(409, 'author-rename', 'An author is renamed on the Authors screen: it changes the slug in the file too, and sends the old author page to the new one.');
+  }
 
   function routes(router) {
     router.add('GET', '/authors', (ctx) => {
@@ -250,5 +346,5 @@ export async function createAuthors(app) {
     });
   }
 
-  return { enabled: true, acfg, core, files, check, routes, withPlanned, createMany, url: (slug) => core.authorUrl(acfg, slug) };
+  return { enabled: true, acfg, core, files, check, checkFile, entryLeaves, privateKeys, redactData, redactText, keepText, routes, withPlanned, createMany, url: (slug) => core.authorUrl(acfg, slug) };
 }

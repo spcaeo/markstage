@@ -1,7 +1,9 @@
 ---
 // One author's page (/author/<slug>/, markstage.config `authors.url`): their profile, their published posts newest
 // first, and schema.org Person JSON-LD (name, page, job title, profiles as sameAs). Archived authors keep their page:
-// their old posts still link to it.
+// their old posts still link to it. The name, role and bio carry their field bindings (bind(), on in the editor only:
+// any other build writes nothing for them), so the pages editor types them where they stand.
+import { bind } from '@markstage/astro/bind';
 import { getAuthors, getEntriesByAuthor, personJsonLd, type Author } from '@markstage/astro/authors';
 import Base from '../../layouts/Base.astro';
 
@@ -17,9 +19,9 @@ const json = JSON.stringify(ld).replace(/</g, '\\u003c');
 <Base title={author.seoTitle || `${author.name} · Example blog`}>
   <div><script type="application/ld+json" set:html={json} /></div>
   <article class="post">
-    <h1>{author.name}</h1>
-    {author.role && <p class="post__date">{author.role}</p>}
-    {author.bio && <p>{author.bio}</p>}
+    <h1 {...bind('name')}>{author.name}</h1>
+    {author.role && <p class="post__date" {...bind('designation')}>{author.role}</p>}
+    {author.bio && <p {...bind('bio')}>{author.bio}</p>}
     {author.website && <p><a href={author.website} rel="me">{author.website}</a></p>}
     <h2>Posts</h2>
     <ul class="list">

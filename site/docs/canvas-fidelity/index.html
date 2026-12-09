@@ -349,6 +349,12 @@ and <code>--storage-state</code> a signed-in browser's state (Playwright's <code
 reached by an attribute only, so it is light in both themes; the starter follows the reader's system, so it is dark
 in a dark editor: the two cases of &quot;Colours&quot; above. The live demo is checked the same way in both themes
 (<code>demo.e2e.mjs</code>).</p>
+<p>A JSON page's own fields (docs/CONFIG.md &quot;Fields of a JSON entry&quot;) are checked the same way on a real page: the example
+blog's author page binds its name, role and bio with <code>bind()</code> (<code>src/pages/author/[slug].astro</code>). Both files open it in
+the pages editor and measure each marked element in the canvas's frame and in the same place on the page itself, in a
+window as wide as the frame (<code>boundFidelity</code> in <code>packages/server/e2e/support.mjs</code>): edges, size, font size, line height
+and text, 2px at most. In <code>astro dev</code> the page is the dev page; on a server, the canvas is the server's preview (the
+site's own <code>astro dev</code>) and the page is the built one, which carries no field marks at all.</p>
 <h3 id="before-and-after-on-a-real-site-three-long-posts-1440-and-390">Before and after, on a real site (three long posts, 1440 and 390)</h3>
 <div class="table-wrap"><table><thead><tr><th scope="col"></th><th scope="col">Before (sheet of paper)</th><th scope="col">After (<code>canvas.shell</code>)</th></tr></thead><tbody><tr><td>Text column at 1440</td><td>268.5 to 1171.5 (903px), 17/28.9px; page 384 to 1064 (680px), 18/30.96px</td><td>384 to 1064, 18/30.96px</td></tr><tr><td>Text column at 390</td><td>80 to 310; page 16 to 374</td><td>16 to 374, 17/28.9px</td></tr><tr><td>Margin notes at 1440</td><td>up to 831.5px off to the left, in the text</td><td>in the margin, 0px off</td></tr><tr><td>Worst paragraph top</td><td>5025px off at 1440, 16065px at 390</td><td>0px</td></tr><tr><td>Result</td><td>6 of 6 runs fail</td><td>6 of 6 runs pass, every measure 0px off</td></tr><tr><td>Side column at 1440</td><td>no side column</td><td>the contents list (3, 21 and 7 items, drawn by the site's pack from the canvas's headings) and &quot;x min left&quot;, 0px off</td></tr></tbody></table></div>
 <p>On the example blog (<code>examples/blog</code>, a two-column guide with a list, quotation, code block, table and raw HTML) the

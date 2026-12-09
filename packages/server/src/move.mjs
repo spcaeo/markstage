@@ -54,6 +54,8 @@ export function moveRoutes(router, app, entries) {
       if (live && !can.publish) throw forbidden('This entry is live; moving it needs the publish right.');
       if (newId === id && (newSlug === undefined || newSlug === store.fieldsOf(c, cur.text)[c.fields.slug])) throw invalid({ newId: 'That is its current name.' });
       if (newId !== id && store.exists(c, newId)) throw new HttpError(409, 'id-taken', 'An entry with this name already exists.', { id: newId });
+      // an author file whose posts still name it keeps its id: the Authors screen's rename moves them (authors/ entryLeaves)
+      if (newId !== id) app.authors?.entryLeaves?.(c, id, 'move');
 
       // the slug follows the file name when it was the same, unless a new one is given
       const oldSlug = c.fields.slug ? store.fieldsOf(c, cur.text)[c.fields.slug] : undefined;

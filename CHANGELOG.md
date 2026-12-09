@@ -4,6 +4,41 @@ What changed in each Markstage release, in plain words. The newest is first. Ver
 [semantic versioning](https://semver.org); while Markstage is 0.x, a minor version may change how things work.
 docs/RELEASES.md says how a release is made.
 
+## 0.11.0 (9 December 2026)
+
+### Added
+
+- A JSON entry that is not made of sections (an author, a category) can have its own words and pictures edited: its
+  collection's `settings` names top-level fields of the types text, textarea, image, switch and select
+  (docs/CONFIG.md "Fields of a JSON entry"). They show in a **Details** panel above "Search and sharing", and a page
+  that marks them (`bind('name')`, `data-ms-field="name"`) has them edited where they stand, as a section's fields
+  are: text is typed on the page, a click on a picture opens its field with the usual picture tools. A save changes
+  only that key in the file. A role that may not edit the entry cannot change them, and a picture's file must be a
+  safe link whatever its key is called. When the folder is the author files' folder, the Authors screen and the page
+  keep the same rules, and a save from an old copy on either one is refused as a conflict instead of losing an edit.
+
+### Fixed
+
+- When the author files' folder is also a collection, another author's email no longer reaches a person below editor
+  through the entry, its source, download, old versions, a release or the MCP. The rule is the Authors screen's own
+  (editors and above, and the author themselves, see it), and a save by someone who cannot see it keeps it in the file
+  as it was instead of wiping it. It is also kept out of what an AI suggestion sends to the AI provider, and out of an
+  autosave read back.
+- An author whose posts still name them is no longer deleted, trashed or given a new id through the entry routes when
+  the author folder is also a collection: the answer is the Authors screen's own (`409 author-has-posts`), and a new
+  id is given on the Authors screen only, which also moves the posts and writes the slug in the file.
+- The Authors screen's photo check uses the entry save's own link rule, so a script address hidden by spaces, tabs or
+  character references (`java\tscript:`, `&#106;avascript:`, `JAVASCRIPT&colon;`) is refused there too.
+- A JSON entry's declared fields: a long bio is no longer cut at 500 characters in Details. Each text field has its
+  own limit (300 for text, 5,000 for a textarea, its `max`, or for author files the Authors screen's), shown as a
+  count and never cut silently. The server checks what each declared field holds (text within its limit, a select one
+  of its options, a switch true or false). Text and textarea fields hold plain text: "Use the <b> tag" stays words on
+  the canvas, as on the page (a section's text keeps its markup, as the page draws it), and a page that calls a text field rich is not taken. The config refuses keys that
+  overlap (`hero` and `hero.heading`), an image's `alt` or `clears` on a reserved key, the author slug key on the
+  author folder, and says plainly that `__proto__` is not allowed as a key.
+- The preview copies a site's `node_modules` that is a link (a monorepo's) as a folder of its own: it no longer
+  re-links the packages inside the installed `node_modules` it points to.
+
 ## 0.10.0 (9 December 2026)
 
 ### Added

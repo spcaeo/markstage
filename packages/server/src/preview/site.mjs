@@ -69,6 +69,19 @@ export function relinkOutside(from, to) {
   relink('');
 }
 
+/**
+ * The site's installed dependencies copied for the preview: from the folder `from` really is (a site whose
+ * node_modules is a link, such as a monorepo's, gets a copy of what it links to, never the link itself), then its
+ * packages linked from outside relinked in the copy (relinkOutside). Nothing is written where `from` points.
+ */
+export async function copyModules(from, to) {
+  const real = fs.realpathSync(from);
+  await copyTree(real, to);
+  // a copy that came out as a link would send relinkOutside into the installed packages: never relink through one
+  if (fs.lstatSync(to).isSymbolicLink()) throw new Error(`The preview's copy of node_modules is a link (${to}); it must be a folder of its own.`);
+  relinkOutside(real, to);
+}
+
 export function createPreviewSite(app) {
   const { config } = app;
   const pv = config.preview;
@@ -122,8 +135,7 @@ export function createPreviewSite(app) {
     if (fs.existsSync(path.join(dir, 'node_modules')) && fs.existsSync(marker) && fs.readFileSync(marker, 'utf8') === stamp) return;
     await stop();
     fs.rmSync(path.join(dir, 'node_modules'), { recursive: true, force: true });
-    await copyTree(src, path.join(dir, 'node_modules'));
-    relinkOutside(src, path.join(dir, 'node_modules'));
+    await copyModules(src, path.join(dir, 'node_modules'));
     fs.writeFileSync(marker, stamp);
   }
 

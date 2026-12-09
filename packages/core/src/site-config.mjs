@@ -12,9 +12,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { authorsConfigOf, PROFILE_KEYS } from './authors.mjs';
+import { authorsConfigOf, PROFILE_KEYS, PROFILE_MAX } from './authors.mjs';
 import { framesConfigOf, pageTypesClientConfig, pageTypesConfigOf } from './page-types.mjs';
-import { settingsClientConfig, settingsConfigOf } from './settings-page.mjs';
+import { NEVER_FROM_A_PAGE, settingsClientConfig, settingsConfigOf } from './settings-page.mjs';
 import { topicsClientConfig, topicsConfigOf } from './topics.mjs';
 import { editButtonOf } from './edit-button.mjs';
 import { editorOnlyOf } from './editor-only.mjs';
@@ -70,14 +70,19 @@ function settingsOf(c, fields, authors) {
     const where = `collection "${c.id}" settings[${i}]`;
     const needs = SETTING_TYPES[f?.type];
     if (!needs) fail(`${where}: type must be one of ${Object.keys(SETTING_TYPES).join(', ')}.`);
-    for (const k of needs) if (typeof f[k] !== 'string' || !KEY.test(f[k])) fail(`${where}: ${k} must be a frontmatter key such as "seo.title".`);
-    for (const k of ['alt', 'image', 'focal', 'altFallback', 'keyphrase']) if (f[k] !== undefined && (typeof f[k] !== 'string' || !KEY.test(f[k]))) fail(`${where}: ${k} must be a frontmatter key.`);
-    if (f.clears !== undefined && !(Array.isArray(f.clears) && f.clears.every((k) => typeof k === 'string' && KEY.test(k)))) fail(`${where}: clears must be a list of keys.`);
-    if (f.from !== undefined && typeof f.from !== 'string') fail(`${where}: from must be a collection id.`);
-    if (f.default !== undefined && f.type === 'switch' && typeof f.default !== 'boolean') fail(`${where}: default must be true or false.`);
-    if (f.options !== undefined && !(Array.isArray(f.options) && f.options.every((o) => Array.isArray(o) && o.length === 2))) fail(`${where}: options must be [value, label] pairs.`);
+    checkSetting(f, where);
     return { ...f, label: String(f.label ?? (f.type === 'seo' ? 'Search engines' : f.type === 'social' ? 'Social card' : f.key)) };
   });
+}
+
+/** The keys of one settings field (its type known): each a key of the file, the lists and choices as they must be. */
+function checkSetting(f, where) {
+  for (const k of SETTING_TYPES[f.type]) if (typeof f[k] !== 'string' || !KEY.test(f[k])) fail(`${where}: ${k} must be a frontmatter key such as "seo.title".`);
+  for (const k of ['alt', 'image', 'focal', 'altFallback', 'keyphrase']) if (f[k] !== undefined && (typeof f[k] !== 'string' || !KEY.test(f[k]))) fail(`${where}: ${k} must be a frontmatter key.`);
+  if (f.clears !== undefined && !(Array.isArray(f.clears) && f.clears.every((k) => typeof k === 'string' && KEY.test(k)))) fail(`${where}: clears must be a list of keys.`);
+  if (f.from !== undefined && typeof f.from !== 'string') fail(`${where}: from must be a collection id.`);
+  if (f.default !== undefined && f.type === 'switch' && typeof f.default !== 'boolean') fail(`${where}: default must be true or false.`);
+  if (f.options !== undefined && !(Array.isArray(f.options) && f.options.every((o) => Array.isArray(o) && o.length === 2))) fail(`${where}: options must be [value, label] pairs.`);
 }
 
 /**
@@ -85,10 +90,11 @@ function settingsOf(c, fields, authors) {
  * description, image}), each null when the collection has no such setting. A JSON collection (pages edited as
  * sections) has no Post settings drawer, but may name its `seo` and `social` settings: the publish checks, Health
  * and the suggestions read the first, and the editor's Page settings draw both with their previews (the social card
- * falls back to the search title and description, then to the page's own). Those are the only two settings it takes.
+ * falls back to the search title and description, then to the page's own). Beside them it may name top-level fields
+ * of its entries (`pageFields`, pageFieldOf below): the editor's Details panel, and the page's own marks.
  */
-function pageSettingsOf(c, collection) {
-  const out = { seo: null, social: null };
+function pageSettingsOf(c, collection, author = null) {
+  const out = { seo: null, social: null, pageFields: [] };
   if (collection.format === 'md') {
     const s = collection.settings.find((x) => x.type === 'seo');
     const so = collection.settings.find((x) => x.type === 'social');
@@ -98,14 +104,90 @@ function pageSettingsOf(c, collection) {
   }
   if (c.settings === undefined) return out;
   if (!Array.isArray(c.settings)) fail(`collection "${c.id}": settings must be a list.`);
+  const seen = new Set();
   c.settings.forEach((f, i) => {
     const where = `collection "${c.id}" settings[${i}]`;
-    if (f?.type !== 'seo' && f?.type !== 'social') fail(`${where}: a JSON collection takes only an seo setting (its search title and description keys) and a social setting (its share card's); the Post settings drawer is for Markdown.`);
+    if (PAGE_FIELD_TYPES.includes(f?.type)) {
+      checkSetting(f, where);
+      out.pageFields.push(pageFieldOf(f, { where, c, seen, fail, author }));
+      return;
+    }
+    if (f?.type !== 'seo' && f?.type !== 'social') fail(`${where}: a JSON collection takes an seo setting (its search title and description keys), a social setting (its share card's) and fields of its entries of the types ${PAGE_FIELD_TYPES.slice(0, -1).join(', ')} and ${PAGE_FIELD_TYPES.at(-1)}; the other types are for Markdown's Post settings.`);
     if (out[f.type]) fail(`${where}: one ${f.type} setting only.`);
     for (const k of SETTING_TYPES[f.type]) if (typeof f[k] !== 'string' || !KEY.test(f[k])) fail(`${where}: ${k} must be a key such as "seo.${f.type === 'seo' ? 'title' : 'ogTitle'}".`);
     out[f.type] = Object.fromEntries(SETTING_TYPES[f.type].map((k) => [k, f[k]]));
     if (f.label !== undefined) out[f.type].label = String(f.label);
   });
+  return out;
+}
+
+// The fields of a JSON entry (docs/CONFIG.md "Fields of a JSON entry"): a JSON collection's `settings` may name, beside
+// its `seo` and `social` settings, top-level fields of its entries that a person edits: an author's name, bio and
+// photo, a category page's heading. The editor draws them in the entry's Details panel (the same field drawers as the
+// Post settings) and takes them from the page where the site marks them (data-ms-field="name"), as it takes a
+// section's fields. Each is saved as a change of that one key, so the file changes only there.
+//
+//   { id: 'authors', format: 'json', dir: 'src/content/authors', url: '/author/{id}/',
+//     settings: [
+//       { type: 'text', key: 'name', label: 'Name' },
+//       { type: 'textarea', key: 'bio' },
+//       { type: 'image', key: 'photo.src', alt: 'photo.alt', label: 'Photo' },
+//       { type: 'seo', title: 'seo.title', description: 'seo.description' },
+//     ] }
+
+/** The field types a JSON entry takes (the simple ones of the Post settings drawer). */
+const PAGE_FIELD_TYPES = Object.freeze(['text', 'textarea', 'image', 'switch', 'select']);
+
+const words = (key) => {
+  const parts = key.split('.');
+  if (parts.length > 1 && parts.at(-1) === 'src') parts.pop();
+  const s = parts.join(' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[-_]+/g, ' ').trim().toLowerCase();
+  return s ? s[0].toUpperCase() + s.slice(1) : key;
+};
+
+/** The keys a collection's page address is made from (`fields.url`, `{key}` in a `url` template): changed only by Move. */
+function addressKeysOf(c) {
+  const keys = new Set();
+  if (typeof c.fields?.url === 'string') keys.add(c.fields.url);
+  if (typeof c.url === 'string') for (const m of c.url.matchAll(/\{([A-Za-z_][\w.]*)\}/g)) if (m[1] !== 'id') keys.add(m[1]);
+  return keys;
+}
+
+const NOT_A_KEY = new Set(['__proto__', 'prototype', 'constructor']);
+const TEXT_MAX = { text: 300, textarea: 5000 };
+
+/**
+ * A field of a JSON collection's `settings`: a key the page may show, once, in no other; its text limit (`author`: the
+ * Authors screen's).
+ * @param {any} f
+ * @param {{ where: string, c: any, seen: Set<string>, fail: (m: string) => never, author?: any }} ctx
+ */
+function pageFieldOf(f, { where, c, seen, fail, author = null }) {
+  const reserved = (key) => {
+    const segs = key.split('.');
+    const odd = segs.find((s) => NOT_A_KEY.has(s));
+    if (odd) fail(`${where}: "${key}" is not allowed as a key.`);
+    const never = segs.find((s) => NEVER_FROM_A_PAGE.has(s));
+    if (never) fail(`${where}: "${key}" is never a field of the page (${never} has its own screen).`);
+    if (segs[0] === 'sections') fail(`${where}: "${key}": the sections are edited as sections, not as a field.`);
+    if (author && key === author.fields.slug) fail(`${where}: "${key}" is the author’s slug: it changes only when the author is renamed on the Authors screen.`);
+    if (addressKeysOf(c).has(key)) fail(`${where}: "${key}" is the page’s address; it changes only through Move.`);
+  };
+  const own = [f.key, ...(f.type === 'image' && typeof f.alt === 'string' ? [f.alt] : [])];
+  for (const key of [...own, ...(f.type === 'image' && Array.isArray(f.clears) ? f.clears : [])]) reserved(key);
+  for (const key of own) {
+    if (seen.has(key)) fail(`${where}: "${key}" is named twice.`);
+    const over = [...seen].find((s) => s.startsWith(`${key}.`) || key.startsWith(`${s}.`));
+    if (over) fail(`${where}: "${over}" and "${key}" overlap: one holds the other. Name one of them.`);
+    seen.add(key);
+  }
+  if (f.type === 'select' && (f.from !== undefined || f.integration !== undefined || !Array.isArray(f.options) || !f.options.length)) fail(`${where}: a select of a JSON entry picks from its own options: [value, label] pairs.`);
+  if (f.max !== undefined && !(Number.isInteger(f.max) && f.max > 0)) fail(`${where}: max must be a whole number above 0.`);
+  const out = { ...f, label: typeof f.label === 'string' && f.label.trim() ? f.label.trim() : words(f.key) };
+  if (f.type === 'text' || f.type === 'textarea') {
+    const profile = author && Object.keys(author.fields).find((k) => author.fields[k] === f.key && PROFILE_MAX[k]);
+    out.max = profile ? Math.min(f.max ?? PROFILE_MAX[profile], PROFILE_MAX[profile]) : (f.max ?? TEXT_MAX[f.type]);
+  }
   return out;
 }
 
@@ -410,6 +492,8 @@ export function normalizeConfig(raw, root, { site = null } = {}) {
       settings: [],
       seo: null,
       social: null,
+      // the top-level fields of a JSON collection's entries (pageFieldOf): the Details panel, the page's marks
+      pageFields: [],
       // the structured data its pages carry, built from the fields (seo-schema.mjs); null when it has none
       schema: null,
       // the components of an MDX entry that hold FAQ items, read at build time for the page's FAQPage (mdx-faq.mjs)
@@ -430,7 +514,8 @@ export function normalizeConfig(raw, root, { site = null } = {}) {
   const authors = authorsConfigOf(raw.authors, { collections: collections.map((c) => ({ id: c.id, hasStatus: c.hasStatus })), fail });
   if (authors && !path.resolve(root, authors.dir).startsWith(root + path.sep)) fail('authors.dir must be inside the project.');
   raw.collections?.forEach((c, i) => (collections[i].settings = collections[i].format === 'md' ? settingsOf(c, collections[i].fields, authors) : []));
-  raw.collections?.forEach((c, i) => Object.assign(collections[i], pageSettingsOf(c, collections[i])));
+  const authorsAbs = authors && path.resolve(root, authors.dir);
+  raw.collections?.forEach((c, i) => Object.assign(collections[i], pageSettingsOf(c, collections[i], authorsAbs && collections[i].absDir === authorsAbs ? authors : null)));
   raw.collections?.forEach((c, i) => (collections[i].schema = schemaConfigOf(c, fail)));
   raw.collections?.forEach((c, i) => (collections[i].faq = faqConfigOf(c, fail)));
   raw.collections?.forEach((c, i) => (collections[i].breadcrumbs = breadcrumbsConfigOf(c, fail)));
@@ -544,7 +629,8 @@ export function clientConfig(cfg) {
         titleKey: c.fields.title,
         settings: c.settings,
         // a page's (JSON) search and share-card keys: the editor's Page settings draw their previews
-        ...(c.format === 'json' && (c.seo || c.social) ? { pageSettings: { seo: c.seo, social: c.social } } : {}),
+        // and the top-level fields of its entries (pageFieldOf): the Details panel, and what the page may mark
+        ...(c.format === 'json' && (c.seo || c.social || c.pageFields.length) ? { pageSettings: { seo: c.seo, social: c.social, ...(c.pageFields.length ? { fields: c.pageFields } : {}) } } : {}),
         // the "New" sheet: the settings it asks for besides the title (the defaults run where the entry is made)
         newEntry: { ask: c.newEntry?.ask ?? [] },
         required: c.required,

@@ -44,6 +44,22 @@ export default defineConfig({
         { type: 'text', key: 'author', label: 'Author' },
       ],
     },
+    {
+      // the author files (authors, below) kept as a collection too: each author's page is opened in the pages editor,
+      // its name, role and bio typed where they stand (src/pages/author/[slug].astro binds them), docs/CONFIG.md
+      // "Fields of a JSON entry"; the Authors screen and this keep the same rules on the same file
+      id: 'people',
+      label: 'Author pages',
+      format: 'json',
+      dir: 'src/content/authors',
+      url: '/author/{id}/',
+      fields: { title: 'name' },
+      settings: [
+        { type: 'text', key: 'name', label: 'Name' },
+        { type: 'text', key: 'designation', label: 'Role' },
+        { type: 'textarea', key: 'bio', label: 'Bio' },
+      ],
+    },
   ],
   // how a post is laid out: full width, reading (with a list of contents) or plain (the text alone)
   frames: true,

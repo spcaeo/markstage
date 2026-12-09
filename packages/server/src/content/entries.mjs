@@ -9,7 +9,7 @@ import { ID } from '../config.mjs';
 import { listExtras } from './attention.mjs';
 import { addedRawHtml, countChangedBlocks } from './converter.mjs';
 import { lockReportOf, stampLocks } from './locks.mjs';
-import { unsafeOf, unsafeUrls } from './urls.mjs';
+import { isSafeUrl, unsafeOf, unsafeUrls } from './urls.mjs';
 import { createValidator } from './validate.mjs';
 import { limitsCheck } from './limits.mjs';
 
@@ -70,6 +70,13 @@ export function createEntries(app) {
 
   const authorOf = (user) => ({ name: user?.name ?? 'Markstage', email: user?.email ?? app.config.git.committerEmail });
 
+  // What the Authors screen hides from a person (another author's email) when the author folder is a collection too
+  // (authors/ privateKeys): left out of what they read, and kept as it is in the file when they save.
+  const privateKeys = (user, c, id) => (id === undefined || id === null ? [] : (app.authors?.privateKeys?.(user, c, id) ?? []));
+  const redactText = (user, c, id, text) => app.authors?.redactText?.(user, c, id, text) ?? text;
+  const redactData = (user, c, id, data) => app.authors?.redactData?.(user, c, id, data) ?? data;
+  const keepPrivate = (user, c, id, before, after) => app.authors?.keepText?.(user, c, id, before, after) ?? after;
+
   /** Parse an entry text or answer 422 (a save must leave a file the site can still read). */
   function parse(c, text) {
     if (c.format === 'json') {
@@ -99,6 +106,44 @@ export function createEntries(app) {
     }
   }
 
+  /**
+   * A picture a setting keeps under a key of its own (a cover, an author's photo kept as "avatar", a JSON entry's
+   * declared image field) is drawn as a link like any src, whatever its key is called: a changed one must be safe.
+   * Returns {key, value} of the first that is not, else null.
+   */
+  function unsafePicture(c, fa, fb) {
+    const keys = [...(c.images ?? []).map((i) => i.key), ...(c.pageFields ?? []).filter((f) => f.type === 'image').map((f) => f.key)];
+    const at = (data, key) => key.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), data);
+    for (const key of keys) {
+      const value = at(fa, key);
+      if (typeof value === 'string' && value !== at(fb, key) && !isSafeUrl(value)) return { key, value: value.slice(0, 200) };
+    }
+    return null;
+  }
+
+  /**
+   * What a declared field of a JSON entry holds (docs/CONFIG.md "Fields of a JSON entry"), for the ones this write
+   * changes: text within its limit, a select one of its options, a switch true or false, a picture's file as text.
+   * A field taken out is fine. {key: words} of the first that is wrong, or null.
+   */
+  function pageFieldProblem(c, fa, fb) {
+    const at = (data, key) => key.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), data);
+    for (const f of c.pageFields ?? []) {
+      const v = at(fa, f.key);
+      if (v === undefined || v === null || JSON.stringify(v) === JSON.stringify(at(fb, f.key))) continue;
+      const name = `“${f.label}”`;
+      let words = null;
+      if (f.type === 'text' || f.type === 'textarea') {
+        if (typeof v !== 'string') words = `${name} is text.`;
+        else if (f.max && v.length > f.max) words = `${name} is at most ${f.max} characters (this has ${v.length}).`;
+      } else if (f.type === 'select' && !f.options.some(([value]) => value === v)) words = `${name} is one of: ${f.options.map(([, label]) => label).join(', ')}.`;
+      else if (f.type === 'switch' && typeof v !== 'boolean') words = `${name} is true or false.`;
+      else if (f.type === 'image' && typeof v !== 'string') words = `${name} is the picture’s file or address.`;
+      if (words) return { [f.key]: words };
+    }
+    return null;
+  }
+
   const rawOf = (c, parsed) => (c.format === 'md' && parsed ? converter.rawHtmlOf(parsed.doc) : []);
 
   /**
@@ -121,6 +166,8 @@ export function createEntries(app) {
     // each address once: the editor's document and the Markdown reader often find the same one
     const bad = [...new Set(c.format === 'md' ? [...unsafeUrls([after.doc, fa]), ...unsafeOf(converter.markdownUrls(afterText, c))] : unsafeUrls(after.data))];
     if (bad.length) throw new HttpError(422, 'invalid', `Links must start with http, https, mailto or tel, or be relative: ${bad[0]}`, { fields: { url: 'Unsafe link.' }, urls: bad });
+    const pic = unsafePicture(c, fa, fb);
+    if (pic) throw new HttpError(422, 'invalid', `Links must start with http, https, mailto or tel, or be relative: ${pic.value}`, { fields: { [pic.key]: 'Unsafe link.' }, urls: [pic.value] });
     if (c.hasStatus && !allowStatus) {
       for (const k of STATUS_KEYS) {
         if (JSON.stringify(fa[k] ?? null) !== JSON.stringify(fb[k] ?? null)) throw new HttpError(422, 'invalid', `"${k}" changes only through Publish, Schedule or Unpublish.`, { fields: { [k]: 'Use the publish buttons.' } });
@@ -136,6 +183,17 @@ export function createEntries(app) {
     app.integrations?.check(c, fa, fb);
     // an author it names that is new to it is one of the site's authors, not archived (authors/)
     app.authors?.check(c, fa, fb, beforeText === null);
+    // author files kept as a JSON collection too: the profile's rules, as on the Authors screen (authors/), and what
+    // that screen hides from this person (another author's email) is never changed by them (saves keep it: keepPrivate)
+    app.authors?.checkFile?.(c, fa, fb);
+    if (c.format === 'json') {
+      const wrong = pageFieldProblem(c, fa, fb);
+      if (wrong) throw new HttpError(422, 'invalid', Object.values(wrong)[0], { fields: wrong });
+    }
+    for (const k of privateKeys(ctx.user, c, id)) {
+      const get = (d) => JSON.stringify(k.split('.').reduce((o, x) => (o && typeof o === 'object' ? o[x] : undefined), d) ?? null);
+      if (beforeText !== null && get(fa) !== get(fb)) throw forbidden('You cannot change this author’s private details.');
+    }
     // a frame or page type it sets is one of the site's; a page's type changes for editors and above (page-types.mjs)
     app.pageTypes?.check(ctx, c, fa, fb, beforeText === null);
     // a custom role that allows an edit of some fields only (a translator's locale): nothing else changes
@@ -196,7 +254,7 @@ export function createEntries(app) {
       const can = canOverride ?? assertEditable(ctx, c, summary);
       if (check) check(summary, can);
       const built = await build(current);
-      let text = stampModified(c, current.text, built.text);
+      let text = stampModified(c, current.text, keepPrivate(ctx.user, c, id, current.text, built.text));
       const { changedBlocks } = built;
       if (text === current.text) return { version: current.version, changedBlocks: 0, commit: null, before: current.text, after: text, summary };
       const checked = {};
@@ -299,7 +357,7 @@ export function createEntries(app) {
       author: summary.author,
       publishAt: summary.publishAt,
       ...(summary.held ? { held: summary.held } : {}),
-      ...(c.format === 'md' ? { frontmatter: store.fieldsOf(c, file.text), doc: parsed.doc } : { data: parsed.data }),
+      ...(c.format === 'md' ? { frontmatter: store.fieldsOf(c, file.text), doc: parsed.doc } : { data: redactData(ctx.user, c, id, parsed.data) }),
       autosave: auto ? { savedAt: auto.saved_at, baseVersion: auto.base_version } : null,
       can: unreadable ? { ...can, edit: false } : can,
     };
@@ -495,7 +553,8 @@ export function createEntries(app) {
       const title = ctx.body.title ?? `${store.summarize(c, ctx.params.id, src.text).title} (copy)`;
       const id = ctx.body.id ?? freeId(c, `${ctx.params.id}-copy`);
       // the copy keeps everything but its status and (for non-editors) author, which createEntry sets
-      let source = src.text;
+      // what the Authors screen hides from this person (another author's email) is not copied for them either
+      let source = redactText(ctx.user, c, ctx.params.id, src.text);
       source = stripStatus(c, source);
       // the page's added code goes with the copy only for those who may add code
       if (!canDo(ctx.user, 'code.inject') && injectionOf(store, c, source) !== 'null') source = c.format === 'md' ? converter.setFrontmatter(source, { [INJECTION_KEY]: null }) : converter.applyJsonChanges(source, [{ path: INJECTION_KEY, delete: true }], c);
@@ -516,7 +575,7 @@ export function createEntries(app) {
     router.add('GET', '/collections/:c/entries/:id/source', (ctx) => {
       const c = coll(ctx);
       const file = store.read(c, ctx.params.id);
-      return { source: file.text, version: file.version, format: c.format };
+      return { source: redactText(ctx.user, c, ctx.params.id, file.text), version: file.version, format: c.format };
     });
 
     router.add('PUT', '/collections/:c/entries/:id/source', async (ctx) => {
@@ -535,7 +594,7 @@ export function createEntries(app) {
       ctx.res.setHeader('Content-Type', c.format === 'md' ? 'text/markdown; charset=utf-8' : 'application/json; charset=utf-8');
       ctx.res.setHeader('Content-Disposition', `attachment; filename="${ctx.params.id}${c.ext}"`);
       ctx.res.setHeader('Cache-Control', 'no-store');
-      ctx.res.end(file.text);
+      ctx.res.end(redactText(ctx.user, c, ctx.params.id, file.text));
     });
 
     router.add('POST', '/collections/:c/import', async (ctx) => {
@@ -603,7 +662,7 @@ export function createEntries(app) {
     return c.format === 'md' ? converter.setFrontmatter(source, { draft: null, publishAt: null, protected: null }) : converter.applyJsonChanges(source, STATUS_KEYS.map((path) => ({ path, delete: true })), c);
   }
 
-  return { routes, saveEntry, createEntry, createMany, textFromBody, stampModified, view, parse, guard, validate, assertEditable, permissions, authorOf, injectionChanged };
+  return { routes, saveEntry, createEntry, createMany, textFromBody, stampModified, view, parse, guard, validate, assertEditable, permissions, authorOf, injectionChanged, privateKeys, redactText, redactData, keepPrivate };
 }
 
 /** `now` written the way `was` is: a date, or a date and time in UTC with "Z" or "+00:00"; null for anything else. */

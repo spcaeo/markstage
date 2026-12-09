@@ -158,7 +158,23 @@ old posts still save.</li><li><strong>In the build.</strong> The integration's b
 author the site does not have fails the build, naming the file and the author:
 <pre><code>markstage: an entry names an author the site does not have (src/content/authors):
   src/content/posts/old.md: “guest-writer” is not one of the site's authors. Pick an author, or add “guest-writer” as an author first.</code></pre>
-An archived author passes (their old posts still build). <code>markstage({checkAuthors: false})</code> turns the check off.</li></ul>
+An archived author passes (their old posts still build). <code>markstage({checkAuthors: false})</code> turns the check off.</li><li><strong>Author files as a JSON collection too.</strong> A site may also list the folder as a JSON collection with fields
+(docs/CONFIG.md &quot;Fields of a JSON entry&quot;), so a name, a bio and a photo are edited on the author's own page. Then
+the two never fight: there is one file and one version (the file's hash) on both paths, so a save made from an old
+copy on either one is <code>409 conflict</code>, never a lost edit; and an entry save of that collection keeps the profile's
+rules for the fields it changes (a name, a website and profile links that are addresses, a picture from the
+library, the lengths): <code>422 invalid</code> with <code>fields: {&lt;file key&gt;: words}</code>. Who may save differs: the entry save is the
+collection's (editors and above), the Authors screen also lets an author change their own profile. What the
+Authors screen keeps from a person (another author's email, for anyone below editor) is kept from them on every
+other way to the file as well: the entry and its source, its download, its old versions and compares, a release
+that holds it, a copy made of it, an autosave read back, the MCP's reads and search, and what an AI suggestion
+sends to the AI provider. A save by such a person leaves those keys in the file exactly as they were, whichever way
+the text comes (a change, the whole data, the source, an AI agent). An author is deleted or renamed on the Authors
+screen only when their posts go somewhere: through the entry routes (a delete, the trash of many entries, a move,
+a move of many) an author whose posts still name them is <code>409 author-has-posts</code> with the same words, and a new id is
+<code>409 author-rename</code> (the Authors screen's rename also writes the slug in the file and redirects the old page). The
+Authors screen's photo check is the entry save's own link rule, so a scheme hidden by spaces, tabs or character
+references (<code>java\tscript:</code>, <code>&amp;#106;avascript:</code>) is refused on both.</li></ul>
 <h2 id="routes">Routes</h2>
 <p>The same on the Markstage server (<code>/markstage/api/…</code>, signed in, each change one git commit by the person) and in
 <code>astro dev</code> (no sign-in, no git). Every answer that is not a <code>GET</code> takes the author's <code>version</code> (the file's hash):

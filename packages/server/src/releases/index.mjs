@@ -157,13 +157,22 @@ export function createReleases(app, entries) {
 
     router.add('GET', '/releases/:rid/items/:iid', (ctx) => {
       signedIn(ctx);
-      return items.text(rs.item(rs.must(ctx.params.rid).id, ctx.params.iid));
+      return items.text(rs.item(rs.must(ctx.params.rid).id, ctx.params.iid), ctx.user);
     });
 
     router.add('GET', '/releases/:rid/items/:iid/file', async (ctx) => {
       signedIn(ctx);
       const it = rs.item(rs.must(ctx.params.rid).id, ctx.params.iid);
       const meta = JSON.parse(it.meta);
+      // an entry's file as this person may see it (items.text): an author's private details left out
+      if (it.kind === 'entry') {
+        ctx.res.statusCode = 200;
+        ctx.res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        ctx.res.setHeader('Cache-Control', 'private, no-cache');
+        ctx.res.setHeader('Content-Disposition', 'inline');
+        ctx.res.end(items.text(it, ctx.user).text);
+        return;
+      }
       ctx.res.statusCode = 200;
       ctx.res.setHeader('Content-Type', it.kind === 'media' ? meta.type : 'text/plain; charset=utf-8');
       ctx.res.setHeader('Cache-Control', 'private, no-cache');

@@ -33,12 +33,14 @@ export interface CollectionInfo {
   pageSettings?: {
     seo: { title: string; description: string; label?: string } | null;
     social: { title: string; description: string; image: string; label?: string } | null;
+    /** the top-level fields of its entries the collection declares (core site-config.mjs pageFieldOf): the Details panel */
+    fields?: Extract<SettingField, { key: string }>[];
   };
 }
 
 /** One field of the Post settings drawer. Keys are frontmatter paths ("seo.title"). */
 export type SettingField =
-  | { type: 'text' | 'textarea' | 'slug' | 'date' | 'tags'; key: string; label: string; hint?: string; max?: number; placeholder?: string }
+  | { type: 'text' | 'textarea' | 'slug' | 'date' | 'tags'; key: string; label: string; hint?: string; max?: number; limit?: number; placeholder?: string }
   | { type: 'select'; key: string; label: string; hint?: string; from?: string; options?: [string, string][] }
   /** one of the site's authors (config `authors`), searchable, with co-authors under `coAuthors` when the site keeps them */
   | { type: 'author'; key: string; label: string; hint?: string; coAuthors?: string | null }

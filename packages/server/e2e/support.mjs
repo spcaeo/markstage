@@ -164,3 +164,51 @@ export async function blank(page) {
     }
   }
 }
+
+/**
+ * The fidelity of a JSON page's own fields (docs/CANVAS-FIDELITY.md, docs/CONFIG.md "Fields of a JSON entry"): each
+ * element the pages editor's canvas marks (data-ms-field, the site's bind()) is measured there, in the window its
+ * frame gives the page, and the element in the same place on the page itself, opened by `open(width, height)` in a
+ * window that size, in a browser context of its own, which is closed here when it is measured. `frame` is the
+ * canvas's frame locator. Returns the rows that differ (by more than `tolerance` px, or in font size, line height or
+ * text): [] when the canvas draws them as the page does.
+ */
+export async function boundFidelity(frame, open, { tolerance = 2 } = {}) {
+  const canvas = await frame.locator('html').evaluate(() => {
+    const pathOf = (el) => {
+      const out = [];
+      for (let e = el; e && e !== document.body; e = e.parentElement) out.unshift([...e.parentElement.children].indexOf(e));
+      return out;
+    };
+    const rows = [...document.querySelectorAll('[data-ms-field]')].map((e) => {
+      const r = e.getBoundingClientRect();
+      const s = getComputedStyle(e);
+      return { field: e.dataset.msField, path: pathOf(e), left: r.left + scrollX, top: r.top + scrollY, width: r.width, height: r.height, fontSize: s.fontSize, lineHeight: s.lineHeight, text: e.textContent.trim() };
+    });
+    return { width: innerWidth, height: innerHeight, rows };
+  });
+  if (!canvas.rows.length) return ['the canvas marks no field'];
+  const page = await open(canvas.width, canvas.height);
+  const there = await page
+    .evaluate(
+      (paths) =>
+        paths.map((p) => {
+          let e = document.body;
+          for (const i of p) e = e?.children[i];
+          if (!e) return null;
+          const r = e.getBoundingClientRect();
+          const s = getComputedStyle(e);
+          return { left: r.left + scrollX, top: r.top + scrollY, width: r.width, height: r.height, fontSize: s.fontSize, lineHeight: s.lineHeight, text: e.textContent.trim() };
+        }),
+      canvas.rows.map((r) => r.path),
+    )
+    .finally(() => page.context().close());
+  const bad = [];
+  canvas.rows.forEach((c, i) => {
+    const p = there[i];
+    if (!p) return void bad.push(`${c.field}: not on the page`);
+    for (const k of ['left', 'top', 'width', 'height']) if (Math.abs(c[k] - p[k]) > tolerance) bad.push(`${c.field}: ${k} ${c[k].toFixed(1)} on the canvas, ${p[k].toFixed(1)} on the page`);
+    for (const k of ['fontSize', 'lineHeight', 'text']) if (c[k] !== p[k]) bad.push(`${c.field}: ${k} ${JSON.stringify(c[k])} on the canvas, ${JSON.stringify(p[k])} on the page`);
+  });
+  return bad;
+}

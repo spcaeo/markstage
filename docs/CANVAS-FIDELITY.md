@@ -359,6 +359,13 @@ reached by an attribute only, so it is light in both themes; the starter follows
 in a dark editor: the two cases of "Colours" above. The live demo is checked the same way in both themes
 (`demo.e2e.mjs`).
 
+A JSON page's own fields (docs/CONFIG.md "Fields of a JSON entry") are checked the same way on a real page: the example
+blog's author page binds its name, role and bio with `bind()` (`src/pages/author/[slug].astro`). Both files open it in
+the pages editor and measure each marked element in the canvas's frame and in the same place on the page itself, in a
+window as wide as the frame (`boundFidelity` in `packages/server/e2e/support.mjs`): edges, size, font size, line height
+and text, 2px at most. In `astro dev` the page is the dev page; on a server, the canvas is the server's preview (the
+site's own `astro dev`) and the page is the built one, which carries no field marks at all.
+
 ### Before and after, on a real site (three long posts, 1440 and 390)
 
 | | Before (sheet of paper) | After (`canvas.shell`) |

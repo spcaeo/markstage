@@ -13,6 +13,8 @@
 //     fields: { role: 'jobTitle' },    // the file's keys, over the defaults below; null leaves one out
 //   }
 
+import { isSafeUrl } from './link-map.mjs';
+
 /** An author's slug: the file name and the value in an entry's author field. */
 export const AUTHOR_SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
 
@@ -33,7 +35,7 @@ export const DEFAULT_FIELDS = Object.freeze({
 export const PROFILE_KEYS = Object.freeze(['name', 'role', 'bio', 'photo', 'email', 'website', 'social', 'seoTitle', 'seoDescription', 'archived']);
 const TEXT_KEYS = ['name', 'role', 'bio', 'photo', 'email', 'website', 'seoTitle', 'seoDescription'];
 const KEY = /^[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*)*$/;
-const MAX = { name: 120, role: 200, bio: 20_000, photo: 500, email: 254, website: 500, seoTitle: 200, seoDescription: 500 };
+export const PROFILE_MAX = { name: 120, role: 200, bio: 20_000, photo: 500, email: 254, website: 500, seoTitle: 200, seoDescription: 500 };
 const MAX_SOCIAL = 20;
 
 const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -117,12 +119,12 @@ export function cleanProfile(input) {
 export function profileProblems(p, { whole = false } = {}) {
   const out = {};
   if ((whole || 'name' in p) && !p.name) out.name = 'Give the author a name.';
-  for (const k of TEXT_KEYS) if (p[k] && p[k].length > MAX[k]) out[k] = `At most ${MAX[k]} characters.`;
+  for (const k of TEXT_KEYS) if (p[k] && p[k].length > PROFILE_MAX[k]) out[k] = `At most ${PROFILE_MAX[k]} characters.`;
   if (p.email && !/^[^\s@<>()",;]+@[^\s@<>()",;]+\.[^\s@<>()",;]+$/.test(p.email)) out.email = 'This is not an email address.';
   if (p.website && !isUrl(p.website)) out.website = 'Use a full address that starts with https://.';
   if (p.social?.length > MAX_SOCIAL) out.social = `At most ${MAX_SOCIAL} links.`;
   else if (p.social?.some((s) => !isUrl(s))) out.social = `Each link must be a full address that starts with https:// (${p.social.find((s) => !isUrl(s))}).`;
-  if (p.photo && /^(javascript|data|vbscript):/i.test(p.photo)) out.photo = 'Choose a picture from the media library.';
+  if (p.photo && !isSafeUrl(p.photo)) out.photo = 'Choose a picture from the media library.';
   return out;
 }
 

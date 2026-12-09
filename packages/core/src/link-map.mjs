@@ -8,6 +8,30 @@
 // Suggestions (both ways) live in link-suggest.mjs.
 import { topicMap } from './topics.mjs';
 
+// The URL-scheme rule: http(s), mailto, tel or relative (the server's saves, the Authors screen's photo).
+const SAFE = new Set(['http', 'https', 'mailto', 'tel']);
+const NAMED = { colon: ':', tab: '\t', newline: '\n' };
+
+/** Character references decoded as an HTML attribute would (numeric, and the named ones that can form a scheme). */
+const decodeRefs = (s) =>
+  s.replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));?/gi, (all, hex, dec, name) => {
+    if (name) return NAMED[name.toLowerCase()] ?? all;
+    const n = hex ? parseInt(hex, 16) : Number(dec);
+    return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : '';
+  });
+
+/** A URL's scheme as a browser reads it (references decoded, spaces and controls ignored, any case), or null. */
+export function schemeOf(value) {
+  const s = decodeRefs(String(value)).replace(/[\u0000- \u007f-\u009f]/g, '');
+  const m = /^([a-z][a-z0-9+.-]*):/i.exec(s);
+  return m ? m[1].toLowerCase() : null;
+}
+
+export const isSafeUrl = (value) => {
+  const scheme = schemeOf(value);
+  return scheme === null || SAFE.has(scheme);
+};
+
 /** Link words that do not say where a link goes. */
 export const GENERIC_ANCHORS = new Set(['click here', 'click', 'here', 'read more', 'read', 'learn more', 'more', 'more info', 'more information', 'find out more', 'continue reading', 'see more', 'view more', 'details', 'this', 'this page', 'link', 'this link', 'go', 'download', 'website', 'page', 'article', 'post', 'source', 'sources', 'view', 'open', 'here.', 'see here', 'this article', 'this post', '(no text)']);
 

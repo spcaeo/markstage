@@ -233,7 +233,7 @@ test('seo: the search keys of a collection; a JSON collection takes its seo sett
   assert.deepEqual(clientConfig(c).collections[1].settings, []);
   assert.equal(normalizeConfig(site({}), '/tmp/site').collections[1].seo, null);
   const bad = (settings) => () => normalizeConfig(site({ settings }), '/tmp/site');
-  assert.throws(bad([{ type: 'text', key: 'x' }]), /a JSON collection takes only an seo setting/);
+  assert.throws(bad([{ type: 'tags', key: 'x' }]), /a JSON collection takes an seo setting/);
   assert.throws(bad([{ type: 'seo', title: 'seo.title' }]), /description must be a key/);
   assert.throws(bad([{ type: 'seo', title: 'a', description: 'b' }, { type: 'seo', title: 'c', description: 'd' }]), /one seo setting only/);
   assert.throws(bad({ type: 'seo' }), /settings must be a list/);

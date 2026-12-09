@@ -79,6 +79,23 @@ save that changes the author picks a real one.
   ```
 
   An archived author passes (their old posts still build). `markstage({checkAuthors: false})` turns the check off.
+- **Author files as a JSON collection too.** A site may also list the folder as a JSON collection with fields
+  (docs/CONFIG.md "Fields of a JSON entry"), so a name, a bio and a photo are edited on the author's own page. Then
+  the two never fight: there is one file and one version (the file's hash) on both paths, so a save made from an old
+  copy on either one is `409 conflict`, never a lost edit; and an entry save of that collection keeps the profile's
+  rules for the fields it changes (a name, a website and profile links that are addresses, a picture from the
+  library, the lengths): `422 invalid` with `fields: {<file key>: words}`. Who may save differs: the entry save is the
+  collection's (editors and above), the Authors screen also lets an author change their own profile. What the
+  Authors screen keeps from a person (another author's email, for anyone below editor) is kept from them on every
+  other way to the file as well: the entry and its source, its download, its old versions and compares, a release
+  that holds it, a copy made of it, an autosave read back, the MCP's reads and search, and what an AI suggestion
+  sends to the AI provider. A save by such a person leaves those keys in the file exactly as they were, whichever way
+  the text comes (a change, the whole data, the source, an AI agent). An author is deleted or renamed on the Authors
+  screen only when their posts go somewhere: through the entry routes (a delete, the trash of many entries, a move,
+  a move of many) an author whose posts still name them is `409 author-has-posts` with the same words, and a new id is
+  `409 author-rename` (the Authors screen's rename also writes the slug in the file and redirects the old page). The
+  Authors screen's photo check is the entry save's own link rule, so a scheme hidden by spaces, tabs or character
+  references (`java\tscript:`, `&#106;avascript:`) is refused on both.
 
 ## Routes
 

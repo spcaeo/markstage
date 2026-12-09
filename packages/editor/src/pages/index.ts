@@ -18,7 +18,8 @@ import { getSchema, saveChanges } from './api';
 import { pagesAi } from './ai';
 import { drawField, shapeKey, type FieldsCtx } from './fields';
 import { PageFrame } from './frame';
-import { frameFields } from './frame-fields';
+import { DETAILS, drawDetails } from './details';
+import { frameFields, topFieldOf } from './frame-fields';
 import { CanvasDrop } from './canvas-drop';
 import { copiesOf, detach, markerOf, syncedNote } from './library';
 import { diffChanges, PageModel } from './model';
@@ -75,12 +76,22 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
 
   // the site's settings as a page: its named parts take the place of the sections (parts.ts)
   const parts = settingsPageOf(entry.collection, entry.id)?.parts ?? null;
-  const sectionOfPath = (path: string) => (parts ? partIndexOf(parts, path) : sectionIndexOf(path));
+  // the entry's own fields the collection declares (an author's name, bio and photo): the panel's Details (?ps=details)
+  const topFields = info?.pageSettings?.fields ?? [];
+  const isTop = (path: string) => topFieldOf(topFields, path) !== null;
+  const sectionOfPath = (path: string) => (isTop(path) ? null : parts ? partIndexOf(parts, path) : sectionIndexOf(path));
   const params = () => ctx.params();
   const selected = () => index(params().sec);
+  const detailsOpen = () => topFields.length > 0 && params().ps === DETAILS && selected() === null;
   // the page's search result and share card (the collection's seo and social settings): the panel's other state (?ps=1)
   const sharingKeys = hasSharing(info?.pageSettings) ? info!.pageSettings! : null;
   const sharingOpen = () => !!sharingKeys && params().ps === '1' && selected() === null;
+  /** the page's own settings: the Details or Search and sharing, opened or closed by its button */
+  const togglePanel = (ps: string, open: () => boolean) => () => {
+    ctx.go({ ps: open() ? null : ps, sec: null, f: null, add: null }, true);
+    outline.draw();
+    drawPanel(true);
+  };
   const adding = () => index(params().add);
 
   // --- layout: outline | page
@@ -157,16 +168,8 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
       ctx.go({ ins: id });
       outline.draw();
     },
-    sharing: sharingKeys
-      ? {
-          open: sharingOpen,
-          toggle: () => {
-            ctx.go({ ps: sharingOpen() ? null : '1', sec: null, f: null, add: null }, true);
-            outline.draw();
-            drawPanel(true);
-          },
-        }
-      : undefined,
+    sharing: sharingKeys ? { open: sharingOpen, toggle: togglePanel('1', sharingOpen) } : undefined,
+    details: topFields.length ? { open: detailsOpen, toggle: togglePanel(DETAILS, detailsOpen) } : undefined,
   });
   const sectionAt = (i: number) => (model.get('sections') as Parameters<typeof sectionLabel>[0][] | undefined)?.[i];
   const placeCtx: PlaceCtx = {
@@ -215,11 +218,11 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
   const frame = new PageFrame(stage, {
     ready: (fields) => {
       // the page's word on what it binds is a hint: only fields the editor's own schema has in a section (S2)
-      bound = frameFields(fields, root, model.data, hidden, parts?.map((p) => p.key) ?? null);
+      bound = frameFields(fields, root, model.data, hidden, parts?.map((p) => p.key) ?? null, topFields);
       drawnOld = false;
       toldOutOfStep = false;
       // the fields the person may not change are not edited in place (a click shows them, greyed, in the panel)
-      frame.post({ markstage: 'page:on', values: outOfStep() ? {} : inlineValues(), locked: bound.filter((f) => !model.may(f.path)).map((f) => f.path) });
+      frame.post({ markstage: 'page:on', values: outOfStep() ? {} : inlineValues(), locked: bound.filter((f) => !model.may(f.path)).map((f) => f.path), plain: bound.filter((f) => f.kind === 'text' && isTop(f.path)).map((f) => f.path) });
       const sel = selected();
       if (params().f) frame.post({ markstage: 'page:reveal', path: params().f });
       else if (sel !== null) revealSection(sel);
@@ -381,6 +384,7 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
     body.replaceChildren();
     const sel = selected();
     const data = model.data;
+    if (detailsOpen()) return drawDetailsPanel(focus);
     if (sharingKeys && sharingOpen()) return drawSharingPanel(focus);
     const list = Array.isArray(data.sections) ? (data.sections as { discriminant?: unknown }[]) : [];
     shape = shapeKey(model.data);
@@ -423,6 +427,20 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
     syncs.push(...drawn.syncs);
     showPanel(true);
     if (focus) drawn.focus();
+  }
+
+  /** The entry's own fields the collection declares (details.ts); a field picked on the page is shown and focused. */
+  function drawDetailsPanel(focus: boolean): void {
+    title.textContent = 'Details';
+    body.classList.remove('is-locked');
+    panel.setAttribute('aria-label', 'Details');
+    const sctx = sharingCtx({ model, saved: () => model.savedData, url: entry.url ?? null, mediaUrl: fctx.mediaUrl });
+    const drawn = drawDetails(body, topFields, sctx);
+    syncs.push(...drawn.syncs);
+    showPanel(true);
+    const at = params().f;
+    if (at) revealField(topFieldOf(topFields, at)?.key ?? at, focus);
+    else if (focus) drawn.focus();
   }
 
   /** A part of the settings page: its fields straight in the panel (its name is the title). */
@@ -472,9 +490,11 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
    * field (not while the writer types on the page).
    */
   function select(i: number | null, field: string | null, reveal = true, focus = reveal): void {
-    const same = i === selected() && (field ?? undefined) === params().f && !sharingOpen();
+    // a field of the entry's own (not in a section) opens the Details
+    const top = i === null && field !== null && isTop(field);
+    const same = i === selected() && (field ?? undefined) === params().f && !sharingOpen() && detailsOpen() === top;
     // an AI suggestion goes with the section it is in; the page's own settings give way to the section
-    ctx.go({ sec: i === null ? null : String(i), f: field, ps: null, ...(i === selected() ? {} : { suggest: null, field: null }) });
+    ctx.go({ sec: i === null ? null : String(i), f: field, ps: top ? DETAILS : null, ...(i === selected() ? {} : { suggest: null, field: null }) });
     if (!same) {
       outline.draw();
       drawPanel(focus && !!field);

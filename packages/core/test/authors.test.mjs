@@ -100,6 +100,11 @@ test('clean and check a profile', () => {
   assert.match(profileProblems({}, { whole: true }).name, /Give the author a name/);
   assert.match(profileProblems({ social: ['https://ok.example', 'javascript:alert(1)'] }).social, /javascript:alert/);
   assert.match(profileProblems({ photo: 'javascript:x' }).photo, /media library/);
+  // the same scheme rule as an entry save (link-map isSafeUrl): hidden, split or escaped schemes are refused too
+  for (const photo of [' javascript:alert(1)', 'java\tscript:alert(1)', '&#106;avascript:alert(1)', 'JAVASCRIPT&colon;alert(1)', 'vbscript:x', 'DATA:image/svg+xml,<svg>']) {
+    assert.match(profileProblems({ photo }).photo ?? '', /media library/, JSON.stringify(photo));
+  }
+  for (const photo of ['2024/ann.png', '/media/2024/ann.png', 'https://cdn.example/a.png']) assert.equal(profileProblems({ photo }).photo, undefined, photo);
   assert.equal(slugOfName('Ana María  Ruiz!'), 'ana-maria-ruiz');
 });
 

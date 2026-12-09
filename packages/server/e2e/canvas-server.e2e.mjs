@@ -11,7 +11,12 @@
 //
 //   npm run test:e2e -w packages/server        (part of `npm test`; e2e/run.mjs)
 //
-// Ports: support.mjs CANVAS_SERVER_PORTS (the server, the built site); the stand-in "other host" takes a free port.
+// An author's page, a JSON entry whose own fields its page marks with bind() (src/pages/author/[slug].astro), opened in
+// the pages editor over the server's preview (the site's real `astro dev`, in its private clone): each field is drawn
+// where the built page draws it, at its size, and the built page itself carries no field marks.
+//
+// Ports: support.mjs CANVAS_SERVER_PORTS (the server, the built site), and the preview's (PREVIEW_PORT, DEV_PORTS: the
+// files run one at a time); the stand-in "other host" takes a free port.
 // Screenshots go to MARKSTAGE_E2E_SHOTS when it is set.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -26,7 +31,7 @@ import { createMarkstage, loadConfig } from '../src/app.mjs';
 import { loadCore } from '../src/content/converter.mjs';
 import { staticFileIn } from '../src/static-file.mjs';
 import { addUser, fakeCodec, freePort, makeFixture } from '../test/helpers.mjs';
-import { CANVAS_SERVER_PORTS, SHOTS, blank, pw, skip } from './support.mjs';
+import { CANVAS_SERVER_PORTS, DEV_PORTS, PREVIEW_PORT, SHOTS, blank, boundFidelity, pw, skip } from './support.mjs';
 
 const [PORT, SITE_PORT] = CANVAS_SERVER_PORTS;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -37,6 +42,14 @@ const ID = 'hello-markstage';
 // the built post the hostile bits are put in (not one the guard measures: its page would load them as a reader's does)
 const HOSTILE = 'keyboard-shortcuts';
 const HELLO = `src/content/posts/${ID}.md`;
+// the server's preview: the site's own `astro dev` in the preview's private clone, started on the first page asked for
+const previewOf = () => ({
+  origin: `http://127.0.0.1:${PREVIEW_PORT}`,
+  port: PREVIEW_PORT,
+  ports: DEV_PORTS,
+  command: [process.execPath, path.join(REPO, 'node_modules/astro/bin/astro.mjs'), 'dev', '--host', '127.0.0.1', '--port', '{port}', '--ignore-lock'],
+  warm: false,
+});
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 
 describe('the canvas in its built page, on a server', { skip, timeout: 420_000 }, () => {
@@ -85,7 +98,7 @@ describe('the canvas in its built page, on a server', { skip, timeout: 420_000 }
     await new Promise((r) => site.listen(SITE_PORT, '127.0.0.1', r));
 
     const editorDir = (await buildEditor({ root: EXAMPLE, out: path.join(fx.run, 'editor'), logLevel: 'silent' })).out;
-    const config = loadConfig({ env: { MARKSTAGE_DATA_DIR: fx.data, NODE_ENV: 'test' }, overrides: { port: PORT, editorDir, collections: [], compat: { collection: null }, verify: { public: 'dist' } } });
+    const config = loadConfig({ env: { MARKSTAGE_DATA_DIR: fx.data, NODE_ENV: 'test' }, overrides: { port: PORT, editorDir, collections: [], compat: { collection: null }, verify: { public: 'dist' }, preview: previewOf() } });
     app = await createMarkstage(config, { codec: fakeCodec, core: await loadCore() });
     await app.listen(PORT, '127.0.0.1');
     app.backup.stop();
@@ -192,5 +205,28 @@ describe('the canvas in its built page, on a server', { skip, timeout: 420_000 }
     await page.goto(`${BASE}/markstage/#/e/posts/${ID}`);
     await page.locator('.ms-sheet.is-shell .ms-canvas > .ProseMirror').waitFor({ timeout: 60_000 });
     assert.equal(await page.locator('.ms-pg-bar[data-shell-note]').count(), 0);
+  });
+
+  test('an author’s page, its name, role and bio bound with bind(): the pages editor draws each where the built page does; the built page has no marks', async () => {
+    const html = fs.readFileSync(built('author/alex-rivera/index.html'), 'utf8');
+    assert.doesNotMatch(html, /data-ms-/, 'a normal build writes nothing for bind()');
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState: state });
+    try {
+      const p = await ctx.newPage();
+      p.on('pageerror', (e) => console.error('page error:', e.message));
+      await p.goto(`${BASE}/markstage/#/p/people/alex-rivera`);
+      const frame = p.frameLocator('.msp-frame');
+      for (const f of ['name', 'designation', 'bio']) await frame.locator(`[data-ms-field="${f}"]`).waitFor({ timeout: 120_000 });
+      await p.waitForFunction(() => document.querySelector('.ms-status')?.dataset.status !== 'loading');
+      const bad = await boundFidelity(frame, async (width, height) => {
+        const real = await (await browser.newContext({ viewport: { width, height } })).newPage();
+        await real.goto(`${SITE}/author/alex-rivera/`);
+        return real;
+      });
+      assert.deepEqual(bad, []);
+      if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'canvas-server-author-page.png') });
+    } finally {
+      await ctx.close();
+    }
   });
 });

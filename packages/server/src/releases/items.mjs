@@ -38,6 +38,8 @@ export function createReleaseItems(app, { rs, entries }) {
     if (!rights.edit) throw forbidden('You cannot edit this entry.');
     if (c.hasStatus && !rights.publish) throw forbidden('An entry in a release goes live with it, and your role cannot publish it. Ask an editor.');
     let text = CONTENT_KEYS.some((k) => body[k] !== undefined) ? entries.textFromBody(c, cur.text, body).text : cur.text;
+    // what the Authors screen hides from this person (another author's email) stays as it is in the file
+    text = entries.keepPrivate(ctx.user, c, id, cur.text, text);
     // the modified date follows the change, as a save does (entries.stampModified)
     text = entries.stampModified(c, cur.text, text);
     text = statusText(converter, c, text, { draft: null, publishAt: null });
@@ -114,12 +116,16 @@ export function createReleaseItems(app, { rs, entries }) {
     audit.log(ctx, 'release.item', { target: r.id, detail: { remove: it.rel, kind: it.kind } });
   }
 
-  /** The text an item writes, for review (an entry's source, a Library item's file). */
-  function text(it) {
+  /**
+   * The text an item writes, for review (an entry's source, a Library item's file), as `user` may see it: what the
+   * Authors screen hides from them (another author's email) is left out of both sides. The version is of the item.
+   */
+  function text(it, user) {
     if (it.kind === 'media') throw new HttpError(400, 'binary', 'A picture has no text; open its file.');
     const t = rs.bytesOf(it).toString('utf8');
     const now = store.readRel(it.rel);
-    return { path: it.rel, text: t, current: now, version: sha1(t) };
+    const seen = (s) => (s === null || s === undefined || it.kind !== 'entry' ? s : entries.redactText(user, store.collection(it.collection), it.entry_id, s));
+    return { path: it.rel, text: seen(t), current: seen(now), version: sha1(t) };
   }
 
   return { addEntry, addLibrary, addMedia, remove, text };

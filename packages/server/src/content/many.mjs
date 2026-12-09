@@ -17,7 +17,12 @@ export function createMany(app, entries) {
   async function problemOf(ctx, h, { allowStatus = false } = {}) {
     try {
       const summary = store.summarize(h.c, h.id, h.before);
-      if (h.after === null) return entries.permissions(ctx, h.c, summary).delete ? null : 'You cannot delete this entry.';
+      if (h.after === null) {
+        if (!entries.permissions(ctx, h.c, summary).delete) return 'You cannot delete this entry.';
+        // an author file whose posts still name it: the Authors screen's rule (authors/ entryLeaves)
+        app.authors?.entryLeaves?.(h.c, h.id, 'delete');
+        return null;
+      }
       const can = entries.assertEditable(ctx, h.c, summary);
       entries.guard(ctx, h.c, h.before, h.after, can, { allowStatus, id: h.id });
       await entries.validate(h.c, h.id, h.after);

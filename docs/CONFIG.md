@@ -150,7 +150,7 @@ extension.
 | `group` | function | none | The section the search lists the entry under. |
 | `groups` | `{field, collection, order, label?}` | none | The entries sorted into another collection's entries, each group keeping its own order (topic clusters): `field` is the setting that names the group (a key of `settings`, `'cluster'`), `collection` the groups' collection (`'clusters'`), `order` the key in a group's entry that lists entry ids shown first, in that order (the rest follow, newest first), `label` what the editor calls them (default "Groups"). The editor's Groups screen (`#/groups/<collection>?g=<group>`) lists a group's entries in that order, saves `order` when one is dragged, and moves an entry to another group through `site/move` (its address, redirects and links follow). The lists give each entry `groupId`. |
 | `gallery` | `{field?, variant?}` or `false` | `{field: 'sections'}` for a JSON collection | The section gallery (`#/gallery/<collection>`, linked from the Library): every section type and variation in `field` (the list of page sections), each drawn alone by the site's own components through the preview, at 1440 and 390 px, light and dark. `variant` is the key inside a section's value that names its variation (`'variant'`); without it, one sample per type. `false` leaves the collection out. Needs the server's preview (`preview.origin`). |
-| `settings` | list | from `fields` | The Post settings drawer (`md` only). See [Post settings](#post-settings). A `json` collection takes an `seo` setting (`{type: 'seo', title, description}`, keys in the entry's JSON) and a `social` setting (`{type: 'social', title, description, image}`) only, with no Post settings drawer: see [Page settings of a JSON collection](#page-settings-of-a-json-collection). |
+| `settings` | list | from `fields` | The Post settings drawer (`md` only). See [Post settings](#post-settings). A `json` collection takes an `seo` setting (`{type: 'seo', title, description}`, keys in the entry's JSON), a `social` setting (`{type: 'social', title, description, image}`) and fields of its entries of the types `text`, `textarea`, `image`, `switch` and `select`, with no Post settings drawer: see [Page settings of a JSON collection](#page-settings-of-a-json-collection) and [Fields of a JSON entry](#fields-of-a-json-entry). |
 | `frame` | a frame id | `reading` (with `frames`) | The frame of the collection's entries that pick none and whose type gives none (docs/API-PAGE-TYPES.md). Needs `frames`. |
 | `defaultAuthor` | author slug | none | The author written into a new entry when its maker has no author of their own (the server), and into every new entry in astro dev. |
 | `newEntry` | function or `{ask, defaults}` | none | Making a new entry (`md` only; the header's **New**, `#/new/<collection>`). `ask`: the `settings` keys the New sheet asks for besides the title, the ones the site's schema needs and nothing can guess (`['cluster']`). `defaults({title, id, collection, values, user, now})`: the frontmatter the file starts with (dates, an SEO title, a canonical address); `values` are the asked ones, `user` is the maker on the server (null in dev). The title, the slug (`fields.slug`, = the id) and the asked values always win; then the author and `draft: true`. A bare function is `defaults` with nothing to ask. Core's `newEntryFrontmatter()` does the merge for both the server and astro dev. |
@@ -257,7 +257,78 @@ A `json` collection (pages edited as sections) has no Post settings drawer, but 
   the search title, then to the page's title; an empty card description to the search description; an empty card
   picture to the site's default share picture (Site settings → Search & AI → Social, docs/HEAD-KIT.md). The edits are
   saved with the page (⌘S) and only these keys change in the file.
-- Any other setting type on a JSON collection stops the config with a message.
+- Its `settings` may also name fields of its entries: see [Fields of a JSON entry](#fields-of-a-json-entry). Any other
+  setting type on a JSON collection stops the config with a message.
+
+### Fields of a JSON entry
+
+A JSON entry that is not made of sections (an author, a category, a topic) has words and pictures of its own at the top
+of its file: an author's name, bio and photo, a category page's heading. Name them in the collection's `settings`, with
+the same types and keys as the Post settings above, and they are edited in the editor and on the page itself:
+
+```js
+{ id: 'authors', label: 'Authors', format: 'json', dir: 'src/content/authors', url: '/author/{id}/', fields: { title: 'name' },
+  settings: [
+    { type: 'text', key: 'name', label: 'Name' },
+    { type: 'textarea', key: 'bio', label: 'Bio', max: 600 },
+    { type: 'image', key: 'avatar', label: 'Photo' },              // a picture kept as a path
+    { type: 'seo', title: 'seo.title', description: 'seo.description' },
+  ] },
+{ id: 'categories', format: 'json', dir: 'src/content/categories', url: '/category/{id}/',
+  settings: [
+    { type: 'text', key: 'heading' },                              // the label is made from the key: "Heading"
+    { type: 'image', key: 'photo.src', alt: 'photo.alt' },         // a picture kept as {src, alt}
+  ] },
+```
+
+- The types are `text`, `textarea`, `image` (with `alt`, `focal`, `clears` and `altFallback` as above), `switch` and
+  `select` (with its own `options`; `from` and `integration` are for Markdown). The label is made from the key when it
+  is left out ("hero.heading" is "Hero heading", "photo.src" is "Photo").
+- **What the editor shows.** The entry opens in the pages editor on its own page. A **Details** button above its
+  sections (and above **Search and sharing**) opens the fields in the side panel (`?ps=details` in the address). An
+  image field is the same picture field as everywhere: Upload, Choose from library, Crop, Remove, the alt text. A change
+  is a pending change saved with the page (⌘S) and taken back with ⌘Z. The file changes only at that key, so its git
+  diff is that one line.
+- **On the page.** Mark the element that shows a field with the binders the sections use (`bind` from
+  `@markstage/astro/bind`), with the field's key as its path. Text is typed where it stands, and the Details panel
+  follows; a click on a picture opens its field in Details. A picture kept as `{src, alt}` may be marked by its object
+  (`photo`) or its file (`photo.src`). `bind` writes nothing outside editor mode, so the built site is unchanged.
+
+  ```astro
+  ---
+  import { bind } from '@markstage/astro/bind';
+  const { author } = Astro.props; // the entry's data: src/content/authors/<id>.json
+  ---
+  <img class="avatar" src={photoUrl(author.avatar)} alt="" {...bind('avatar', 'image')} />
+  <h1 class="name" {...bind('name')}>{author.name}</h1>
+  <p class="bio" {...bind('bio')}>{author.bio}</p>
+  ```
+
+- **What is taken from the page.** Only the fields the collection names, of a kind that fits: text and textarea hold
+  plain text, so the page marks them `text` (`bind('name')`); image as `image`. A page that calls a text field `rich`
+  or `markdown` is not taken, and the canvas shows a text field's value as text, as the page does ("Use the <b> tag"
+  stays those words). Anything else the page marks outside a section (a key that is not named, the email of an author)
+  changes nothing.
+- **Keys the config refuses**, with a message: `seo`, `codeInjection`, `draft`, `publishAt`, `protected`, `author`,
+  `authors` and `_lock` (they have their own screens); `__proto__`, `prototype` and `constructor` (not allowed as
+  keys); a section; a key the page's address is made from (`fields.url`, `{key}` in `url`); a key named twice; two
+  keys where one holds the other (`hero` and `hero.heading`, `photo` and `photo.src`). An image's `alt` and `clears`
+  keys keep the same rules.
+- **How long text may be.** A text field holds at most 300 characters and a textarea 5,000, unless its `max` says
+  otherwise. The Details panel shows the count ("612 / 5000"), red past the limit, and never cuts what is typed or
+  pasted; the server refuses a longer value with words that name the field.
+- **Rights and checks.** A save is the entry's own save: a role that may not edit the entry sees the fields greyed and
+  cannot type on the page, and the server refuses it anyway. The values pass the same checks as a section's: unsafe
+  links are refused, and a picture's file is a link whatever its key is called (`"avatar": "javascript:…"` is refused).
+  The server also checks what each declared field holds: text is a string within its limit, a select one of its
+  options, a switch true or false, a picture's file a string (`422` with `fields: {<key>: words}`).
+- **Author files.** When the collection's folder is the one `authors` names, the entry save keeps the Authors screen's
+  rules (a name, a website that is an address, a picture from the library, the lengths: a bio of 20,000 characters, a
+  name of 120; a smaller `max` is kept), and both take the file's own version: a save made from an old copy on one is a
+  conflict on the other, never a lost edit. The author's slug key (`id` by default) is not a field there: an author is
+  renamed on the Authors screen. What the Authors screen keeps from a person (another author's email) is kept from
+  them on every other path too, and an author whose posts still name them is not deleted or given a new id through
+  the entry routes (docs/API-AUTHORS.md).
 
 ### Structured data: `schema`
 
