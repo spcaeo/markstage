@@ -6,6 +6,8 @@
 //             datePublished: 'date', dateModified: 'modified', author: 'author', articleSection: 'categories[0]',
 //             keywords: 'tags', inLanguage: { value: 'en-US' } }
 //
+// `typeField: 'schemaType'` names a field whose value, when an entry sets it, is that entry's type instead of `type`
+// (one page of a pages collection is an Article); the value must be a type this mapping knows (schemaTypesOf).
 // A property is a field's key (dotted, with [n] for a list item) or `{value: <constant>}`. For an article type the
 // headline, description and image follow the page's own when the mapping does not name them; for a Service the provider is
 // the Organization. `offers`, `hasOfferCatalog`, `provider` and `areaServed` are read by seo-offers.mjs. Pure: no Node imports.
@@ -17,9 +19,27 @@ import { SERVICE_TYPES, areaNode, offerCatalogNode, offersOf, providerNode } fro
 const TYPE = /^[A-Z][A-Za-z0-9]{1,40}$/;
 const PROP = /^[a-z][A-Za-z0-9]{0,40}$/;
 const PATH = /^[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z_][A-Za-z0-9_-]*|\[\d+\])*$/;
-const RESERVED = new Set(['type', '@type', '@id', '@context']);
+const RESERVED = new Set(['type', 'typeField', '@type', '@id', '@context']);
 
 export const ARTICLE_TYPES = Object.freeze(['Article', 'BlogPosting', 'NewsArticle', 'TechArticle', 'ScholarlyArticle', 'Report']);
+/** The kinds of page an entry may choose with `typeField`, besides the article and service types. */
+export const PAGE_TYPES = Object.freeze(['WebPage', 'AboutPage', 'CollectionPage', 'ContactPage', 'ItemPage', 'ProfilePage']);
+
+/** The types one entry may choose with `typeField`: the mapping's own, the article, service and page types. */
+export const schemaTypesOf = (schema) => [...new Set([schema.type, ...ARTICLE_TYPES, ...SERVICE_TYPES, ...PAGE_TYPES])];
+
+/**
+ * The type of one entry: the value of the mapping's `typeField` in its data when that is set, else the mapping's `type`.
+ * A value that is not one of schemaTypesOf stops the build, in plain words (`where` names the page).
+ */
+export function schemaTypeOf(schema, data = {}, where = '') {
+  if (!schema.typeField) return schema.type;
+  const v = valueAt(data, schema.typeField);
+  if (v === undefined || v === null || v === '') return schema.type;
+  const known = schemaTypesOf(schema);
+  if (typeof v === 'string' && known.includes(v)) return v;
+  throw new Error(`markstage: ${where ? `${where}: ` : ''}the field "${schema.typeField}" says ${JSON.stringify(String(v))}, which is not a type the schema mapping knows. Use one of ${known.join(', ')}, or leave the field empty for ${schema.type}.`);
+}
 const DATES = new Set(['datePublished', 'dateModified', 'dateCreated', 'uploadDate', 'startDate', 'endDate', 'foundingDate']);
 const IMAGES = new Set(['image', 'thumbnail', 'thumbnailUrl', 'primaryImageOfPage']);
 const PEOPLE = new Set(['author', 'creator', 'contributor', 'editor']);
@@ -36,6 +56,7 @@ export function schemaConfigOf(c, fail) {
   const props = {};
   for (const [k, v] of Object.entries(raw)) {
     if (RESERVED.has(k)) {
+      if (k === 'typeField') continue;
       if (k !== 'type') fail(`${where}: ${k} is set by Markstage.`);
       continue;
     }
@@ -44,7 +65,12 @@ export function schemaConfigOf(c, fail) {
     else if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 1 && 'value' in v) props[k] = { value: v.value };
     else fail(`${where}: ${k} must be a field's key such as "seo.title" or "tags[0]", or {value: …} for a fixed value.`);
   }
-  return { type: raw.type, props };
+  const out = { type: raw.type, props };
+  if (raw.typeField !== undefined) {
+    if (typeof raw.typeField !== 'string' || !PATH.test(raw.typeField)) fail(`${where}: typeField must be a field's key such as "schemaType" (the field whose value is an entry's own schema.org type).`);
+    out.typeField = raw.typeField;
+  }
+  return out;
 }
 
 /** The value at `key` in `data`: dotted keys and `[n]` list items ("categories[0]", "cover.src"). */
@@ -77,8 +103,12 @@ export { isoDate };
 export function resolveSchema(schema, ctx) {
   if (!schema) return null;
   const { data = {}, url, page = {}, absolute = (s) => s, person = () => null, orgId } = ctx;
-  const article = ARTICLE_TYPES.includes(schema.type);
-  const node = { '@type': schema.type, '@id': `${url}#${article ? 'article' : schema.type.toLowerCase()}` };
+  const type = schemaTypeOf(schema, data, url);
+  const article = ARTICLE_TYPES.includes(type);
+  // a kind of page (ContactPage, CollectionPage…) is the page's own node: the head kit's `<url>#webpage`, merged into it
+  // (graphOf, the later @type wins), never a second page node beside it
+  const pageKind = PAGE_TYPES.includes(type);
+  const node = { '@type': type, '@id': `${url}#${article ? 'article' : pageKind ? 'webpage' : type.toLowerCase()}` };
   const value = (p) => ('value' in p ? p.value : valueAt(data, p.key));
   const put = (name, v) => {
     if (!present(v)) return;
@@ -125,7 +155,7 @@ export function resolveSchema(schema, ctx) {
       if (!node.author) node.author = { '@id': orgId };
     }
   }
-  if (SERVICE_TYPES.includes(schema.type)) {
+  if (SERVICE_TYPES.includes(type)) {
     // a service is the site's own: its name and words follow the page, the Organization is the provider
     if (!node.name) put('name', page.title);
     if (!node.description) put('description', page.description);

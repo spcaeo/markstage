@@ -76,3 +76,34 @@ test('an author with no author file is a plain Person; a missing value leaves th
   assert.deepEqual(page, { '@type': 'WebPage', '@id': 'https://example.com/blog/hello/#webpage', name: 'Hello', inLanguage: 'fr-CA' });
   assert.equal(resolveSchema(null, ctx()), null);
 });
+
+test('typeField: one entry chooses its own type, from the types the mapping knows', () => {
+  const schema = cfg({ type: 'WebPage', typeField: 'schemaType', datePublished: 'date', author: 'author' });
+  assert.equal(schema.typeField, 'schemaType');
+  assert.equal(schema.props.typeField, undefined, 'typeField is not a schema.org property');
+  // not set: the collection's own type
+  assert.equal(resolveSchema(schema, ctx())['@type'], 'WebPage');
+  assert.equal(resolveSchema(schema, ctx({ data: { schemaType: '' } }))['@type'], 'WebPage');
+  // set to an article type: the same defaults as a collection-wide Article
+  const wide = resolveSchema(cfg({ type: 'BlogPosting', datePublished: 'date', author: 'author' }), ctx());
+  const one = resolveSchema(schema, ctx({ data: { ...ctx().data, schemaType: 'BlogPosting' } }));
+  assert.deepEqual(one, wide, 'the same node as a collection whose type is BlogPosting');
+  assert.equal(one.headline, 'The visible headline');
+  assert.deepEqual(one.mainEntityOfPage, { '@id': 'https://example.com/blog/hello/#webpage' });
+  assert.deepEqual(one.publisher, { '@id': 'https://example.com/#organization' });
+  assert.equal(one['@id'], 'https://example.com/blog/hello/#article');
+  // a service type gets the service defaults
+  const svc = resolveSchema(schema, ctx({ data: { schemaType: 'Service' } }));
+  assert.equal(svc['@type'], 'Service');
+  assert.deepEqual(svc.provider, { '@id': 'https://example.com/#organization' });
+  // a page type is allowed too
+  assert.equal(resolveSchema(schema, ctx({ data: { schemaType: 'AboutPage' } }))['@type'], 'AboutPage');
+});
+
+test('typeField: an unknown type stops the build with a plain message; the field key is checked at config time', () => {
+  const schema = cfg({ type: 'WebPage', typeField: 'schemaType' });
+  assert.throws(() => resolveSchema(schema, ctx({ data: { schemaType: 'Pizza' } })), /blog\/hello\/: the field "schemaType" says "Pizza".*Article.*Service.*WebPage/s);
+  assert.throws(() => resolveSchema(schema, ctx({ data: { schemaType: 5 } })), /"5"/);
+  assert.throws(() => cfg({ type: 'WebPage', typeField: 'the type!' }), /typeField must be a field's key/);
+  assert.throws(() => cfg({ type: 'WebPage', typeField: { value: 'Article' } }), /typeField must be a field's key/);
+});

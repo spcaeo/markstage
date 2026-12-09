@@ -425,11 +425,16 @@ The owner sets it in **Site settings → Search & AI → Social**. Every key is 
 | `image` | the share picture a page without its own gets (`og:image`, `twitter:image`) | none |
 | `imageAlt` | what the default share picture shows, in a few words (`og:image:alt`, `twitter:image:alt`); a page that shows its own picture keeps its own alt. Empty: the page's title | none |
 | `icons.favicon`, `icons.appleTouchIcon` | the tab icon and the phone home-screen icon | none |
+| `iconUrls` | `absolute` writes the two icon links as full addresses; `relative` writes them as site paths (`/favicon.svg`), so a preview or staging host serves its own icons instead of pointing at the live site. Set in the file (the form keeps it) | `absolute` |
 
 `image` and the icons are a path on the site (starts with one `/`) or a full `https://` address. The checks are
 `readHead` in `@markstage/core/head`, the same for the build, the server and the editor, so a wrong value is refused
 in plain words under its field and by a build that reads a hand-edited file. A page's own social card (its share
 title, description and picture, from the `social` setting of its collection) always comes before these.
+
+`"iconUrls": "relative"` changes only the two icon links. An icon given as a full address on the site's own host is cut
+to its path (`https://www.example.com/touch.png?v=2` becomes `/touch.png?v=2`); an icon on another host stays a full
+address. The canonical, `og:image`, `twitter:image` and the structured data stay absolute.
 
 A page of a JSON collection (a landing page made of sections) can have its own card too: name the `seo` and `social`
 settings of the collection in `markstage.config` (docs/CONFIG.md "Page settings of a JSON collection") and the page
@@ -556,6 +561,11 @@ Open Graph tags (`og:site_name`, `og:locale` and one `og:locale:alternate` per o
 
 - **The title** gets the site's name after it (`Hello | Example Co`), unless the title already says it or the page is the
   home page. `titleTemplate="%s"` writes the title alone.
+- **The kind of page.** Every page has one page node, `<url>#webpage`, a `WebPage`. `webPageType` makes it another kind
+  of page: `<Head webPageType="ContactPage" … />` (one of `WebPage`, `AboutPage`, `CollectionPage`, `ContactPage`,
+  `ItemPage`, `ProfilePage`; anything else stops the build in words). For a whole collection, give its `schema` a page
+  type (`schema: { type: 'CollectionPage' }`); for one entry, `typeField` (below). A page type in a collection's `schema`
+  is written on that same `#webpage` node, never as a second page node, and `webPageType` on `<Head>` wins over it.
 - **A picture** is a full address, a path on the site (`/share.png`) or a media path (`2026/cover.jpg`, served from the
   media folder only when `media.dir` is under `public/`). A site that builds its pictures (`src/assets`) gives the built
   address in `image`; a media path <Head> cannot place is left out and the site's default share picture is used.
@@ -614,6 +624,17 @@ The graph holds the Organization (from the head settings), the site, the page, i
   dates, a picture becomes an `ImageObject`, `keywords` a text list. For an article type (`Article`, `BlogPosting`,
   `NewsArticle`, `TechArticle`) the headline, description, picture and language follow the page's own when the mapping
   does not name them, and the organization is the publisher. The config is checked when the site starts, in plain words.
+  - **One entry with its own type.** `typeField` names a field whose value, when an entry sets it, is that entry's type
+    instead of `type`: `schema: { type: 'WebPage', typeField: 'schemaType', datePublished: 'date' }`, and a list page of
+    a pages collection that says `"schemaType": "Article"` is an Article (headline from the page, the organization as
+    publisher and author, `mainEntityOfPage` as `{"@id": "<url>#webpage"}`, `og:type` `article`), exactly as if the whole
+    collection were Articles. The value must be the mapping's own `type`, an article type, a service type
+    (`Service`, `GovernmentService`, `FoodService`, `BroadcastService`, `FinancialProduct`) or a page type (`WebPage`,
+    `AboutPage`, `CollectionPage`, `ContactPage`, `ItemPage`, `ProfilePage`); anything else stops the build with the
+    page's address, the wrong value and the list. Empty or missing: the mapping's `type`. For the editor, give the
+    field a `select` in the site's field schema, with the types as its options (`{type: 'select', label: 'Schema type',
+    options: [{label: 'Article', value: 'Article'}, …]}`); Markstage adds no field of its own. A page type chosen this
+    way sets the type of the page's own `#webpage` node (see "The kind of page" above).
 - **Sections that say something**: a JSON page's `faq` section (`items` with `question` and `answer`) makes an
   `FAQPage`, a `video` section (`title`, `poster`, `uploadDate`, `embedUrl`) a `VideoObject`. A section with a
   part missing that Google requires makes nothing. `sections` and `sectionRules` props change which sections and keys.

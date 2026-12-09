@@ -8,7 +8,8 @@
 // What each zod type becomes:
 //   z.string()               text          .url() / z.url() -> url     z.iso.date() / z.date() -> date   (datetime too)
 //   z.number() / .int()      number        z.boolean()      -> checkbox
-//   z.enum([...]) / union of literals / nativeEnum  -> select (a dropdown)
+//   z.enum([...]) / union of literals / nativeEnum  -> select (a dropdown); each value's label is the site's
+//                            (options.labels: { fieldName: { value: 'Label' } }), else the value as words ("Extra wide")
 //   z.object({...})          object        with src + alt -> an image, with href + text -> a link (same roles as Keystatic)
 //   z.array(x)               array         z.array(reference('x')) -> a relationship list
 //   z.discriminatedUnion('discriminant', [z.object({ discriminant: z.literal('hero'), value: heroSchema }), ...])
@@ -17,6 +18,8 @@
 //   .optional() .nullable() .default(x)    -> `optional`, `nullable` and `default` on the field (a new item gets the default)
 //   .describe('...')         -> the field's description
 //   anything else (record, tuple, a union that is not literals, a flat union ...)  -> custom: shown as it is, read-only
+//   a recursive schema (z.lazy, a getter: a menu that holds menus) is described a few levels deep; below that it is
+//                            `{ type: 'custom', recursive: true }` (the editor reads that part's kinds from the data)
 //
 // Zod 3 and zod 4 are both read (their internals differ: `_def.typeName` against `_zod.def.type`).
 //
@@ -36,6 +39,7 @@ import { ROLES, roleOfKeys, SCHEMA_VERSION } from '../schema.mjs';
  * @property {(schema: any, path: string) => boolean} [multiline]  text edited in a text area
  * @property {(schema: any, path: string) => string | undefined} [collections]  a relationship's collection
  * @property {Record<string, string[]>} [roles]  extra object roles: { role: [keys] }
+ * @property {Record<string, Record<string, string>>} [labels]  a choice's labels by field name: { spacing: { normal: 'Normal' } }
  */
 
 /** Where Astro looks for the content config. */
@@ -101,8 +105,9 @@ const WRAPPERS = new Set(['optional', 'nullable', 'default', 'prefault', 'nonopt
 
 /** Peels wrappers off `schema`: the schema inside and what the wrappers said about it. */
 function peel(schema) {
-  const out = { schema, optional: false, nullable: false, default: undefined, descriptions: [] };
+  const out = { schema, optional: false, nullable: false, default: undefined, descriptions: [], layers: [] };
   for (let i = 0; i < 20; i++) {
+    out.layers.push(out.schema);
     const kind = kindOf(out.schema);
     const text = descriptionOf(out.schema);
     if (text) out.descriptions.push(text);
@@ -201,18 +206,39 @@ function shapeOf(s) {
 
 // ---- schema -> field ----------------------------------------------------------------------------------------------
 
+// A recursive schema (a menu of menus) is described this many levels deep: one schema may hold itself MAX_REPEAT
+// times on one path; past that, past MAX_DEPTH nested fields, or past MAX_FIELDS fields in all (a schema that
+// branches into itself), the rest is "shown as stored". zod itself still checks the whole value (validate).
+const MAX_REPEAT = 2;
+const MAX_DEPTH = 32;
+const MAX_FIELDS = 20_000;
+const CUT = Object.freeze({ type: 'custom', recursive: true });
+
 /**
  * One zod schema as a Markstage field. `path` is dotted, with "*" for array items ("pages.sections.*.value.heading").
  * @param {any} schema
  * @param {string} path
  * @param {ZodOptions} [options]
  * @param {Record<string, string[]>} [roles]
+ * @param {{ on: Map<any, number>, depth: number, fields: { n: number } }} [walk] where the description is (internal)
  */
-export function describe(schema, path, options = {}, roles = ROLES) {
+export function describe(schema, path, options = {}, roles = ROLES, walk = { on: new Map(), depth: 0, fields: { n: 0 } }) {
   const p = peel(schema);
+  if (walk.depth >= MAX_DEPTH || ++walk.fields.n > MAX_FIELDS || p.layers.some((s) => (walk.on.get(s) ?? 0) >= MAX_REPEAT)) return { ...CUT, ...(p.optional ? { optional: true } : { required: true }) };
+  for (const s of p.layers) walk.on.set(s, (walk.on.get(s) ?? 0) + 1);
+  walk.depth++;
+  try {
+    return described(p, path, options, roles, walk);
+  } finally {
+    walk.depth--;
+    for (const s of p.layers) walk.on.set(s, walk.on.get(s) - 1);
+  }
+}
+
+function described(p, path, options, roles, walk) {
   const marks = p.descriptions.filter((t) => t.startsWith(MARK));
   const description = p.descriptions.find((t) => !t.startsWith(MARK));
-  const field = body(p, path, options, roles, marks);
+  const field = body(p, path, options, roles, marks, walk);
   const extra = {};
   if (p.optional) extra.optional = true;
   else extra.required = true;
@@ -220,10 +246,12 @@ export function describe(schema, path, options = {}, roles = ROLES) {
   if (description) extra.description = description;
   const dflt = p.default !== undefined ? jsonable(p.default) : undefined;
   if (dflt !== undefined) extra.default = dflt;
+  // a checkbox zod may leave out starts unticked, with no default of its own (the policy leaves its false out)
+  else if (field.type === 'checkbox' && p.optional) delete field.default;
   return clean({ ...field, ...extra });
 }
 
-function body(p, path, options, roles, marks) {
+function body(p, path, options, roles, marks, walk) {
   const s = p.schema;
   const ref = marks.find((t) => t.startsWith(`${MARK}reference:`));
   if (ref) return { type: 'relationship', collection: ref.slice(`${MARK}reference:`.length) || undefined };
@@ -245,24 +273,24 @@ function body(p, path, options, roles, marks) {
       return { type: 'checkbox', default: false };
     case 'enum':
     case 'nativeenum':
-      return select(enumValues(s, p.kind));
+      return select(enumValues(s, p.kind), labelsFor(path, options));
     case 'literal':
-      return select(literalsOf(s));
+      return select(literalsOf(s), labelsFor(path, options));
     case 'union': {
       const values = literalUnion(s);
-      return values?.length ? select(values.filter((v) => v !== null)) : custom(p);
+      return values?.length ? select(values.filter((v) => v !== null), labelsFor(path, options)) : custom(p);
     }
     case 'discriminatedunion':
-      return conditional(s, path, options, roles) ?? custom(p);
+      return conditional(s, path, options, roles, walk) ?? custom(p);
     case 'object': {
       const fields = {};
-      for (const [key, f] of Object.entries(shapeOf(s))) fields[key] = describe(f, `${path}.${key}`, options, roles);
+      for (const [key, f] of Object.entries(shapeOf(s))) fields[key] = describe(f, `${path}.${key}`, options, roles, walk);
       const role = roleOfKeys(Object.keys(fields), roles);
       return clean({ type: 'object', role, fields });
     }
     case 'array': {
       const element = defOf(s).element ?? defOf(s).type;
-      const item = describe(element, `${path}.*`, options, roles);
+      const item = describe(element, `${path}.*`, options, roles, walk);
       if (item.type === 'relationship') return clean({ type: 'relationship', multiple: true, collection: item.collection });
       return { type: 'array', item };
     }
@@ -271,15 +299,32 @@ function body(p, path, options, roles, marks) {
   }
 }
 
-// a dropdown holds text; a choice of numbers or other values is shown as it is
-const select = (values) => (values.length && values.every((v) => typeof v === 'string') ? { type: 'select', options: values.map((v) => ({ label: v, value: v })) } : { type: 'custom' });
+/** A value as words, for a choice with no label of its own: "extra-wide" is "Extra wide". */
+export function valueLabel(value) {
+  const words = String(value).replace(/[-_]+/g, ' ').trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : String(value);
+}
+
+/** The site's labels for the choice at `path` (options.labels, by the field's name: its last key that is not "*"). */
+function labelsFor(path, options) {
+  const name = String(path).split('.').filter((k) => k !== '*').at(-1);
+  const own = name !== undefined && Object.hasOwn(options.labels ?? {}, name) ? options.labels[name] : undefined;
+  return own && typeof own === 'object' ? own : {};
+}
+
+// a dropdown holds text; a choice of numbers or other values is shown as it is. `labels`: value -> label; a value
+// without one is shown as words. `labels === null` keeps the values themselves (the section kinds: the editor names those)
+const select = (values, labels = {}) =>
+  values.length && values.every((v) => typeof v === 'string')
+    ? { type: 'select', options: values.map((v) => ({ label: labels === null ? v : typeof labels[v] === 'string' && labels[v] ? labels[v] : valueLabel(v), value: v })) }
+    : { type: 'custom' };
 const custom = () => ({ type: 'custom' });
 
 /**
  * A discriminated union whose options are `{ <discriminator>: literal, <key>: schema }` (the same one key in each):
  * the section shape, stored as `{ discriminant, value }`. Any other union (flat options) is not a section list.
  */
-function conditional(s, path, options, roles) {
+function conditional(s, path, options, roles, walk) {
   const d = defOf(s);
   const discriminator = d.discriminator;
   const members = d.options ?? [];
@@ -296,11 +341,11 @@ function conditional(s, path, options, roles) {
     valueKey = rest[0];
     for (const t of tag) {
       kinds.push(t);
-      values[t] = describe(shape[valueKey], `${path}.${valueKey}`, options, roles);
+      values[t] = describe(shape[valueKey], `${path}.${valueKey}`, options, roles, walk);
     }
   }
   if (!kinds.length) return undefined;
-  return { type: 'conditional', discriminant: select(kinds), values, storage: { discriminant: discriminator, value: valueKey } };
+  return { type: 'conditional', discriminant: select(kinds, null), values, storage: { discriminant: discriminator, value: valueKey } };
 }
 
 /** A default zod gave, if it is plain JSON data (a function or a Date is left out). */
@@ -383,6 +428,21 @@ export async function loadAstroContent(configFile, options = {}) {
 }
 
 /**
+ * The options loadAstroContent takes, from the site config's `schema` (`{ astro, options, labels, collections }`):
+ * its `options`, plus `labels` (a choice's labels by field name: `{ spacing: { normal: 'Normal', wide: 'Wide' } }`).
+ * Throws an Error that says what is wrong with `labels`.
+ * @param {{ options?: ZodOptions, labels?: unknown }} schema
+ * @returns {ZodOptions}
+ */
+export function astroOptions(schema) {
+  const labels = schema?.labels;
+  const plain = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
+  if (labels !== undefined && !(plain(labels) && Object.values(labels).every((m) => plain(m) && Object.values(m).every((l) => typeof l === 'string'))))
+    throw new Error('schema.labels must name each field\'s labels by value, e.g. { spacing: { normal: "Normal", wide: "Wide" } }.');
+  return labels === undefined ? (schema?.options ?? {}) : { ...(schema?.options ?? {}), labels };
+}
+
+/**
  * The name of the content-config collection a Markstage collection is, or undefined. An Astro loader does not
  * reveal its folder, so: the collection's `names` entry (config `schema.collections`: { markstageId: 'astroName' }),
  * else the same name, else the name of its folder ("src/content/pages" is `pages`).
@@ -404,6 +464,8 @@ export const zodPolicy = Object.freeze({
   omit(value, field) {
     if (!field?.optional) return false;
     if (value === '' || value === null) return true;
+    // an unticked checkbox zod may leave out (no default of its own) means the same as no key
+    if (field.type === 'checkbox' && field.default === undefined && value === false) return true;
     // a list or an object stays (an insert needs the list to be there); a plain value equal to its default goes
     return field.default !== undefined && typeof value !== 'object' && value === field.default;
   },

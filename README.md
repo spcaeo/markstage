@@ -291,7 +291,7 @@ You need **Node.js 22.13 or newer** and **git**; to add it to your own site, the
 **Not on npm yet: install from a clone.** The `@markstage/*` packages are not published to npm, so each way below
 starts from a clone of this repository.
 
-**Install from npm (on npm from 0.10.0).** Once 0.10.0 is out, a site needs no clone:
+**Install from npm (on npm from 0.11.0).** Once 0.11.0 is out, a site needs no clone:
 
 ```sh
 npm install @markstage/astro                  # the editor, in astro dev
@@ -705,7 +705,17 @@ Shipped in 0.9.0:
 - **Lists and checks.** `dateField`, `includePrefix` and path filters for lists ([docs/SECTIONS.md](docs/SECTIONS.md)),
   a line-level base marker in `check tokens`, and a ready audience node for `serviceNode`.
 
-Being built now, for 0.10.0:
+Shipped in 0.10.0:
+
+- **Choices as dropdowns.** With `schema: { astro: true }` a choice is a dropdown with labels (`schema.labels`), text
+  keeps its multi-line or rich box, a section lists only the fields it has, and recursive schemas and imports without
+  `.ts` are read ([docs/API-SCHEMA.md](docs/API-SCHEMA.md)).
+- **Head and pictures.** `webPageType` for the kind of page, `typeField` for one entry's own type, icon links as site
+  paths, and `images.eager` with the new `Img` component for the pictures that load first
+  ([docs/HEAD-KIT.md](docs/HEAD-KIT.md), [docs/CONFIG.md](docs/CONFIG.md)).
+- **nginx redirects load.** One map and one written-out `return` per status ([docs/REDIRECTS.md](docs/REDIRECTS.md)).
+
+Being built now, for 0.11.0:
 
 - **Packages on npm**, so a site installs `@markstage/astro` and `@markstage/server` without a clone. The packages
   are ready: each ships only what runs (checked on every push), and CI installs them from their tarballs in a new

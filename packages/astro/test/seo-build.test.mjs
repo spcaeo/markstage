@@ -138,11 +138,11 @@ test('a redirect page at each old path: a refresh, a canonical link to the new a
   assert.ok(!fs.existsSync(path.join(out, 'moved.html/index.html')), 'a file path gets no page');
 });
 
-test('redirects.nginx: the new address and the status are two maps keyed on the request', () => {
+test('redirects.nginx: one map per status, keyed on the request', () => {
   const text = read('redirects.nginx');
   assert.match(text, /map \$request_uri \$ms_redirect_to \{\n  default "";/);
   assert.match(text, /"~\^\/old-post\/\?\(\\\\\?\.\*\)\?\$" "\/blog\/hello\/";/);
-  assert.match(text, /map \$request_uri \$ms_redirect_code \{\n  default 301;\n  "~\^\/moved\\\\\.html\(\\\\\?\.\*\)\?\$" 302;/);
+  assert.match(text, /map \$request_uri \$ms_redirect_302 \{\n  default "";\n  "~\^\/moved\\\\\.html\(\\\\\?\.\*\)\?\$" "/);
 });
 
 test('a store with a mistake stops the build, naming it; a missing file is an empty store', () => {

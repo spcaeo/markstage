@@ -50,6 +50,8 @@ a site path.
 | `editButton` | `{cms, corner?}` | none | An "Edit this page" link on the built site for people signed in to Markstage (docs/API-EDIT.md). `cms` is the Markstage server's address (its `publicOrigin`, e.g. `'https://cms.example.com'`); `corner` is `'bottom-right'` (default), `'bottom-left'`, `'top-right'` or `'top-left'`. The build adds one inline script to every page (on the pilot site: the same bytes on each); a visitor's browser runs one regular expression and nothing else, and the page never names the CMS. Signing in to Markstage sets the cookie the script looks for; it reaches the site when both share a host name or a parent domain. Needs https. Without it the build is byte for byte the same as without Markstage. |
 | `head` | `{file?, main?, transform?, structuredDataKey?}` | none | The head kit (docs/HEAD-KIT.md): after `astro build`, a Markdown copy of every indexed page (`/<path>.md`, the home page `/index.md`), the OKF bundle (`/okf/`), `llms.txt`, the RSS feeds and the tracking loader, each with its `<link>` in every page's head. What it puts out is set by the owner in Site settings → Search & AI and Tracking, kept in `file` (default `src/site/head.json`, committed like content). `main` is the selector of a page's main content (default `main`; one tag, `#id`, `.class` or `[attr="v"]`), `transform` a module whose default export `(markdown, {path, lang}) => markdown` runs on every Markdown output (the site's own spelling). `structuredDataKey` (default `structuredData`) is the key of a section's value that switches its structured data off: a `faq` section with `structuredData: false` makes no FAQPage (docs/HEAD-KIT.md "Structured data from the fields"). Without it the build adds none of this. |
 | `components` | `{<component name>: {rich: ['body', 'items.a']}}` | none | What the site says about the components its MDX files use. `rich` lists the settings that hold Markdown: a setting's name (`body`), or a field of the items of a list or of a group (`items.a`). The side panel edits them with a small rich-text box and writes Markdown back (docs/MDX.md "Rich text in a setting"). |
+| `images` | `{eager?}` | `{eager: 0}` | How the site's pictures load (not `editor.images`, which is how the editor writes pictures in text). `eager: N` (0 to 20): the first N pictures of every page that are drawn with `<Img>` (`@markstage/astro/Img.astro`) are `loading="eager"`, and the first of them also `fetchpriority="high"`; every other picture stays lazy. See "Pictures that load first" below. |
+| `schema` | `{keystatic: './keystatic.config.ts', options?}` or `{astro: true, labels?, options?, collections?}` | none | Where the field types of the JSON pages come from: the site's Keystatic config (docs/API.md "Field schema") or its own Astro zod schemas (docs/API-SCHEMA.md), so a choice is a dropdown and "Add section" offers every kind. `labels` names a choice's values by the field's name: `{spacing: {normal: 'Normal', wide: 'Wide'}}`; a value with no label is shown as words (`extra-wide` is "Extra wide"). |
 | `lists` | `{kinds: ['list']}` | none | The section kinds of the site's JSON pages that are list sections (docs/SECTIONS.md). In those sections the fields named `collection`, `pageType`, `author`, `section` and `tag` are dropdowns of what the content really has, "Any" first. |
 | `locks` | `{pages: {<section type>: [...]}, articles: {<box>: [...]}}` | none | Blocks that always stay (docs/OPERATIONS.md "Locks"): each names what can't be done, `'move'`, `'remove'` or `'edit'`. `pages` names page sections by their type (`hero`), `articles` an article's boxes by their block name (`faq`; a run of them drawn as one box counts as one). They carry a closed padlock with that reason (Settings → Locks lists them; an editor lifts one on a single page with "Unlock on this page"), their grip shows the menu with those actions greyed and "Locked by the site: can't be moved or deleted.", a drag does not start, Alt+↑/↓ leaves them where they are, and the Outline marks them. Other blocks still move past them. The server checks every save against them too (`423`, docs/API.md "Locks"). Owners and administrators can change them in Settings → Locks: they are then kept in `markstage.locks.json` beside this file, which wins over this key (move the rules there, or remove the file to come back to these). One entry can lift a rule for itself ("Unlock on this page", docs/API.md "Locks"). |
 | `redirects` | `true`, or `{file?, pages?, nginx?, locales?}`, or `{command: [argv], timeoutSeconds?}` | none | Old addresses that lead to new ones. `true` (or an object without `command`) is the built-in store: `src/site/redirects.json`, seen and changed on the Redirects screen, written at build as `_redirects`, a redirect page at each old path and, with `nginx`, an nginx map; `markstage-server redirects import` brings in Rank Math or Redirection lists (docs/REDIRECTS.md). `{command}` is a hook the site writes itself (docs/API.md "The redirects hook"). |
@@ -261,7 +263,8 @@ A `json` collection (pages edited as sections) has no Post settings drawer, but 
 
 Any collection may map its fields to a schema.org type, so the page's structured data is built from the entry at build
 time and never stored by hand: `schema: {type: 'BlogPosting', datePublished: 'date', image: 'cover.src', author: 'author'}`.
-Each property is a field's key or `{value: …}`. `<Head>` (`@markstage/astro/seo`) writes it; see docs/HEAD-KIT.md
+Each property is a field's key or `{value: …}`. `typeField: 'schemaType'` lets one entry choose its own type (a list
+page of a pages collection that is an Article); the value must be a type the mapping knows. `<Head>` (`@markstage/astro/seo`) writes it; see docs/HEAD-KIT.md
 "Structured data from the fields".
 
 An MDX collection can also name the components that hold its FAQ items: `faq: {component: 'Faq', items: 'items',
@@ -350,6 +353,44 @@ processes the image as usual (Astro optimises it):
 
 The caption is plain text (`&`, `<` and `>` escaped). A figure written any other way is kept as HTML, unchanged.
 Uploads go to `media.dir/<year>/<month>/` and the content refers to them relative to the entry's file.
+
+### Pictures that load first
+
+A page's first big picture should not wait. Set how many pictures at the top of a page load early, and draw the site's
+pictures with `Img`; nothing has to guess a picture's place from its section.
+
+```js
+// markstage.config.mjs
+export default defineConfig({ images: { eager: 1 } /* , … */ });
+```
+
+```astro
+---
+import Img from '@markstage/astro/Img.astro';
+---
+<Img src={section.image.src} alt={section.image.alt} width="1200" height="600" priority={section.image.priority} />
+```
+
+- **`images.eager: N`**: the first N `Img` pictures of a page, in the order the page is drawn, are `loading="eager"`; the
+  first of them also has `fetchpriority="high"`. Every other picture is `loading="lazy"`. Every picture has
+  `decoding="async"`. `0` (the default) keeps every picture lazy, as before. Each page counts from its own first picture.
+- **`priority` on one picture**: `<Img priority />` is eager with `fetchpriority="high"` whatever its place, and takes
+  one of the N places. `priority={false}` is always lazy and takes no place. Left out, the picture follows its place.
+  Any other attribute (`width`, `height`, `class`, `sizes`, `srcset`, a binding such as `{...b('image', 'image')}`) goes
+  on the `<img>` as written, and a `loading` or `fetchpriority` written on `Img` wins.
+- **A picture component of the site's own** calls `pictureAttrs(Astro.request, {priority})` from
+  `@markstage/astro/img` as the first thing it does, before any `await`, and spreads the result on its `<img>`:
+  `<img {...await pictureAttrs(Astro.request, { priority })} src={src} alt={alt} />`.
+- **From the editor.** An image field of a JSON section is an object with `src` and `alt`; any other key of that object
+  is drawn under them. Give it a yes/no key and it is a checkbox in the editor's side panel: in a zod schema,
+  `image: z.object({ src: z.string(), alt: z.string(), priority: z.boolean().optional().describe('Load first (above the fold)') })`.
+  Nothing else is needed in Markstage.
+- **The canvas is the page.** `astro dev` draws the same `Img` by the same rules as the build, so the picture
+  attributes in the editor's canvas are the ones in the built page.
+- **The order.** The count follows the order the page is drawn. Each `Img` takes its place before anything is awaited, and
+  the sections of a page start in the order they are listed, so a page whose sections do not wait is counted in page
+  order. A section that awaits slow data before it draws can be counted after the one below it; when the exact first
+  picture matters, set `priority` on it. The built-in list section's pictures (`List.astro`) stay lazy.
 
 ## Worked example: the example blog
 

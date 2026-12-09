@@ -4,7 +4,7 @@
 // by the tests and used by a site that draws its own head. Rules (docs/HEAD-KIT.md "The head component"):
 //   - a page's own social card (title, description, picture) comes before the site's defaults (the head settings)
 //   - a page that is not indexed, or whose canonical is another page, emits no hreflang
-//   - every URL is absolute; a page path stays decoded in the data and is encoded in the URL (urls.mjs)
+//   - every URL is absolute (the icon links too, unless the head settings say iconUrls "relative"); a page path stays decoded in the data and is encoded in the URL (urls.mjs)
 //   - no tracking here: the head kit adds it (docs/HEAD-KIT.md "Tracking"), never in a preview
 import { htmlText } from '@markstage/core/html-text';
 import { isoDate } from '@markstage/core/seo-schema';
@@ -36,6 +36,7 @@ const ogLocale = (code) => String(code ?? '').replace('-', '_');
  *                       that is its own canonical
  *   nodes               the structured data nodes of this page (its collection's `schema`, its sections, its author)
  *   titleTemplate       how the title is written: "%s | {site}" (the default), "%s" for the title alone
+ *   webPageType         the kind of page the #webpage node is (ContactPage, AboutPage…), WebPage by default
  * @returns {{title: string, tags: {tag: string, attrs: object}[], graph: object}}
  */
 export function headModel(i) {
@@ -68,13 +69,25 @@ export function headModel(i) {
   const published = isoDate(page.published);
   const modified = isoDate(page.modified);
 
+  // the icon links: a full address, or (iconUrls "relative") a site path, so a preview or staging host serves its own icons; every other URL stays absolute
+  const iconHref = (src) => {
+    const a = src ? absolute(src) : '';
+    if (!a || social.iconUrls !== 'relative') return a;
+    try {
+      const u = new URL(a);
+      return site && u.origin === new URL(site).origin ? `${u.pathname}${u.search}` : a;
+    } catch {
+      return a;
+    }
+  };
+
   const tags = [
     meta('description', description),
     meta('robots', robots.join(', ')),
     link('canonical', canonical),
     ...(isIndexable && self ? alternates.map((a) => link('alternate', absolute(a.path), { hreflang: a.hreflang })) : []),
-    link('icon', social.icons?.favicon ? absolute(social.icons.favicon) : ''),
-    link('apple-touch-icon', social.icons?.appleTouchIcon ? absolute(social.icons.appleTouchIcon) : ''),
+    link('icon', iconHref(social.icons?.favicon)),
+    link('apple-touch-icon', iconHref(social.icons?.appleTouchIcon)),
     meta('og:site_name', name, 'property'),
     meta('og:locale', ogLocale(social.locale || lang), 'property'),
     ...alternateLangs.map((l) => meta('og:locale:alternate', ogLocale(l), 'property')),
@@ -107,7 +120,7 @@ export function headModel(i) {
   const graph = graphOf([
     organizationNode({ siteUrl: site, siteName: name, org, absolute }),
     websiteNode({ homeUrl, name, lang, siteUrl: site }),
-    webPageNode({ url: canonical, homeUrl, name: htmlText(text), description: htmlText(description), lang, image: image ? { url: image, width: page.imageInfo?.width, height: page.imageInfo?.height } : null, published: article ? published : undefined, modified: article ? modified : undefined, breadcrumb: crumbs.length > 1, siteUrl: site }),
+    webPageNode({ url: canonical, homeUrl, name: htmlText(text), description: htmlText(description), lang, image: image ? { url: image, width: page.imageInfo?.width, height: page.imageInfo?.height } : null, published: article ? published : undefined, modified: article ? modified : undefined, breadcrumb: crumbs.length > 1, siteUrl: site, type: i.webPageType }),
     crumbs.length > 1 ? breadcrumbNode(canonical, crumbs) : null,
     ...nodes,
     ...extraNodes(i.jsonLd ?? []),

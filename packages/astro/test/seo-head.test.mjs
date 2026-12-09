@@ -93,6 +93,21 @@ test('an article: title, description, canonical, Open Graph, Twitter and article
   assert.deepEqual(rel(m, 'apple-touch-icon'), [{ rel: 'apple-touch-icon', href: `${SITE}/touch.png` }]);
 });
 
+test('iconUrls "relative" writes the favicon and the home-screen icon as site paths; canonical, og:image and the graph stay absolute', () => {
+  const file = path.join(root, 'src/site/head-relative.json');
+  fs.writeFileSync(file, JSON.stringify({ social: { siteName: 'Example Co', image: '/share.png', iconUrls: 'relative', icons: { favicon: '/favicon.svg', appleTouchIcon: `${SITE}/touch.png?v=2` } } }));
+  const other = normalizeConfig({ siteName: 'Example', siteUrl: SITE, head: { file: 'src/site/head-relative.json' }, collections: [] }, root);
+  const m = headFor(other, { path: '/about/', title: 'About' });
+  assert.deepEqual(rel(m, 'icon'), [{ rel: 'icon', href: '/favicon.svg' }]);
+  assert.deepEqual(rel(m, 'apple-touch-icon'), [{ rel: 'apple-touch-icon', href: '/touch.png?v=2' }], 'an address on the site’s own host is cut to its path');
+  assert.deepEqual(rel(m, 'canonical'), [{ rel: 'canonical', href: `${SITE}/about/` }]);
+  assert.equal(tag(m, 'og:image', 'property'), `${SITE}/share.png`);
+  assert.equal(node(m, 'WebPage').url, `${SITE}/about/`);
+  fs.writeFileSync(file, JSON.stringify({ social: { iconUrls: 'relative', icons: { favicon: 'https://cdn.example.net/f.svg' } } }));
+  const cdn = headFor(normalizeConfig({ siteName: 'Example', siteUrl: SITE, head: { file: 'src/site/head-relative.json' }, collections: [] }, root), { path: '/', title: 'Home' });
+  assert.deepEqual(rel(cdn, 'icon'), [{ rel: 'icon', href: 'https://cdn.example.net/f.svg' }], 'another host stays a full address');
+});
+
 test('an article’s structured data is built from the fields: the headline is the page’s title, never a stored copy', () => {
   const m = headFor(cfg, { collection: 'posts', entry: POST, title: 'Hello, world' });
   const a = node(m, 'BlogPosting');
@@ -114,6 +129,29 @@ test('an article’s structured data is built from the fields: the headline is t
   assert.equal(node(m, 'WebPage')['@id'], `${SITE}/blog/hello/#webpage`);
   // a changed title is a changed headline
   assert.equal(node(headFor(cfg, { collection: 'posts', entry: { ...POST, data: { ...POST.data, title: 'New words', seo: {} } } }), 'BlogPosting').headline, 'New words');
+});
+
+test('typeField: one entry of a pages collection is an Article, the rest stay WebPages', () => {
+  const m = normalizeConfig(
+    {
+      siteName: 'Example',
+      siteUrl: SITE,
+      collections: [{ id: 'pages', format: 'json', dir: 'src/content/pages', url: '{uri}', fields: { url: 'uri', title: 'title' }, schema: { type: 'WebPage', typeField: 'schemaType', datePublished: 'date' } }],
+    },
+    root,
+  );
+  const plain = headFor(m, { collection: 'pages', entry: { id: 'about', data: { uri: '/about/', title: 'About', date: '2026-11-03' } } });
+  assert.equal(node(plain, 'WebPage').datePublished, '2026-11-03T00:00:00.000Z', 'a page without the field is a WebPage');
+  assert.equal(node(plain, 'Article'), undefined);
+  assert.equal(tag(plain, 'og:type', 'property'), 'website');
+  const list = headFor(m, { collection: 'pages', entry: { id: 'news', data: { uri: '/news/', title: 'News', description: 'All news', date: '2026-11-03', schemaType: 'Article' } } });
+  const a = node(list, 'Article');
+  assert.equal(a.headline, 'News');
+  assert.deepEqual(a.mainEntityOfPage, { '@id': `${SITE}/news/#webpage` });
+  assert.deepEqual(a.publisher, { '@id': `${SITE}/#organization` });
+  assert.equal(tag(list, 'og:type', 'property'), 'article', 'the card is an article’s too');
+  assert.equal(list.graph['@graph'].filter((n) => n['@id'] === `${SITE}/news/#webpage`).length, 1);
+  assert.throws(() => headFor(m, { collection: 'pages', entry: { id: 'x', data: { uri: '/x/', title: 'X', schemaType: 'Pizza' } } }), /"Pizza"/);
 });
 
 test('a picture under public/ is placed on the site; one given as a full address is kept', () => {
@@ -311,4 +349,30 @@ test('a broken settings file stops the build in plain words', () => {
   assert.throws(() => headFor(cfg, { path: '/', title: 'x' }), /social\.twitterCard/);
   fs.writeFileSync(path.join(root, 'src/site/head.json'), '{ nope');
   assert.throws(() => headFor(cfg, { path: '/', title: 'x' }), /not valid JSON/);
+});
+
+test('a page says what kind of page it is: the one #webpage node takes that type, never a second page node', () => {
+  // its own site folder: an earlier test leaves src/site/head.json broken on purpose
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-pagetype-'));
+  fs.mkdirSync(path.join(dir, 'src/site'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'src/site/head.json'), JSON.stringify({ social: { siteName: 'Example Co' }, organization: { name: 'Example Co' } }));
+  const cfg = normalizeConfig({ siteName: 'Example', siteUrl: SITE, head: { file: 'src/site/head.json' }, collections: [] }, dir);
+  const nodesOf = (m) => m.graph['@graph'].filter((n) => String(n['@id'] ?? '').startsWith(`${SITE}/contact/#`) || /Page$/.test(n['@type'] ?? ''));
+  // on <Head>: webPageType
+  const contact = headFor(cfg, { path: '/contact/', title: 'Contact', webPageType: 'ContactPage' });
+  assert.deepEqual(nodesOf(contact).map((n) => [n['@type'], n['@id']]), [['ContactPage', `${SITE}/contact/#webpage`]]);
+  // the default stays WebPage
+  assert.equal(headFor(cfg, { path: '/contact/', title: 'Contact' }).graph['@graph'].find((n) => n['@id'] === `${SITE}/contact/#webpage`)['@type'], 'WebPage');
+  // a type that is not a kind of page is refused in words
+  assert.throws(() => headFor(cfg, { path: '/contact/', title: 'Contact', webPageType: 'Article' }), /webPageType "Article" is not a kind of page\. Use one of WebPage, AboutPage, CollectionPage, ContactPage, ItemPage, ProfilePage/);
+  // a collection's schema with a page type lands on the same node, and <Head>'s own webPageType wins over it
+  const pages = normalizeConfig({ siteName: 'Example', siteUrl: SITE, collections: [{ id: 'pages', format: 'json', dir: 'src/content/pages', url: '{uri}', fields: { url: 'uri' }, schema: { type: 'CollectionPage', typeField: 'schemaType', name: 'title' } }], head: { file: 'src/site/head.json' } }, dir);
+  const entry = (data) => ({ id: 'contact', data: { uri: '/contact/', title: 'Contact us', ...data } });
+  const fromCollection = headFor(pages, { collection: 'pages', entry: entry({}) });
+  assert.deepEqual(nodesOf(fromCollection).map((n) => [n['@type'], n['@id'], n.name]), [['CollectionPage', `${SITE}/contact/#webpage`, 'Contact us']]);
+  const fromEntry = headFor(pages, { collection: 'pages', entry: entry({ schemaType: 'ContactPage' }) });
+  assert.deepEqual(nodesOf(fromEntry).map((n) => n['@type']), ['ContactPage']);
+  const fromHead = headFor(pages, { collection: 'pages', entry: entry({ schemaType: 'ContactPage' }), webPageType: 'AboutPage' });
+  assert.deepEqual(nodesOf(fromHead).map((n) => n['@type']), ['AboutPage']);
+  fs.rmSync(dir, { recursive: true, force: true });
 });

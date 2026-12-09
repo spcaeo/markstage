@@ -52,7 +52,7 @@ async function keystaticSchemas(contentRoot, schema, collections) {
 }
 
 /**
- * The site config's `schema: { astro: true | './src/content.config.ts', options, collections }`: the zod schemas of the
+ * The site config's `schema: { astro: true | './src/content.config.ts', options, labels, collections }`: the zod schemas of the
  * site's own Astro content config become each JSON collection's fields (matched by name, else by folder name), and
  * `check(data)`, the same schema run on one entry (`markstage-server validate`).
  */
@@ -63,9 +63,15 @@ async function astroSchemas(contentRoot, schema, collections) {
   if (asked !== true && (typeof asked !== 'string' || !asked)) throw new ConfigError('schema.astro must be true (src/content.config.ts) or the path of the content config, e.g. "./src/content.config.ts".');
   const file = asked === true ? zod.findAstroConfig(contentRoot) : path.resolve(contentRoot, asked);
   if (!file || !isInside(contentRoot, file) || !fs.existsSync(file)) throw new ConfigError(`schema.astro: ${asked === true ? 'src/content.config.ts' : asked} is not a file in the site repo.`);
+  let options;
+  try {
+    options = zod.astroOptions(schema);
+  } catch (e) {
+    throw new ConfigError(e.message);
+  }
   let content;
   try {
-    content = await zod.loadAstroContent(file, schema.options ?? {});
+    content = await zod.loadAstroContent(file, options);
   } catch (e) {
     throw new ConfigError(`schema.astro: ${path.basename(file)} could not be loaded: ${e.message}`);
   }

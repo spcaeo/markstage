@@ -131,7 +131,7 @@ owner see, add and test them on the <strong>Redirects</strong> screen, and write
 });</code></pre>
 <p>Or, to change where things go, an object (every key optional):</p>
 <pre data-lang="js"><code class="language-js">redirects: { file: 'src/site/redirects.json', pages: true, nginx: true, locales: ['en-GB'] }</code></pre>
-<div class="table-wrap"><table><thead><tr><th scope="col">Key</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead><tbody><tr><td><code>file</code></td><td><code>src/site/redirects.json</code></td><td>The store, inside the repo.</td></tr><tr><td><code>pages</code></td><td><code>true</code></td><td>The build writes a small redirect page for each old path, for a static host that reads no redirect file.</td></tr><tr><td><code>nginx</code></td><td><code>false</code></td><td>The build writes <code>redirects.nginx</code>, two maps for a site served by nginx.</td></tr><tr><td><code>locales</code></td><td>none</td><td>Codes of the copies (as in <code>locales</code>) whose pages are the root's pages again under a prefix. A redirect of the root copy is written for each of them too: <code>/old/</code> to <code>/new/</code> also gives <code>/en-gb/old/</code> to <code>/en-gb/new/</code>. A row already written for a copy (by hand, or by a move) is kept as it is.</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">Key</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead><tbody><tr><td><code>file</code></td><td><code>src/site/redirects.json</code></td><td>The store, inside the repo.</td></tr><tr><td><code>pages</code></td><td><code>true</code></td><td>The build writes a small redirect page for each old path, for a static host that reads no redirect file.</td></tr><tr><td><code>nginx</code></td><td><code>false</code></td><td>The build writes <code>redirects.nginx</code>, the maps a site served by nginx includes.</td></tr><tr><td><code>locales</code></td><td>none</td><td>Codes of the copies (as in <code>locales</code>) whose pages are the root's pages again under a prefix. A redirect of the root copy is written for each of them too: <code>/old/</code> to <code>/new/</code> also gives <code>/en-gb/old/</code> to <code>/en-gb/new/</code>. A row already written for a copy (by hand, or by a move) is kept as it is.</td></tr></tbody></table></div>
 <p>A site that already has its own hook (<code>redirects: {command: [...]}</code>, docs/API.md &quot;The redirects hook&quot;) keeps it: nothing
 changes for that site.</p>
 <h2 id="the-file">The file</h2>
@@ -153,16 +153,23 @@ chain. Each change is one commit by the person.</p>
 <p>With <code>head</code> or <code>redirects</code> on, <code>astro build</code> writes these at the end, from the file. Chains are followed to their end
 (A to B to C is written A to C, so a visitor makes one hop). A redirect that would loop, or that points at itself, is left
 out and named in the build log. A file or page the site built itself is never written over.</p>
-<div class="table-wrap"><table><thead><tr><th scope="col">File</th><th scope="col">For</th><th scope="col">How to use it</th></tr></thead><tbody><tr><td><code>_redirects</code></td><td>Netlify and Cloudflare Pages read it by itself</td><td>nothing to do</td></tr><tr><td>a page at each old path (<code>/old/index.html</code>)</td><td>a static host that reads no redirect file: a refresh, a canonical link to the new address and a plain link</td><td>nothing to do</td></tr><tr><td><code>redirects.nginx</code> (with <code>nginx: true</code>)</td><td>a site served by nginx</td><td>include it and add one line, below</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">File</th><th scope="col">For</th><th scope="col">How to use it</th></tr></thead><tbody><tr><td><code>_redirects</code></td><td>Netlify and Cloudflare Pages read it by itself</td><td>nothing to do</td></tr><tr><td>a page at each old path (<code>/old/index.html</code>)</td><td>a static host that reads no redirect file: a refresh, a canonical link to the new address and a plain link</td><td>nothing to do</td></tr><tr><td><code>redirects.nginx</code> (with <code>nginx: true</code>)</td><td>a site served by nginx</td><td>include it and add five lines, below</td></tr></tbody></table></div>
 <p>Both slash forms of a path are written (<code>/old/</code> and <code>/old</code>). An address with a query (<code>/?p=123</code>) is in <code>_redirects</code> and
 in the nginx file only: a page cannot match it.</p>
 <p><strong>nginx.</strong> Put the file where nginx can read it and include it inside <code>http {}</code>, then add this to the site's <code>server {}</code>:</p>
 <pre data-lang="nginx"><code class="language-nginx">include /etc/nginx/markstage/redirects.nginx;   # inside http {}
 
 # inside server {}
-if ($ms_redirect_to) { return $ms_redirect_code $ms_redirect_to; }</code></pre>
-<p>The file holds two maps, <code>$ms_redirect_to</code> (the new address, empty when there is none) and <code>$ms_redirect_code</code> (301
-unless the rule says another).</p>
+if ($ms_redirect_301) { return 301 $ms_redirect_301; }
+if ($ms_redirect_302) { return 302 $ms_redirect_302; }
+if ($ms_redirect_303) { return 303 $ms_redirect_303; }
+if ($ms_redirect_307) { return 307 $ms_redirect_307; }
+if ($ms_redirect_308) { return 308 $ms_redirect_308; }</code></pre>
+<p>nginx takes only a written-out status in <code>return</code>, never a variable, so the file holds one map per status:
+<code>$ms_redirect_301</code> is the new address of a 301 rule and empty for any other request, and so on. A request matches at most
+one of them. The five lines never change when the rules do, and the top of the file repeats them. <code>$ms_redirect_to</code> is the
+new address whatever its status, for a site that writes its own <code>return</code>. A test loads the file into a real nginx
+(<code>nginx -t</code>) and checks that each rule answers its own status and address.</p>
 <h2 id="importing-redirects">Importing redirects</h2>
 <p>Redirects from an SEO plugin live in a database table of the old site, so a WordPress export file does not have them.
 Export them from the plugin and import the file, on the Redirects screen (<strong>Import</strong>: choose the file, check it, import it)

@@ -404,9 +404,11 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
       syncs.push(note.sync);
     }
     // the section's own fields, straight in the panel (its kind is the title)
+    // (only the fields it has, and those the schema fills in or needs: listedInPanel)
     const f = fieldOf(root, `sections.${sel}.value`, data);
-    if (f?.type === 'object') for (const [k, sub] of Object.entries(f.fields)) drawField(body, `sections.${sel}.value.${k}`, sub, k, fctx, syncs);
-    else if (f) drawField(body, `sections.${sel}.value`, f, sel, fctx, syncs);
+    const sparse: FieldsCtx = { ...fctx, sparse: true };
+    if (f?.type === 'object') for (const [k, sub] of Object.entries(f.fields)) drawField(body, `sections.${sel}.value.${k}`, sub, k, sparse, syncs);
+    else if (f) drawField(body, `sections.${sel}.value`, f, sel, sparse, syncs);
     showPanel(true);
     revealField(params().f, focus);
   }

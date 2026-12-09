@@ -26,7 +26,7 @@ redirects: { file: 'src/site/redirects.json', pages: true, nginx: true, locales:
 |---|---|---|
 | `file` | `src/site/redirects.json` | The store, inside the repo. |
 | `pages` | `true` | The build writes a small redirect page for each old path, for a static host that reads no redirect file. |
-| `nginx` | `false` | The build writes `redirects.nginx`, two maps for a site served by nginx. |
+| `nginx` | `false` | The build writes `redirects.nginx`, the maps a site served by nginx includes. |
 | `locales` | none | Codes of the copies (as in `locales`) whose pages are the root's pages again under a prefix. A redirect of the root copy is written for each of them too: `/old/` to `/new/` also gives `/en-gb/old/` to `/en-gb/new/`. A row already written for a copy (by hand, or by a move) is kept as it is. |
 
 A site that already has its own hook (`redirects: {command: [...]}`, docs/API.md "The redirects hook") keeps it: nothing
@@ -66,7 +66,7 @@ out and named in the build log. A file or page the site built itself is never wr
 |---|---|---|
 | `_redirects` | Netlify and Cloudflare Pages read it by itself | nothing to do |
 | a page at each old path (`/old/index.html`) | a static host that reads no redirect file: a refresh, a canonical link to the new address and a plain link | nothing to do |
-| `redirects.nginx` (with `nginx: true`) | a site served by nginx | include it and add one line, below |
+| `redirects.nginx` (with `nginx: true`) | a site served by nginx | include it and add five lines, below |
 
 Both slash forms of a path are written (`/old/` and `/old`). An address with a query (`/?p=123`) is in `_redirects` and
 in the nginx file only: a page cannot match it.
@@ -77,11 +77,18 @@ in the nginx file only: a page cannot match it.
 include /etc/nginx/markstage/redirects.nginx;   # inside http {}
 
 # inside server {}
-if ($ms_redirect_to) { return $ms_redirect_code $ms_redirect_to; }
+if ($ms_redirect_301) { return 301 $ms_redirect_301; }
+if ($ms_redirect_302) { return 302 $ms_redirect_302; }
+if ($ms_redirect_303) { return 303 $ms_redirect_303; }
+if ($ms_redirect_307) { return 307 $ms_redirect_307; }
+if ($ms_redirect_308) { return 308 $ms_redirect_308; }
 ```
 
-The file holds two maps, `$ms_redirect_to` (the new address, empty when there is none) and `$ms_redirect_code` (301
-unless the rule says another).
+nginx takes only a written-out status in `return`, never a variable, so the file holds one map per status:
+`$ms_redirect_301` is the new address of a 301 rule and empty for any other request, and so on. A request matches at most
+one of them. The five lines never change when the rules do, and the top of the file repeats them. `$ms_redirect_to` is the
+new address whatever its status, for a site that writes its own `return`. A test loads the file into a real nginx
+(`nginx -t`) and checks that each rule answers its own status and address.
 
 ## Importing redirects
 

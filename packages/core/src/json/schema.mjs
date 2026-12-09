@@ -13,6 +13,7 @@
 //   { type: 'conditional', label?, discriminant: Field, values: { [option]: Field },
 //     storage: { discriminant: 'discriminant', value: 'value' } }        stored as { discriminant, value }
 //   { type: 'slug' | 'content' | 'ignored', label? }  { type: 'custom', label?, default? }  (shown read-only/raw)
+//   { type: 'custom', recursive: true }   where a recursive schema was cut: the editor reads its kinds from the data
 //
 // Any field may also say `default` (what a new item starts with), `optional` (the key may be missing: a tool that
 // refuses an empty value there leaves it out, see the adapter's policy), `nullable` and `description`.

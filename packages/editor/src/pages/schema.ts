@@ -30,7 +30,7 @@ export function inferField(value: unknown, key = ''): Field {
 
 function mergeObjects(list: Data[]): Field {
   const fields: Record<string, Field> = {};
-  for (const o of list) for (const [k, v] of Object.entries(o)) if (!(k in fields) || (fields[k].type === 'text' && typeof v === 'string' && HTML.test(v))) fields[k] = inferField(v, k);
+  for (const o of list) for (const [k, v] of Object.entries(o)) fields[k] = k in fields ? widen(fields[k], inferField(v, k)) : inferField(v, k);
   const keys = Object.keys(fields);
   const role = keys.includes('src') && keys.includes('alt') ? 'image' : keys.includes('href') && keys.includes('text') ? 'link' : undefined;
   return { type: 'object', ...(role ? { role } : {}), fields };
@@ -47,6 +47,38 @@ function inferConditional(list: Data[]): Field {
   return { type: 'array', item: { type: 'conditional', discriminant: { type: 'select', options, default: options[0]?.value }, values } };
 }
 
+/** A text that is multi-line or HTML in one item is so for every item of the list. */
+const widen = (was: Field, now: Field): Field =>
+  was.type === 'text' && now.type === 'text' ? { ...was, rich: !!(was.rich || now.rich), multiline: !!(was.multiline || now.multiline) } : was;
+
+/**
+ * The server's schema with the kinds the data shows (`guessed`, inferField): the schema decides the fields, their
+ * choices (a dropdown and its labels), links, numbers and hints; the data keeps a text that is multi-line or HTML a
+ * text area, and fills in where the schema stopped (a recursive menu cut by the server: `{ type: 'custom',
+ * recursive: true }`).
+ */
+export function mergeGuessed(schema: Field, guessed: Field | undefined): Field {
+  if (!guessed) return schema;
+  if (schema.type === 'custom' && schema.recursive) return { ...guessed, ...(schema.optional ? { optional: true } : {}) };
+  if (schema.type === 'text' && guessed.type === 'text') {
+    const rich = !!(schema.rich || guessed.rich);
+    return { ...schema, ...(rich ? { rich } : {}), ...(rich || schema.multiline || guessed.multiline ? { multiline: true } : {}) };
+  }
+  if (schema.type === 'object' && guessed.type === 'object')
+    return { ...schema, fields: Object.fromEntries(Object.entries(schema.fields).map(([k, f]) => [k, mergeGuessed(f, guessed.fields[k])])) };
+  if (schema.type === 'array' && guessed.type === 'array') return { ...schema, item: mergeGuessed(schema.item, guessed.item) };
+  if (schema.type === 'conditional' && guessed.type === 'conditional')
+    return { ...schema, values: Object.fromEntries(Object.entries(schema.values).map(([k, f]) => [k, mergeGuessed(f, guessed.values[k])])) };
+  return schema;
+}
+
+/**
+ * Is a field listed in a section's panel? Yes when the entry has it, when the schema fills it in (a default) or
+ * needs it (not optional). An optional field the entry does not have is left out (a field read from the data has
+ * no `optional`, so it is always listed).
+ */
+export const listedInPanel = (field: Field, value: unknown): boolean => value !== undefined || !field.optional || field.default !== undefined;
+
 /** Text stored as HTML: marked rich, or labelled "(HTML)" (Keystatic has no rich flag on a text field). */
 export const isHtml = (field: Field) => field.type === 'text' && (field.rich === true || /\(HTML\)\s*$/i.test(field.label ?? ''));
 
@@ -59,8 +91,8 @@ export function roleOf(field: Extract<Field, { type: 'object' }>): string | unde
   return undefined;
 }
 
-/** The entry's root field: the server's schema, else one inferred from the data. */
-export const rootField = (schema: Field | null, data: Data): Field => schema ?? inferField(data);
+/** The entry's root field: the server's schema with the kinds the data shows (mergeGuessed), else one inferred from the data. */
+export const rootField = (schema: Field | null, data: Data): Field => (schema ? mergeGuessed(schema, inferField(data)) : inferField(data));
 
 export const fieldOf = (root: Field, path: string, data: Data): Field | undefined => fieldAt(root, path, data);
 

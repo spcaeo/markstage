@@ -218,6 +218,8 @@ touched keep their bytes, so a save changes only what was typed.</p>
   heading: fields.text({ label: 'Heading' }),
   body: fields.text({ label: 'Text', multiline: true }),
 }),</code></pre>
+<p>With <code>schema: { astro: true }</code> a section's panel shows the fields the section has, a choice as a dropdown with the
+labels of <code>schema.labels</code> (docs/API-SCHEMA.md &quot;Labels for a choice&quot; and &quot;What a section's panel shows&quot;).</p>
 <p>Then draw it with <code>Prose.astro</code> where your page draws its sections. The same goes for a <code>list</code> kind with the filter
 fields above.</p>
         </div>

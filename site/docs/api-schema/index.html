@@ -117,7 +117,7 @@
         <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Home</a></li><li><a href="../../docs/">Docs</a></li><li aria-current="page">Field types from zod schemas</li></ol></nav>
         <h1>Field types from zod schemas</h1>
         <p class="lead left">Read the site’s own Astro content schemas, so the editor shows dropdowns, every section type and known defaults, and a free command checks each entry.</p>
-        <nav class="toc" aria-label="On this page"><p class="docs-group-title">On this page</p><ul><li><a href="#turn-it-on">Turn it on</a></li><li><a href="#what-each-zod-type-becomes">What each zod type becomes</a></li><li><a href="#what-a-save-writes">What a save writes</a></li><li><a href="#the-free-check">The free check</a></li></ul></nav>
+        <nav class="toc" aria-label="On this page"><p class="docs-group-title">On this page</p><ul><li><a href="#turn-it-on">Turn it on</a></li><li><a href="#labels-for-a-choice">Labels for a choice</a></li><li><a href="#what-a-sections-panel-shows">What a section's panel shows</a></li><li><a href="#what-each-zod-type-becomes">What each zod type becomes</a></li><li><a href="#what-a-save-writes">What a save writes</a></li><li><a href="#the-free-check">The free check</a></li></ul></nav>
         <div class="prose">
 <p>A JSON page (a page made of sections) needs to know its field types: which field is a choice, which is a picture,
 which section kinds exist. Markstage can read them from a Keystatic config (docs/API.md &quot;Field schema&quot;). A site without
@@ -134,12 +134,37 @@ already on the page, and no default is known.</p>
 <code>src/content/config.ts</code>). <code>schema: { astro: './path/to/content.config.ts' }</code> names the file.</li><li>Name <code>keystatic</code> or <code>astro</code>, not both.</li><li>Each JSON collection takes the content-config collection with the same name, else the one named like its folder
 (<code>src/content/pages</code> is <code>pages</code>). <code>schema: { astro: true, collections: { pages: 'landingPages' } }</code> names one by hand.</li><li>It works the same in <code>astro dev</code> and on the Markstage server. Restart the server after changing the config; <code>astro dev</code>
 reads a changed content config by itself.</li><li>Zod 3 and zod 4 are both read. The config may be TypeScript: Node 22.18 and newer strip the types by themselves, older
-Node versions (22.13 and up) are helped by Markstage. A schema may be a function of Astro's <code>{ image }</code>.</li></ul>
+Node versions (22.13 and up) are helped by Markstage. A schema may be a function of Astro's <code>{ image }</code>. A file that
+declares a TypeScript <code>enum</code> (for <code>z.nativeEnum</code>) is read too.</li><li>The config's imports are found the way the site's own build (Vite) finds them, so they need no <code>.ts</code>:
+<code>./schemas/menu</code> (no extension), <code>./schemas</code> (the folder's <code>index.ts</code>), <code>./spacing.js</code> (really <code>spacing.ts</code>) and the
+aliases of the site's <code>tsconfig.json</code> (<code>&quot;paths&quot;: { &quot;@/*&quot;: [&quot;src/*&quot;] }</code>, so <code>@/schemas/tone</code>). Packages resolve as
+Node resolves them.</li><li>A recursive schema (a menu that holds menus, with <code>z.lazy</code> or a getter) is read a few levels deep; below that the
+editor takes the kinds from the data. It never stops the server or hangs it.</li></ul>
+<h2 id="labels-for-a-choice">Labels for a choice</h2>
+<p>A dropdown shows each value as words: the first letter capitalised, dashes and underscores as spaces (<code>extra-wide</code> is
+&quot;Extra wide&quot;). To name them yourself, add <code>labels</code> next to <code>astro</code>, by the field's name:</p>
+<pre data-lang="js"><code class="language-js">schema: {
+  astro: true,
+  labels: {
+    spacing: { normal: 'Normal', wide: 'Wide', 'extra-wide': 'Extra wide' },
+    tone: { dark: 'Dark background' },
+  },
+},</code></pre>
+<p>A field's name counts wherever the field is (every section's <code>spacing</code>). A value with no label keeps the words. The
+file always stores the value; only the dropdown shows the label. Restart the server after changing it; <code>astro dev</code>
+reads it again by itself.</p>
+<h2 id="what-a-sections-panel-shows">What a section's panel shows</h2>
+<p>The schema adds to what the editor reads from the data; it does not replace it:</p>
+<ul><li>A choice is a dropdown; <code>.describe(text)</code> is the hint under a field and <code>.max(200)</code> or more makes a text area, as
+before.</li><li>A text the data shows as several lines, or as HTML, stays a text area even when the schema says only <code>z.string()</code>.</li><li>A section's panel lists the fields the section has, plus those the schema fills in (<code>.default(x)</code>, shown with
+their default) or needs (not optional). An optional field the section does not have is not listed; the editor has
+no &quot;Add field&quot; list yet, so it is added in the file. A field emptied while the page is open stays listed until the
+page is opened again.</li></ul>
 <p>Astro's <code>astro:content</code> module only exists inside Astro's own build, so Markstage answers it with a small stand-in
 made from the site's own zod (<code>astro/zod</code>, else <code>zod</code>): <code>defineCollection</code>, <code>z</code>, <code>reference</code> and <code>image</code>. Nothing else
 of <code>astro:content</code> (<code>getCollection</code> and so on) runs while the config is read.</p>
 <h2 id="what-each-zod-type-becomes">What each zod type becomes</h2>
-<div class="table-wrap"><table><thead><tr><th scope="col">In zod</th><th scope="col">In the editor</th></tr></thead><tbody><tr><td><code>z.string()</code></td><td>text; <code>.url()</code> a link, <code>.max(200)</code> or more a text area, <code>z.iso.date()</code> or <code>z.date()</code> a date</td></tr><tr><td><code>z.number()</code>, <code>.int()</code></td><td>number</td></tr><tr><td><code>z.boolean()</code></td><td>checkbox</td></tr><tr><td><code>z.enum([...])</code>, a union of <code>z.literal</code></td><td>a dropdown</td></tr><tr><td><code>z.object({ src, alt })</code>, <code>{ href, text }</code></td><td>an image, a link; any other object is a group of fields</td></tr><tr><td><code>z.array(x)</code></td><td>a list</td></tr><tr><td><code>z.discriminatedUnion('discriminant', [z.object({ discriminant: z.literal('hero'), value: heroSchema }), ...])</code></td><td>the section kinds: &quot;Add section&quot; offers every one, also on a page that has none yet</td></tr><tr><td><code>image()</code> (Astro's helper), <code>reference('authors')</code></td><td>an image picker, a pick from that collection's entries</td></tr><tr><td><code>.optional()</code>, <code>.nullable()</code>, <code>.default(x)</code>, <code>.describe(text)</code></td><td>may be missing, may be null, what a new item starts with, a hint under the field</td></tr><tr><td>anything else (<code>z.record</code>, a flat union, a union of numbers)</td><td>shown as stored, read-only</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">In zod</th><th scope="col">In the editor</th></tr></thead><tbody><tr><td><code>z.string()</code></td><td>text; <code>.url()</code> a link, <code>.max(200)</code> or more a text area, <code>z.iso.date()</code> or <code>z.date()</code> a date</td></tr><tr><td><code>z.number()</code>, <code>.int()</code></td><td>number</td></tr><tr><td><code>z.boolean()</code></td><td>checkbox</td></tr><tr><td><code>z.enum([...])</code>, a union of <code>z.literal</code>, <code>z.nativeEnum</code> of text values</td><td>a dropdown, labelled by <code>labels</code> (below)</td></tr><tr><td><code>z.object({ src, alt })</code>, <code>{ href, text }</code></td><td>an image, a link; any other object is a group of fields</td></tr><tr><td><code>z.array(x)</code></td><td>a list</td></tr><tr><td><code>z.discriminatedUnion('discriminant', [z.object({ discriminant: z.literal('hero'), value: heroSchema }), ...])</code></td><td>the section kinds: &quot;Add section&quot; offers every one, also on a page that has none yet</td></tr><tr><td><code>image()</code> (Astro's helper), <code>reference('authors')</code></td><td>an image picker, a pick from that collection's entries</td></tr><tr><td><code>.optional()</code>, <code>.nullable()</code>, <code>.default(x)</code>, <code>.describe(text)</code></td><td>may be missing, may be null, what a new item starts with, a hint under the field</td></tr><tr><td>anything else (<code>z.record</code>, a flat union, a union of numbers)</td><td>shown as stored, read-only</td></tr><tr><td><code>z.lazy(...)</code>, a getter that returns its own schema</td><td>read a few levels deep, then the kinds come from the data</td></tr></tbody></table></div>
 <ul><li>A section list is read when every option is <code>{ &lt;tag&gt;: z.literal(kind), &lt;key&gt;: schema }</code> with the same one other key,
 stored as <code>{ &quot;discriminant&quot;: &quot;hero&quot;, &quot;value&quot;: {...} }</code>. Options with several flat fields are not a section list; the
 field is shown read-only.</li><li><code>options</code> (next to <code>astro</code>) is as for the Keystatic adapter: <code>rich</code>, <code>multiline</code> and <code>roles</code>, each called with the

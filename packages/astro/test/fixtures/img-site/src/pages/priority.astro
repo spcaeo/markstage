@@ -1,0 +1,16 @@
+---
+// priority={false} keeps a picture out of the count (and lazy); priority takes a place and loads first.
+import Img from '@markstage/astro/Img.astro';
+---
+<html lang="en">
+  <head><title>Priority</title></head>
+  <body>
+    <main>
+      <Img src="/a.jpg" alt="A" priority={false} />
+      <Img src="/b.jpg" alt="B" />
+      <Img src="/c.jpg" alt="C" priority />
+      <Img src="/d.jpg" alt="D" />
+      <Img src="/e.jpg" alt="E" priority />
+    </main>
+  </body>
+</html>

@@ -69,3 +69,21 @@ test('PUT insert: a section the page did not have; a value equal to its zod defa
   assert.deepEqual(saved.sections[1], { discriminant: 'faq', value: { items: [] } });
   assert.equal('tone' in saved, false, 'a value equal to its default is not written');
 });
+
+test('GET schema: the site config’s labels name a choice’s values; a changed config is read again', async () => {
+  const cfgFile = path.join(root, 'markstage.config.mjs');
+  const was = fs.readFileSync(cfgFile, 'utf8');
+  try {
+    const raw = { siteName: 'Test', schema: { astro: true, labels: { tone: { dark: 'Dark background' } } }, collections: [{ id: 'pages', format: 'json', dir: 'src/content/pages' }] };
+    fs.writeFileSync(cfgFile, `export default ${JSON.stringify(raw)};\n`);
+    const later = new Date(Date.now() + 5000);
+    fs.utimesSync(cfgFile, later, later);
+    const { entry } = await (await fetch(`${base}/collections/pages/schema`)).json();
+    assert.deepEqual(entry.fields.tone.options, [
+      { value: 'light', label: 'Light' },
+      { value: 'dark', label: 'Dark background' },
+    ]);
+  } finally {
+    fs.writeFileSync(cfgFile, was);
+  }
+});

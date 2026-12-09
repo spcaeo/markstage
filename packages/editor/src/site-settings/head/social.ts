@@ -21,7 +21,7 @@ export function socialSection(o: { doc: HeadDoc; draft: SocialDraft; edit: boole
   sec.dataset.part = 'social';
   sec.append(h('h3', 'ms-locks__h', 'Social'), ht('p', 'ms-locks__lead', 'What a shared link looks like when a page has no card of its own, and the site’s page language and icons. A page’s own title, description and picture (in its settings) always come first.'));
   const fields = h('div', 'ms-hk__fields');
-  const add = (key: keyof SocialDraft, word: string, path: string, opts: { mono?: boolean } = {}) => {
+  const add = (key: Exclude<keyof SocialDraft, 'iconUrls'>, word: string, path: string, opts: { mono?: boolean } = {}) => {
     const w = words[word] ?? { label: word, hint: '', example: '' };
     const f = textField({
       label: w.label,

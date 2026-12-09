@@ -202,5 +202,8 @@ prose: fields.object({
 }),
 ```
 
+With `schema: { astro: true }` a section's panel shows the fields the section has, a choice as a dropdown with the
+labels of `schema.labels` (docs/API-SCHEMA.md "Labels for a choice" and "What a section's panel shows").
+
 Then draw it with `Prose.astro` where your page draws its sections. The same goes for a `list` kind with the filter
 fields above.

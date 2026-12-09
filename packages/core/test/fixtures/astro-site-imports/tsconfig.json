@@ -1,0 +1,10 @@
+// A tsconfig the way an Astro site writes it: comments, trailing commas, and an alias for src/.
+{
+  "extends": "astro/tsconfigs/strict",
+  /* the alias the schemas use */
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": { "@/*": ["src/*"] },
+  },
+  "include": [".astro/types.d.ts", "**/*"],
+}

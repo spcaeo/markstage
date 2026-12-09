@@ -9,7 +9,7 @@ const KEYS = ['file', 'pages', 'nginx', 'locales', 'timeoutSeconds'];
  * The built-in store's settings: {file, absFile, pages, nginx, locales}, or null when `redirects` is not the built-in kind.
  *   file     the store, inside the project (default src/site/redirects.json)
  *   pages    write a small redirect page at each old path, for a static host that reads no redirect file (default true)
- *   nginx    write redirects.nginx, two maps for a site served by nginx (default false)
+ *   nginx    write redirects.nginx, the maps a site served by nginx includes (default false)
  *   locales  codes of the copies (as in `locales`) whose pages are the root's pages again under a prefix: a redirect of the
  *            root copy is written for each of them too (default none)
  */

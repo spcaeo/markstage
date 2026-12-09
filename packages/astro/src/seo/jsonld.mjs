@@ -17,10 +17,10 @@ export function websiteNode({ homeUrl, name, lang, siteUrl }) {
   return clean({ '@type': 'WebSite', '@id': `${homeUrl}#website`, url: homeUrl, name, inLanguage: lang, publisher: { '@id': orgId(siteUrl) } });
 }
 
-/** The page itself. `image` is {url, width?, height?}. */
-export function webPageNode({ url, homeUrl, name, description, lang, image, published, modified, breadcrumb, siteUrl }) {
+/** The page itself. `image` is {url, width?, height?}; `type` a kind of page (PAGE_TYPES), WebPage by default. */
+export function webPageNode({ url, homeUrl, name, description, lang, image, published, modified, breadcrumb, siteUrl, type }) {
   return clean({
-    '@type': 'WebPage',
+    '@type': type ?? 'WebPage',
     '@id': `${url}#webpage`,
     url,
     name,

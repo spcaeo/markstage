@@ -14,7 +14,7 @@ import path from 'node:path';
 import { alternates as localeAlternates, emitsHreflang, localeOfPath, localePath } from '@markstage/core';
 import { personJsonLd } from '@markstage/core/authors';
 import { readHead } from '@markstage/core/head';
-import { ARTICLE_TYPES, isoDate, resolveSchema, valueAt } from '@markstage/core/seo-schema';
+import { ARTICLE_TYPES, PAGE_TYPES, isoDate, resolveSchema, schemaTypeOf, valueAt } from '@markstage/core/seo-schema';
 import fs from 'node:fs';
 import { CONFIG_KEY } from '../authors.mjs';
 import { readAuthor } from '../authors-files.mjs';
@@ -107,7 +107,7 @@ export function headFor(cfg, props = {}) {
   const published = first(props.published, at(c?.fields?.published), mapped('datePublished'), at(c?.fields?.date));
   const modified = first(props.modified, at(c?.fields?.modified), mapped('dateModified'));
   const tags = first(props.tags, at(c?.fields?.tags));
-  const type = props.type ?? (c?.schema && ARTICLE_TYPES.includes(c.schema.type) ? 'article' : 'website');
+  const type = props.type ?? (c?.schema && ARTICLE_TYPES.includes(schemaTypeOf(c.schema, data, pagePath)) ? 'article' : 'website');
 
   // languages: the copy this path is in, and the other copies of this page
   const locales = cfg.locales;
@@ -147,6 +147,10 @@ export function headFor(cfg, props = {}) {
   const offKey = props.structuredDataKey ?? cfg.head?.structuredDataKey;
   // an MDX entry's FAQ components, when the collection names them (`faq`): one FAQPage from the items in its MDX
   const faq = mdxFaqNode(c, entry, { url: schemaUrl, offKey });
+  // <Head webPageType>: the kind of page the #webpage node is; it wins over a collection schema's page type
+  const webPageType = props.webPageType;
+  if (webPageType !== undefined && !PAGE_TYPES.includes(webPageType)) throw new Error(`markstage: <Head> webPageType ${JSON.stringify(String(webPageType))} is not a kind of page. Use one of ${PAGE_TYPES.join(', ')}.`);
+  if (webPageType && node && PAGE_TYPES.includes(node['@type'])) node['@type'] = webPageType;
   const nodes = [...people, ...(node ? [node] : []), ...sectionNodes(sections, { url: schemaUrl, rules: props.sectionRules, absolute, offKey }), ...(faq ? [faq] : [])];
   // the breadcrumbs, first one found: the `trail` prop, the page's own field, the collection's rule (trail.mjs)
   const trail = props.trail ?? trailFor(cfg, c?.breadcrumbs, { data, name: str(first(at(c?.fields?.title), title)), path: pagePath, basePath, locale: here }) ?? [];
@@ -166,6 +170,7 @@ export function headFor(cfg, props = {}) {
     nodes,
     jsonLd: props.jsonLd ?? [],
     titleTemplate: props.titleTemplate,
+    webPageType,
   });
 }
 

@@ -4,6 +4,51 @@ What changed in each Markstage release, in plain words. The newest is first. Ver
 [semantic versioning](https://semver.org); while Markstage is 0.x, a minor version may change how things work.
 docs/RELEASES.md says how a release is made.
 
+## 0.10.0 (9 December 2026)
+
+### Added
+
+- Icon links as site paths: `"iconUrls": "relative"` in the `social` part of the head settings writes the favicon and
+  the phone home-screen icon as `/favicon.svg` instead of a full address, so a preview or staging host serves its own
+  icons. The default is as before. The canonical, `og:image` and the structured data stay absolute
+  (docs/HEAD-KIT.md "Social").
+- A type for one entry: the `schema` mapping takes `typeField: 'schemaType'`, the name of a field whose value is that
+  entry's own type. One page of a JSON pages collection can be an Article while the rest stay WebPages. An Article
+  chosen this way gets what a collection-wide Article gets (headline from the page, publisher, author,
+  `mainEntityOfPage` as `{"@id": "<url>#webpage"}`, `og:type` `article`). Only types the mapping knows are taken; any
+  other stops the build with the page's address and the list (docs/HEAD-KIT.md "Structured data from the fields").
+- Pictures that load first: `images: { eager: N }` in markstage.config makes the first N pictures of a page, drawn with the
+  new `Img` component (`@markstage/astro/Img.astro`), load early (`loading="eager"`, and the first also
+  `fetchpriority="high"`); every other picture stays lazy. One picture can say `priority` (or `priority={false}`), and a
+  site's own picture component can call `pictureAttrs()` from `@markstage/astro/img`. Add a yes/no key next to an image
+  field's `src` and `alt` and it is a checkbox in the editor. `astro dev` and the build draw the same attributes, so the
+  canvas matches the built page (docs/CONFIG.md "Pictures that load first").
+
+- **The kind of page.** `<Head webPageType="ContactPage">` makes the page's own `#webpage` node a ContactPage (or
+  AboutPage, CollectionPage, ItemPage, ProfilePage). A collection's `schema` with a page type, or one entry's
+  `typeField`, now sets that same node, never a second page node beside it (docs/HEAD-KIT.md "The kind of page").
+- Labels for a choice read from the site's Astro schema: `schema: { astro: true, labels: { spacing: { normal:
+  'Normal', wide: 'Wide' } } }`, by the field's name. Without a label, the dropdown shows the value as words
+  (`extra-wide` is "Extra wide") instead of the raw value (docs/API-SCHEMA.md "Labels for a choice").
+- The site's Astro content config may import its schemas the way its own build does: without `.ts`, a folder's
+  `index.ts`, a `.js` that is a `.ts` file, and the `@/` aliases of its `tsconfig.json`. A TypeScript `enum` for
+  `z.nativeEnum` is read too.
+
+### Fixed
+
+- The nginx redirects file now loads. The suggested server-block line, `return $ms_redirect_code $ms_redirect_to;`, was
+  refused by nginx ("invalid return code": the status must be written out), so nginx would not start or reload with it.
+  The file now holds one map per status (`$ms_redirect_301`, `$ms_redirect_302` and so on), and docs/REDIRECTS.md gives
+  five fixed lines, one `return` per status. A test loads the file into a real nginx and checks each rule's answer.
+  Sites on nginx: replace the old line with the five new ones.
+
+- A recursive Astro schema (a menu that holds menus, `z.lazy`) no longer stops the server from starting. It is read a
+  few levels deep, and below that the editor takes the field kinds from the data.
+- With `schema: { astro: true }`, a section's panel lists only the fields the section has, plus those the schema
+  fills in or needs, instead of every field of the schema. An optional field the section does not have is left out.
+- With `schema: { astro: true }`, a text that is several lines or HTML in the file stays a text area (or a rich box),
+  instead of becoming a one-line box because the schema says only `z.string()`.
+
 ## 0.9.1 (9 December 2026)
 
 ### Fixed

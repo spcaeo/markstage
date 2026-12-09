@@ -1,8 +1,9 @@
 // A JSON page whose field types come from the site's own Astro schema (site config `schema: {astro: true}`), in a real
 // browser at 1440 against a real server: "Add section" offers every section kind of the schema although the page has
 // only a hero; a choice (`z.enum`) is a dropdown with no "(none)", showing its default while the file says nothing,
-// and picking the other value writes it; picking the default again takes the key out of the file. The browser opened
-// here is closed in `after`.
+// and picking the other value writes it; picking the default again takes the key out of the file. A section's choice
+// shows the site's labels (`schema.labels`), a multi-line text stays a text area, an optional field the file does not
+// have is not listed, and a save writes only the one change. The browser opened here is closed in `after`.
 //
 //   npm run test:e2e -w packages/server        (part of `npm test`; e2e/run.mjs)
 //
@@ -32,6 +33,7 @@ const pages = defineCollection({
       z.object({ discriminant: z.literal('hero'), value: z.object({ heading: z.string(), tone: z.enum(['light', 'dark']).default('light') }) }),
       z.object({ discriminant: z.literal('faq'), value: z.object({ heading: z.string(), items: z.array(z.object({ q: z.string(), a: z.string() })).default([]) }) }),
       z.object({ discriminant: z.literal('cta'), value: z.object({ heading: z.string() }) }),
+      z.object({ discriminant: z.literal('band'), value: z.object({ heading: z.string(), lead: z.string().optional(), note: z.string().optional(), spacing: z.enum(['normal', 'extra-wide']).default('normal') }) }),
     ])),
   }),
 });
@@ -42,9 +44,11 @@ const SITE_CONFIG = `export default {
     { id: 'posts', label: 'Posts', format: 'md', dir: 'src/content/blog', hasStatus: true, url: '/blog/{id}/' },
     { id: 'pages', label: 'Pages', format: 'json', dir: 'src/content/pages', fields: { url: 'uri' } },
   ],
-  schema: { astro: true },
+  schema: { astro: true, labels: { spacing: { normal: 'Normal width' } } },
 };
 `;
+// a band section: a multi-line lead the schema calls plain text, no note (optional), no spacing (its default)
+const ABOUT = `${JSON.stringify({ title: 'About', uri: '/about/', sections: [{ discriminant: 'band', value: { heading: 'About us', lead: 'First line\nSecond line' } }] }, null, 2)}\n`;
 const PAGE = '{\n  "title": "Home",\n  "uri": "/home/",\n  "sections": [\n    {\n      "discriminant": "hero",\n      "value": {\n        "heading": "Welcome"\n      }\n    }\n  ]\n}\n';
 
 // stands in for `astro dev`: each section's heading marked as the astro integration marks it
@@ -68,6 +72,7 @@ describe('a JSON page with the types of the site’s Astro schema', { skip, time
   const pass = () => `t-${crypto.randomBytes(12).toString('base64url')}`;
   const file = () => path.join(fx.site, 'src/content/pages/home.json');
   const saved = () => JSON.parse(fs.readFileSync(file(), 'utf8'));
+  const aboutFile = () => path.join(fx.site, 'src/content/pages/about.json');
   const panel = () => page.locator('.msp-panel');
   const frame = () => page.frameLocator('.msp-frame');
 
@@ -77,13 +82,14 @@ describe('a JSON page with the types of the site’s Astro schema', { skip, time
     fs.writeFileSync(path.join(fx.site, 'src/content.config.mjs'), CONTENT_CONFIG);
     fs.writeFileSync(path.join(fx.site, 'markstage.config.mjs'), SITE_CONFIG);
     fs.writeFileSync(file(), PAGE);
+    fs.writeFileSync(aboutFile(), ABOUT);
     // the site's own zod, found the way a real site finds it (astro/zod); only that package is linked, so nothing the
     // server writes into the site's node_modules reaches the repo's
     fs.mkdirSync(path.join(fx.site, 'node_modules'));
     fs.symlinkSync(path.join(MODULES, 'astro'), path.join(fx.site, 'node_modules/astro'));
     fs.mkdirSync(path.join(fx.site, '.git/info'), { recursive: true });
     fs.appendFileSync(path.join(fx.site, '.git/info/exclude'), 'node_modules\nmarkstage.config.mjs\nsrc/content.config.mjs\n');
-    fx.git('add', 'src/content/pages/home.json');
+    fx.git('add', 'src/content/pages/home.json', 'src/content/pages/about.json');
     fx.git('commit', '-q', '-m', 'A page');
     const editorDir = await buildEditor(path.join(fx.run, 'editor'), {
       api: '/markstage/api/',
@@ -117,14 +123,14 @@ describe('a JSON page with the types of the site’s Astro schema', { skip, time
     await app?.close();
   });
 
-  async function open() {
+  async function open(id = 'home') {
     await ctx.clearCookies();
     await blank(page);
-    await page.goto(`${BASE}/markstage/#/sign-in?next=${encodeURIComponent('#/p/pages/home?sec=0')}`);
+    await page.goto(`${BASE}/markstage/#/sign-in?next=${encodeURIComponent(`#/p/pages/${id}?sec=0`)}`);
     await page.getByLabel('Email').fill(owner.email);
     await page.getByLabel('Password', { exact: true }).fill(owner.password);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await page.waitForURL((u) => u.hash.startsWith('#/p/pages/home'));
+    await page.waitForURL((u) => u.hash.startsWith(`#/p/pages/${id}`));
     await frame().locator('[data-ms-section="0"] h2').waitFor();
     await page.waitForFunction(() => document.querySelector('.msp-frame')?.contentWindow && document.querySelector('.ms-status')?.dataset.status !== 'loading');
   }
@@ -133,7 +139,7 @@ describe('a JSON page with the types of the site’s Astro schema', { skip, time
     await open();
     await page.locator('.msp-outline__add').click();
     const kinds = await page.locator('.msp-picker__kind').evaluateAll((els) => els.map((e) => e.dataset.kind));
-    assert.deepEqual(kinds.sort(), ['cta', 'faq', 'hero']);
+    assert.deepEqual(kinds.sort(), ['band', 'cta', 'faq', 'hero']);
     await page.keyboard.press('Escape');
   });
 
@@ -156,5 +162,31 @@ describe('a JSON page with the types of the site’s Astro schema', { skip, time
     await page.locator('.ms-status[data-status="saved"]').waitFor();
     assert.equal('tone' in saved().sections[0].value, false, 'a value equal to its default is not written');
     assert.deepEqual(Object.keys(saved().sections[0].value), ['heading']);
+  });
+
+  test('a section’s choice has the site’s labels; a multi-line text stays a text area; an absent optional field is not listed; a save writes only that change', async () => {
+    await open('about');
+    const select = panel().locator('[data-path="sections.0.value.spacing"] select');
+    await select.waitFor();
+    const options = await select.locator('option').evaluateAll((els) => els.map((e) => [e.value, e.textContent]));
+    assert.deepEqual(options, [
+      ['normal', 'Normal width'],
+      ['extra-wide', 'Extra wide'],
+    ], 'a label from the config; without one, the value as words');
+    assert.equal(await select.inputValue(), 'normal', 'the file says nothing: the default shows');
+    const lead = panel().locator('[data-path="sections.0.value.lead"] textarea');
+    assert.equal(await lead.count(), 1, 'the schema says plain text, the data is two lines: a text area');
+    assert.equal(await lead.inputValue(), 'First line\nSecond line');
+    assert.equal(await panel().locator('[data-path="sections.0.value.heading"]').count(), 1);
+    assert.equal(await panel().locator('[data-path="sections.0.value.note"]').count(), 0, 'an optional field the file does not have is not listed');
+    await select.selectOption('extra-wide');
+    await page.locator('.ms-status[data-status="dirty"]').waitFor();
+    await page.locator('.msp-outline').click({ position: { x: 4, y: 4 } });
+    await page.keyboard.press('ControlOrMeta+s');
+    await page.locator('.ms-status[data-status="saved"]').waitFor();
+    const want = JSON.parse(ABOUT);
+    want.sections[0].value.spacing = 'extra-wide';
+    assert.deepEqual(JSON.parse(fs.readFileSync(aboutFile(), 'utf8')), want, 'only the choice was written');
+    assert.equal(fs.readFileSync(aboutFile(), 'utf8').replace(/,\n\s*"spacing": "extra-wide"/, ''), ABOUT, 'nothing else in the file moved');
   });
 });

@@ -120,4 +120,28 @@ describe('schema.astro misuse', () => {
     fs.writeFileSync(path.join(gone.site, 'markstage.config.mjs'), SITE_CONFIG.replace('astro: true', "astro: './src/nothing.ts'"));
     await assert.rejects(startServer(gone, { overrides: { collections: [] } }), /schema\.astro: \.\/src\/nothing\.ts is not a file in the site repo/);
   });
+
+  test('labels that are not { field: { value: label } } are refused at start', async () => {
+    const fx = siteWithAstroSchema();
+    fs.writeFileSync(path.join(fx.site, 'markstage.config.mjs'), SITE_CONFIG.replace('{ astro: true }', "{ astro: true, labels: { tone: ['Light'] } }"));
+    await assert.rejects(startServer(fx, { overrides: { collections: [] } }), /schema\.labels must name each field/);
+  });
+});
+
+describe('schema.labels', () => {
+  test('a choice shows the site’s labels, and its value as words where the site gives none', async () => {
+    const fx = siteWithAstroSchema();
+    fs.writeFileSync(path.join(fx.site, 'markstage.config.mjs'), SITE_CONFIG.replace('{ astro: true }', "{ astro: true, labels: { tone: { dark: 'Dark background' } } }"));
+    const srv = await startServer(fx, { overrides: { collections: [] }, core: await loadCore() });
+    try {
+      const ed = await as(srv, 'editor');
+      const tone = (await ed.get('/collections/pages/schema')).json.entry.fields.sections.item.values.hero.fields.tone;
+      assert.deepEqual(tone.options, [
+        { value: 'light', label: 'Light' },
+        { value: 'dark', label: 'Dark background' },
+      ]);
+    } finally {
+      srv.close();
+    }
+  });
 });

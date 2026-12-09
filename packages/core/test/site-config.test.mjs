@@ -89,6 +89,16 @@ test('editor.images: widths (first writes no class), captions, decorative class;
   assert.throws(() => normalizeConfig({ ...base, editor: { images: { widths: [{ id: 'a' }, { id: 'a', class: 'b' }] } } }, '/tmp/x'), /unique/);
 });
 
+test('images.eager: how many pictures of a page load early; none by default; mistakes refused', () => {
+  const base = { siteName: 'T', collections: [] };
+  assert.deepEqual(normalizeConfig(base, '/tmp/x').images, { eager: 0 });
+  assert.deepEqual(normalizeConfig({ ...base, images: { eager: 2 } }, '/tmp/x').images, { eager: 2 });
+  assert.deepEqual(normalizeConfig({ ...base, images: {} }, '/tmp/x').images, { eager: 0 });
+  for (const eager of [-1, 1.5, '2', 21, null]) assert.throws(() => normalizeConfig({ ...base, images: { eager } }, '/tmp/x'), /images\.eager must be a whole number from 0 to 20/);
+  assert.throws(() => normalizeConfig({ ...base, images: { eagr: 1 } }, '/tmp/x'), /images\.eagr is not a setting/);
+  assert.throws(() => normalizeConfig({ ...base, images: 2 }, '/tmp/x'), /images must be an object/);
+});
+
 test('themes: a dark scheme switched by an attribute or a class reaches the client; mistakes refused', async () => {
   const { clientConfig } = await import('@markstage/core/site-config');
   const base = { siteName: 'T', collections: [] };

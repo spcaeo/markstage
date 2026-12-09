@@ -1,9 +1,9 @@
 // What the build writes from the redirects store (docs/REDIRECTS.md "What the build writes"), as plain text:
 //   _redirects        the host's own, fast kind (Netlify and Cloudflare Pages read it; other hosts ignore it)
-//   redirects.nginx   two nginx maps a server block uses (`return $ms_redirect_code $ms_redirect_to;`), for a site on nginx
+//   redirects.nginx   nginx maps a server block uses (NGINX_SERVER_LINES: one literal `return` per status), for a site on nginx
 //   a page per path   a small HTML page with a refresh and a canonical link, for a static host that reads neither
 // Rules come from buildRules (redirects-store.mjs): chains already followed, loops already left out. Pure.
-import { idOf, isIdFrom } from './redirects-store.mjs';
+import { STATUSES, idOf, isIdFrom } from './redirects-store.mjs';
 
 const hasFile = (p) => /\.[a-z0-9]{1,8}$/i.test(p.split('/').pop() ?? '');
 /** An old path as the files write it: a page-like path in both forms ("/old/" and "/old"), a file's path as it is. */
@@ -30,23 +30,35 @@ const quote = (s, { target = false } = {}) => `"${(target ? String(s).replace(/[
 const reEscape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * The nginx maps, keyed on the whole request (`$request_uri`): `$ms_redirect_to` is the new address ("" when there is
- * none) and `$ms_redirect_code` its status (301 unless the rule says another). A path matches with or without its
- * trailing slash and with any query string; an old id such as /?p=123 matches exactly. Include the file inside `http {}`
- * and put this in the server block (docs/REDIRECTS.md): `if ($ms_redirect_to) { return $ms_redirect_code $ms_redirect_to; }`
+ * The lines for the site's `server {}` block, as docs/REDIRECTS.md shows them: one per status a rule can have. nginx
+ * takes only a literal status in `return` (a `return $code $to;` line stops nginx from starting), so each status has its
+ * own map, and a request matches at most one of them.
+ */
+export const NGINX_SERVER_LINES = STATUSES.map((s) => `if ($ms_redirect_${s}) { return ${s} $ms_redirect_${s}; }`).join('\n');
+
+/**
+ * The nginx maps, keyed on the whole request (`$request_uri`). `$ms_redirect_<status>` (301, 302, 303, 307, 308) is the
+ * new address of a rule with that status, "" otherwise; every status has its map, so the server-block lines never change
+ * when the rules do. `$ms_redirect_to` is the new address whatever its status, for a site that writes its own `return`.
+ * A path matches with or without its trailing slash and with any query string; an old id such as /?p=123 matches
+ * exactly. Include the file inside `http {}` and put NGINX_SERVER_LINES in the server block (docs/REDIRECTS.md).
  */
 export function nginxText(rules) {
   const rows = rules.map((r) => {
     const page = !isIdFrom(r.from) && !hasFile(r.from) && r.from !== '/';
     const key = isIdFrom(r.from) ? `~^${reEscape(r.from)}$` : `~^${reEscape(page ? r.from.replace(/\/+$/, '') : r.from)}${page ? '/?' : ''}(\\?.*)?$`;
-    return [key, r.to, r.status];
+    return [key, r.to, r.status ?? 301];
   });
-  const block = (name, fallback, line) => `map $request_uri ${name} {\n  default ${fallback};\n${rows.map(line).filter(Boolean).join('\n')}\n}\n`;
+  const block = (name, only) => {
+    const lines = rows.filter(([, , status]) => only === undefined || status === only).map(([k, to]) => `  ${quote(k)} ${quote(to, { target: true })};`);
+    return `map $request_uri ${name} {\n  default "";\n${lines.map((l) => `${l}\n`).join('')}}\n`;
+  };
   return [
     '# Written by Markstage from src/site/redirects.json: do not edit by hand.',
-    '# Include this file inside http {}; docs/REDIRECTS.md shows the line for the server block.',
-    block('$ms_redirect_to', '""', ([k, to]) => `  ${quote(k)} ${quote(to, { target: true })};`),
-    block('$ms_redirect_code', '301', ([k, , status]) => (status === 301 ? '' : `  ${quote(k)} ${status};`)),
+    '# Include this file inside http {}; put these lines in the site\'s server {} (docs/REDIRECTS.md):',
+    ...NGINX_SERVER_LINES.split('\n').map((l) => `#   ${l}`),
+    block('$ms_redirect_to'),
+    ...STATUSES.map((s) => block(`$ms_redirect_${s}`, s)),
   ].join('\n');
 }
 

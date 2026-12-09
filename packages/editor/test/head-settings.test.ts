@@ -51,6 +51,8 @@ test('the Social draft writes only what is set, and nothing at all when it is em
   assert.deepEqual(socialRaw({ ...empty, image: '/share.png', imageAlt: ' The logo on lime ' }), { image: '/share.png', imageAlt: 'The logo on lime' });
   assert.deepEqual(socialRaw({ ...empty, twitterSite: 'exampleco' }), { twitterSite: '@exampleco' }, 'the handle gets its @');
   assert.deepEqual(socialRaw({ ...empty, twitterSite: '@exampleco' }), { twitterSite: '@exampleco' });
+  assert.deepEqual(socialRaw({ ...empty, iconUrls: 'relative' }), { iconUrls: 'relative' }, 'iconUrls set in the file survives a save');
+  assert.equal(socialRaw({ ...empty, iconUrls: 'absolute' }), null, 'the default is not written');
 });
 
 test('the Organization draft writes only what is set; the year is a number, the lists are one per line', async () => {

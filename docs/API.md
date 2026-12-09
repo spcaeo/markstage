@@ -101,8 +101,9 @@ schema may not list them; a site that edits these files in Keystatic too should 
 (`fields.ignored()`), or a Keystatic save drops them.
 
 **Field schema from Astro's own zod schemas.** Without Keystatic, `schema: { astro: true }` reads the zod schemas of the
-site's `src/content.config.ts`: a dropdown for an enum, every section kind in "Add section", defaults, and
-`markstage-server validate`, a free check of the entries. docs/API-SCHEMA.md.
+site's `src/content.config.ts`: a dropdown for an enum (labelled by `schema.labels`, else the value as words), every
+section kind in "Add section", defaults, and `markstage-server validate`, a free check of the entries.
+docs/API-SCHEMA.md.
 
 `GET collections/:c/schema` → `{entry: Field}` (core's schema descriptor: `{type: 'object', fields}`, with
 `array`, `conditional`, `text`, `select`, `image`, `relationship`… fields). `{entry: null}` when the

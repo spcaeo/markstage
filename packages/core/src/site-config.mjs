@@ -344,6 +344,19 @@ function headOf(raw, root, fail) {
   return { file, absFile: path.resolve(root, file), main, transform: raw.transform ? path.resolve(root, raw.transform) : null, structuredDataKey };
 }
 
+// `images` (not `editor.images`, which is how the editor writes pictures in text): how the site's pictures load. `eager` is
+// how many pictures of a page, counting from the top, load early (loading="eager"; the first also fetchpriority="high"),
+// for the Img component and `pictureAttrs` of @markstage/astro (docs/CONFIG.md "Pictures that load first").
+const EAGER_MAX = 20;
+function pictureLoadingOf(raw) {
+  if (raw === undefined || raw === null) return { eager: 0 };
+  if (typeof raw !== 'object' || Array.isArray(raw)) fail('images must be an object such as {eager: 1}.');
+  for (const k of Object.keys(raw)) if (k !== 'eager') fail(`images.${k} is not a setting here (eager).`);
+  const eager = raw.eager === undefined ? 0 : raw.eager;
+  if (!Number.isInteger(eager) || eager < 0 || eager > EAGER_MAX) fail(`images.eager must be a whole number from 0 to ${EAGER_MAX}: how many pictures at the top of a page load early.`);
+  return { eager };
+}
+
 function goLiveOf(v) {
   if (v === undefined || v === null) return GO_LIVE;
   if (typeof v !== 'string' || !v.trim() || v.length > 300) fail('editor.goLive must be one sentence (at most 300 characters) on how a change goes live.');
@@ -473,6 +486,8 @@ export function normalizeConfig(raw, root, { site = null } = {}) {
     topics: topics && { ...topics, absDir: path.resolve(root, topics.dir) },
     editButton: editButtonOf(raw.editButton, fail),
     head: headOf(raw.head, root, fail),
+    // how the site's pictures load (the Img component): the first `eager` of a page load early
+    images: pictureLoadingOf(raw.images),
     // author files and the author page (authors.mjs); null when the site keeps none
     authors: authors && { ...authors, absDir: path.resolve(root, authors.dir) },
     // read by the server, which checks them itself (docs/API.md: schema for JSON entries, redirects on a move)

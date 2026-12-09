@@ -1,0 +1,13 @@
+---
+// Four sections, each with one picture: with images.eager 2 the first two load early, the first of them first.
+import Img from '@markstage/astro/Img.astro';
+const sections = [1, 2, 3, 4];
+---
+<html lang="en">
+  <head><title>Home</title></head>
+  <body>
+    <main>
+      {sections.map((n) => <section><Img src={`/p${n}.jpg`} alt={`Picture ${n}`} width="800" height="400" class="pic" /></section>)}
+    </main>
+  </body>
+</html>

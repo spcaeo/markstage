@@ -114,10 +114,17 @@ async function astroSchemaOf(cfg, c, schema, HttpError) {
   if (asked !== true && (typeof asked !== 'string' || !asked)) throw new HttpError(500, 'config', 'schema.astro must be true (src/content.config.ts) or the path of the content config, e.g. "./src/content.config.ts".');
   const file = asked === true ? zod.findAstroConfig(cfg.root) : path.resolve(cfg.root, asked);
   if (!file || !file.startsWith(cfg.root + path.sep) || !fs.existsSync(file)) throw new HttpError(500, 'config', `schema.astro: ${asked === true ? 'src/content.config.ts' : asked} is not a file in the project.`);
-  const key = `${file}:${fs.statSync(file).mtimeMs}`;
+  let options;
+  try {
+    options = zod.astroOptions(schema);
+  } catch (e) {
+    throw new HttpError(500, 'config', e.message);
+  }
+  // the labels are part of what is described: a changed site config reads the schema again
+  const key = `${file}:${fs.statSync(file).mtimeMs}:${JSON.stringify(schema.labels ?? null)}`;
   if (!astroCache.has(key)) {
     astroCache.clear();
-    astroCache.set(key, zod.loadAstroContent(file, schema.options ?? {}));
+    astroCache.set(key, zod.loadAstroContent(file, options));
   }
   let content;
   try {

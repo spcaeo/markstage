@@ -171,8 +171,9 @@ non-Keystatic file. Keys the server owns (<code>draft</code>, <code>publishAt</c
 schema may not list them; a site that edits these files in Keystatic too should add them to its schema
 (<code>fields.ignored()</code>), or a Keystatic save drops them.</p>
 <p><strong>Field schema from Astro's own zod schemas.</strong> Without Keystatic, <code>schema: { astro: true }</code> reads the zod schemas of the
-site's <code>src/content.config.ts</code>: a dropdown for an enum, every section kind in &quot;Add section&quot;, defaults, and
-<code>markstage-server validate</code>, a free check of the entries. docs/API-SCHEMA.md.</p>
+site's <code>src/content.config.ts</code>: a dropdown for an enum (labelled by <code>schema.labels</code>, else the value as words), every
+section kind in &quot;Add section&quot;, defaults, and <code>markstage-server validate</code>, a free check of the entries.
+docs/API-SCHEMA.md.</p>
 <p><code>GET collections/:c/schema</code> → <code>{entry: Field}</code> (core's schema descriptor: <code>{type: 'object', fields}</code>, with
 <code>array</code>, <code>conditional</code>, <code>text</code>, <code>select</code>, <code>image</code>, <code>relationship</code>… fields). <code>{entry: null}</code> when the
 collection has none (an answer, so the editor's call is not a 404 in the browser console).</p>

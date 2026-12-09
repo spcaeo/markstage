@@ -28,7 +28,8 @@ export type Field = (
     }
   | { type: 'slug'; label?: string; description?: string; stored?: boolean }
   | { type: 'content' | 'ignored'; label?: string; description?: string }
-  | { type: 'custom'; label?: string; description?: string; default?: unknown }
+  /** `recursive`: where a recursive schema was cut (adapters/zod.mjs); the editor reads that part's kinds from the data */
+  | { type: 'custom'; label?: string; description?: string; default?: unknown; recursive?: boolean }
 ) &
   FieldFlags;
 

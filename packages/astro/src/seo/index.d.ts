@@ -41,6 +41,8 @@ export interface HeadProps {
   structuredDataKey?: string;
   jsonLd?: object[];
   titleTemplate?: string;
+  /** the kind of page the #webpage node is (ContactPage, AboutPage…); WebPage by default; wins over a collection schema's page type */
+  webPageType?: 'WebPage' | 'AboutPage' | 'CollectionPage' | 'ContactPage' | 'ItemPage' | 'ProfilePage';
 }
 
 /** The head settings (`social`, `organization`) of the site, read from its settings file. */

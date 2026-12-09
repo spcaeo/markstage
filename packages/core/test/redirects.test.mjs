@@ -40,12 +40,15 @@ test('_redirects: both slash forms, a file as it is, an old id with its query, t
   assert.equal(netlifyText([]), '');
 });
 
-test('nginx: the new address and the status are two maps keyed on the whole request; a path matches with any query', () => {
+test('nginx: one map per status keyed on the whole request, and one for the address whatever its status; a path matches with any query', () => {
   const text = nginxText([{ from: '/old/', to: '/new/$x', status: 301 }, { from: '/guide.html', to: 'https://other.example/?a=1', status: 302 }, { from: '/?p=12', to: '/n/', status: 301 }]);
   assert.match(text, /map \$request_uri \$ms_redirect_to \{\n  default "";\n  "~\^\/old\/\?\(\\\\\?\.\*\)\?\$" "\/new\/%24x";/);
   assert.match(text, /"~\^\/guide\\\\\.html\(\\\\\?\.\*\)\?\$" "https:\/\/other\.example\/\?a=1";/);
   assert.match(text, /"~\^\/\\\\\?p=12\$" "\/n\/";/);
-  assert.match(text, /map \$request_uri \$ms_redirect_code \{\n  default 301;\n  "~\^\/guide\\\\\.html\(\\\\\?\.\*\)\?\$" 302;\n\}/);
+  assert.match(text, /map \$request_uri \$ms_redirect_302 \{\n  default "";\n  "~\^\/guide\\\\\.html\(\\\\\?\.\*\)\?\$" "https:\/\/other\.example\/\?a=1";\n\}/);
+  assert.match(text, /map \$request_uri \$ms_redirect_301 \{\n  default "";\n  "~\^\/old\/\?\(\\\\\?\.\*\)\?\$" "\/new\/%24x";\n  "~\^\/\\\\\?p=12\$" "\/n\/";\n\}/);
+  assert.match(text, /map \$request_uri \$ms_redirect_308 \{\n  default "";\n\}/);
+  assert.doesNotMatch(text, /ms_redirect_code/);
 });
 
 test('a refresh page names the new address three ways; its file is the old path’s folder, never for an id, a file or the home page', () => {

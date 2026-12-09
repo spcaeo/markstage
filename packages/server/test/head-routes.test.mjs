@@ -68,7 +68,7 @@ describe('Head settings API', () => {
     assert.equal(new RegExp(gtm.pattern).test('GTM-ABC1234'), true, 'the pattern travels as source, so the editor checks as the build does');
     assert.equal(new RegExp(gtm.pattern).test('UA-1234'), false);
     assert.deepEqual(g.json.gtmLoads, ['first-interaction', 'at-once']);
-    assert.deepEqual(g.json.head.social, { siteName: '', locale: '', twitterCard: 'summary_large_image', twitterSite: '', image: '', imageAlt: '', icons: { favicon: '', appleTouchIcon: '' } });
+    assert.deepEqual(g.json.head.social, { siteName: '', locale: '', twitterCard: 'summary_large_image', twitterSite: '', image: '', imageAlt: '', icons: { favicon: '', appleTouchIcon: '' }, iconUrls: 'absolute' });
     assert.deepEqual(g.json.social.cards, ['summary_large_image', 'summary']);
     assert.deepEqual(g.json.head.sitemap, { enabled: false, images: false });
     assert.deepEqual(g.json.head.robots, { enabled: false, blockAi: [], disallow: [] });

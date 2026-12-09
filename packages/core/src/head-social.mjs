@@ -10,9 +10,12 @@ export const SOCIAL_DEFAULTS = Object.freeze({
   image: '',
   imageAlt: '',
   icons: Object.freeze({ favicon: '', appleTouchIcon: '' }),
+  iconUrls: 'absolute',
 });
 
 export const TWITTER_CARDS = Object.freeze(['summary_large_image', 'summary']);
+/** How the icon links are written: a full address (the default) or a site path (right on a preview or staging host). */
+export const ICON_URLS = Object.freeze(['absolute', 'relative']);
 
 /** The social keys with their words for the editor: label, hint and an example. */
 export const SOCIAL_FIELDS = Object.freeze({
@@ -69,6 +72,10 @@ export function readSocial(raw, social, bad) {
   if (handle) {
     if (HANDLE.test(handle)) social.twitterSite = handle.startsWith('@') ? handle : `@${handle}`;
     else bad('social.twitterSite', `“${handle}” is not an X handle such as @exampleco (letters, digits and _, at most 15).`);
+  }
+  if (raw.iconUrls !== undefined) {
+    if (ICON_URLS.includes(raw.iconUrls)) social.iconUrls = raw.iconUrls;
+    else bad('social.iconUrls', `iconUrls is absolute or relative (relative writes the icon links as site paths, so a preview or staging host serves its own icons).`);
   }
   const address = (value, path, label) => {
     if (typeof value === 'string' && !value.trim()) return '';

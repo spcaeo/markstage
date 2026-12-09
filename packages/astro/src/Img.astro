@@ -1,0 +1,20 @@
+---
+// A picture that knows where it is on the page (docs/CONFIG.md "Pictures that load first"): the first `images.eager`
+// pictures of a page are loading="eager" (the first also fetchpriority="high"), every other one lazy. `priority` loads
+// one first whatever its place; `priority={false}` keeps it lazy and out of the count. Any other attribute (width,
+// height, class, sizes, srcset…) goes on the <img> as given, and a `loading` or `fetchpriority` written on it wins.
+// In a JSON section pass the field: <Img src={section.image.src} alt={section.image.alt} priority={section.image.priority} {...b('image', 'image')} />
+import { pictureAttrs } from './img.mjs';
+
+export interface Props extends astroHTML.JSX.ImgHTMLAttributes {
+  src: string;
+  alt: string;
+  /** true: load this picture first (above the fold); false: always lazy; left out: by its place on the page and `images.eager` */
+  priority?: boolean;
+}
+
+// the place is taken before anything is awaited (img.mjs)
+const { priority, ...rest } = Astro.props;
+const attrs = await pictureAttrs(Astro.request, { priority });
+---
+<img {...attrs} {...rest} />

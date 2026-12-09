@@ -10,11 +10,13 @@ export interface SocialDraft {
   imageAlt: string;
   favicon: string;
   appleTouchIcon: string;
+  /** "relative" writes the icon links as site paths; set in the file (no field here), kept when the form saves */
+  iconUrls?: string;
 }
 
 export const socialDraftOf = (doc: HeadDoc): SocialDraft => {
   const s = doc.head!.social;
-  return { siteName: s.siteName, locale: s.locale, twitterCard: s.twitterCard, twitterSite: s.twitterSite, image: s.image, imageAlt: s.imageAlt ?? '', favicon: s.icons.favicon, appleTouchIcon: s.icons.appleTouchIcon };
+  return { siteName: s.siteName, locale: s.locale, twitterCard: s.twitterCard, twitterSite: s.twitterSite, image: s.image, imageAlt: s.imageAlt ?? '', favicon: s.icons.favicon, appleTouchIcon: s.icons.appleTouchIcon, iconUrls: s.iconUrls };
 };
 
 /** The file's `social` for a draft: only what is set (the card shape only when it is not the usual one); null when nothing is. */
@@ -32,5 +34,6 @@ export function socialRaw(d: SocialDraft): Raw | null {
   if (d.favicon.trim()) icons.favicon = d.favicon.trim();
   if (d.appleTouchIcon.trim()) icons.appleTouchIcon = d.appleTouchIcon.trim();
   if (Object.keys(icons).length) out.icons = icons;
+  if (d.iconUrls === 'relative') out.iconUrls = 'relative';
   return Object.keys(out).length ? out : null;
 }

@@ -42,6 +42,8 @@ export interface Props {
   jsonLd?: object[];
   /** how the title is written: "%s | {site}" (the default); "%s" is the title alone */
   titleTemplate?: string;
+  /** the kind of page the #webpage node is (ContactPage, AboutPage…); WebPage by default; wins over a collection schema's page type */
+  webPageType?: 'WebPage' | 'AboutPage' | 'CollectionPage' | 'ContactPage' | 'ItemPage' | 'ProfilePage';
 }
 
 const cfg = await siteConfig();

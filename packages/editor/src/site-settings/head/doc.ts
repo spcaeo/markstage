@@ -49,7 +49,7 @@ export interface HeadDoc {
     markdown: { pages: boolean; okf: boolean; llms: boolean; skip: string[] };
     feeds: FeedRow[];
     organization: OrgSettings;
-    social: { siteName: string; locale: string; twitterCard: string; twitterSite: string; image: string; imageAlt: string; icons: { favicon: string; appleTouchIcon: string } };
+    social: { siteName: string; locale: string; twitterCard: string; twitterSite: string; image: string; imageAlt: string; icons: { favicon: string; appleTouchIcon: string }; iconUrls?: string };
     sitemap: { enabled: boolean; images: boolean };
     robots: { enabled: boolean; blockAi: string[]; disallow: string[] };
     /** the tools' IDs, gtmLoad and the Ads conversion's label (text), and its pages (adsPages, a list) */

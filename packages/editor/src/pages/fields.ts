@@ -10,7 +10,7 @@ import { listEntries } from '../api';
 import type { PagesAi } from './ai';
 import type { PageModel } from './model';
 import { mountPageList } from './order';
-import { isHtml, itemTitle, labelOf, newItem, roleOf } from './schema';
+import { isHtml, itemTitle, labelOf, listedInPanel, newItem, roleOf } from './schema';
 import type { Field, PageHost } from './types';
 
 export interface FieldsCtx {
@@ -30,6 +30,8 @@ export interface FieldsCtx {
   restructure: () => void;
   /** AI alt text for image fields (ai.ts), when the editor has it */
   ai?: PagesAi;
+  /** a section's panel: an optional field the entry does not have is not listed (schema.ts listedInPanel) */
+  sparse?: boolean;
 }
 
 type Sync = () => void;
@@ -56,8 +58,19 @@ export function drawField(parent: HTMLElement, path: string, field: Field, key: 
 }
 let inLocked = false;
 
+// the optional fields a panel has listed, by page: one the writer empties stays listed until the page is opened again
+const listedOnce = new WeakMap<PageModel, Set<string>>();
+function listed(ctx: FieldsCtx, path: string, field: Field): boolean {
+  if (!ctx.sparse || !field.optional) return true;
+  const seen = listedOnce.get(ctx.model) ?? new Set<string>();
+  listedOnce.set(ctx.model, seen);
+  if (!seen.has(path) && !listedInPanel(field, ctx.model.get(path))) return false;
+  seen.add(path);
+  return true;
+}
+
 function drawOne(parent: HTMLElement, path: string, field: Field, key: string | number, ctx: FieldsCtx, syncs: Sync[]): void {
-  if (ctx.hidden(path)) return;
+  if (ctx.hidden(path) || !listed(ctx, path, field)) return;
   const label = labelOf(field, key);
   const set = (value: unknown) => ctx.model.change({ op: 'set', path, value });
   const get = () => ctx.model.get(path);
