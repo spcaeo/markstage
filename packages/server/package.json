@@ -54,6 +54,6 @@
     "@markstage/core": "0.12.0"
   },
   "optionalDependencies": {
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.6"
   }
 }
