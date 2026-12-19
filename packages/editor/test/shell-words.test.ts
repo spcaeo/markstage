@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { collectionWord, drawerFolded, drawerPlan, FORBIDDEN, greeting, GROUPS, statusWord, WORDS, type MenuScreen } from '../src/shell-words.ts';
+import { collectionWord, drawerFolded, drawerPlan, FORBIDDEN, greeting, GROUPS, menuCollections, statusWord, WORDS, type MenuScreen } from '../src/shell-words.ts';
 
 const SRC = new URL('../src/', import.meta.url).pathname;
 
@@ -119,4 +119,47 @@ test('the drawer starts folded in a narrow window unless opened this session; wi
   assert.equal(drawerFolded(false, null, null), false);
   assert.equal(drawerFolded(false, null, true), true, 'folded it once in this browser');
   assert.equal(drawerFolded(false, true, false), true, 'folded it this session');
+});
+
+// public issue 31: every data collection with addresses has its own place under Content
+const SITE = [
+  { id: 'services', label: 'Services', format: 'json' as const, hasUrl: true },
+  { id: 'posts', label: 'Articles', format: 'md' as const, hasUrl: true },
+  { id: 'authors', label: 'Authors', format: 'json' as const, hasUrl: false },
+  { id: 'pages', label: 'Pages', format: 'json' as const, hasUrl: true },
+  { id: 'landing', label: 'Landing pages', format: 'json' as const, hasUrl: true },
+  { id: 'menus', label: 'Menus', format: 'json' as const },
+  { id: 'site', label: 'Site settings', format: 'json' as const, hasUrl: false },
+  { id: 'hidden', label: 'Hire pages', format: 'json' as const, hasUrl: true, menu: false as const },
+  { id: 'notes', label: 'Notes', format: 'md' as const, hasUrl: false },
+];
+
+test('the menu lists Markdown, Pages and every data collection with addresses; data without addresses and `menu: false` stay out', () => {
+  assert.deepEqual(menuCollections(SITE, 'site').map((c) => c.id), ['services', 'posts', 'pages', 'landing', 'notes']);
+  // the settings file is never content, even with an address
+  assert.deepEqual(menuCollections([{ id: 'site', label: 'Site', format: 'json', hasUrl: true }], 'site'), []);
+  // `menu: false` hides a kind of writing and the Pages collection too
+  assert.deepEqual(menuCollections([{ id: 'posts', label: 'Posts', format: 'md', menu: false }, { id: 'pages', label: 'Pages', format: 'json', menu: false }]), []);
+});
+
+test('the drawer puts Pages, then Blog posts, then the other collections in the config’s order, each with its own label and count', () => {
+  const plan = drawerPlan(registrations(), menuCollections(SITE, 'site'), 'owner');
+  const content = plan.groups.find((g) => g.id === 'content')!.items.filter((i) => i.screen === 'entries');
+  assert.deepEqual(
+    content.map((i) => [i.label, i.href, i.count]),
+    [
+      ['Pages', '#/entries?c=pages', 'entries:pages'],
+      ['Blog posts', '#/entries?c=posts', 'entries:posts'],
+      ['Services', '#/entries?c=services', 'entries:services'],
+      ['Landing pages', '#/entries?c=landing', 'entries:landing'],
+      ['Notes', '#/entries?c=notes', 'entries:notes'],
+    ],
+  );
+  assert.deepEqual(content.map((i) => i.href).filter((h) => /authors|menus|hidden|site/.test(h)), []);
+});
+
+test('only writing is called "Blog posts": a data collection with a name like news keeps its own label', () => {
+  assert.equal(collectionWord({ id: 'news', label: 'News pages', format: 'json' }), 'News pages');
+  assert.equal(collectionWord({ id: 'blog', label: 'Journal', format: 'json' }), 'Journal');
+  assert.equal(collectionWord({ id: 'news', label: 'News', format: 'md' }), 'Blog posts');
 });

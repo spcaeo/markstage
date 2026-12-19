@@ -477,9 +477,12 @@ export function normalizeConfig(raw, root, { site = null } = {}) {
     if (!absDir.startsWith(root + path.sep)) fail(`collection "${c.id}": dir must be inside the project.`);
     const url = c.url ?? null;
     if (url !== null && typeof url !== 'string' && typeof url !== 'function') fail(`collection "${c.id}": url must be a template string or a function.`);
+    if (c.menu !== undefined && typeof c.menu !== 'boolean') fail(`collection "${c.id}": menu must be true or false.`);
     return {
       id: c.id,
       label: String(c.label ?? c.id),
+      // false: the editor's sidebar and Home do not list it (it still opens by its address and the search finds it)
+      menu: c.menu !== false,
       // an MDX collection is Markdown everywhere (settings, checks, history) but for its files' reader (docs/MDX.md)
       format: c.format === 'json' ? 'json' : 'md',
       mdx: c.format === 'mdx',
@@ -629,6 +632,7 @@ export function clientConfig(cfg) {
         ...(c.mdx ? { mdx: true } : {}),
         dir: c.dir,
         hasUrl: c.url !== null,
+        ...(c.menu === false ? { menu: false } : {}),
         ...(addressKey ? { addressKey } : {}),
         titleKey: c.fields.title,
         settings: c.settings,

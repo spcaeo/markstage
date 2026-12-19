@@ -102,6 +102,12 @@ jobs:
         env:
           VERSION: ${{ steps.facts.outputs.version }}
         run: |
+          # npm shows a new version a short while after it took it: ask again for up to 10 minutes before calling it missing
           for p in core editor astro server; do
-            npm view "@markstage/$p@$VERSION" name version dist.tarball
+            for try in $(seq 1 40); do
+              if npm view "@markstage/$p@$VERSION" name version dist.tarball --prefer-online; then continue 2; fi
+              echo "npm does not show @markstage/$p@$VERSION yet (try $try of 40)"
+              sleep 15
+            done
+            echo "npm still does not show @markstage/$p@$VERSION after 10 minutes." >&2; exit 1
           done

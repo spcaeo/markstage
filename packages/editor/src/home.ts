@@ -8,6 +8,7 @@ import { request } from './api';
 import { screen as screenDef } from './host';
 import { ic } from './icons';
 import { readRecent } from './palette';
+import { collection } from './runtime';
 import { collectionWord, greeting, statusWord } from './shell-words';
 import { LOCALE } from './dates';
 
@@ -103,7 +104,8 @@ export function mountHome(host: HTMLElement, d: HomeDeps): void {
     recent.querySelector('h2')!.append(all);
   }
   for (const e of recentEntries(d.entries, readRecent())) {
-    const c = d.collections.find((x) => x.id === e.collection);
+    // any editable collection, listed in the menu or not (`menu: false` hides it from the sidebar, not from Recent)
+    const c = d.collections.find((x) => x.id === e.collection) ?? collection(e.collection);
     const row = document.createElement('a');
     row.className = 'ms-home__row';
     row.href = `#/${c?.format === 'json' ? 'p' : 'e'}/${enc(e.collection)}/${enc(e.id)}`;

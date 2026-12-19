@@ -166,6 +166,10 @@ is set it publishes nothing: its "not set up" job leaves a note on the run and p
 1. On npmjs.com, signed in as `markstage`, for each of `@markstage/core`, `editor`, `astro` and `server`: the
    package › Settings › Trusted publishing › GitHub Actions, and enter: organization or user `spcaeo`, repository
    `markstage`, workflow filename `npm.yml`, environment name `npm`. Save.
+   Or from a terminal (npm 11.15 or newer, after `npm login`), once per package. Publish within 2 days, or npm drops it:
+   ```sh
+   npm trust github @markstage/<package> --file npm.yml --repo spcaeo/markstage --env npm --allow-publish --yes
+   ```
 2. Still in each package's Settings, Publishing access: "Require two-factor authentication and disallow tokens"
    (the workflow needs no token, so nothing else may publish).
 3. On GitHub, in the public repo: the environment and the switch.

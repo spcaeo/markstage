@@ -54,8 +54,19 @@ export const WORDS = new Set([
 /** What a collection is called in the drawer: the pages "Pages", the one kind of writing "Blog posts", the rest its own label. */
 export function collectionWord(c: MenuCollection): string {
   if (c.id === 'pages' || /^pages?$/i.test(c.label)) return 'Pages';
-  if (/post|article|blog|news/i.test(`${c.id} ${c.label}`)) return 'Blog posts';
+  // only writing is "Blog posts": a data collection with pages (services, landing pages) keeps its own label
+  if (c.format === 'md' && /post|article|blog|news/i.test(`${c.id} ${c.label}`)) return 'Blog posts';
   return c.label;
+}
+
+/**
+ * The collections the drawer and Home list as content, in the config's order (the drawer puts Pages and Blog posts
+ * first): every kind of writing, the collection called Pages, and every other data collection that has addresses
+ * (services, landing pages, a portfolio). Data without addresses (authors, menus, the settings file) stays out, and
+ * so does a collection that says `menu: false`: that one still opens by its address and the search finds it.
+ */
+export function menuCollections<C extends MenuCollection & { hasUrl?: boolean; menu?: boolean }>(all: C[], settingsId?: string | null): C[] {
+  return all.filter((c) => c.menu !== false && c.id !== settingsId && (c.format === 'md' || collectionWord(c) === 'Pages' || c.hasUrl === true));
 }
 
 const order = (c: MenuCollection) => (collectionWord(c) === 'Pages' ? 0 : collectionWord(c) === 'Blog posts' ? 1 : 2);

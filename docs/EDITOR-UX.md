@@ -33,7 +33,8 @@ own guide to the screens is [WRITING.md](WRITING.md).
   search, Help, your account. Nothing else.
 - **The place chip** sits in the top bar on every screen: grey "On my computer", amber "Staging", green "Live site".
   Click: the three places, what is newer where, and the actions "Send to staging for review", "Pull the latest".
-- **Drawer:** "Create" button; Home; groups **Content** (Pages, Blog posts, Images & files, Site menus), **Visitors**
+- **Drawer:** "Create" button; Home; groups **Content** (Pages, Blog posts, then each other kind of content that has addresses under its own name, Images & files,
+  Site menus; `menu: false` in the config hides one), **Visitors**
   (Messages), **Publishing** (Go live, Scheduled & history), **Site & team** (Site settings, Languages, People &
   access, Site check-up, Backups, Trash, More tools). Publishing and Site & team start folded; the state is
   remembered per person. Counts on the right (pages, posts, unread messages).

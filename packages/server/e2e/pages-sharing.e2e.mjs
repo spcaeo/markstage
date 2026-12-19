@@ -130,7 +130,7 @@ describe('a JSON page: Search and sharing in the pages editor', { skip, timeout:
     assert.equal(await social.getByLabel('Card title').inputValue(), file0.seo.ogTitle);
     assert.equal(await social.locator('.ms-card__title').textContent(), file0.seo.ogTitle.slice(0, 90));
     assert.equal(await social.locator('.ms-card__host').textContent(), 'www.example.com');
-    assert.match(await social.locator('.ms-field__hint', { hasText: 'Empty:' }).textContent(), /default share picture/);
+    assert.match(await social.locator('.ms-imgpick__none').textContent(), /default share picture/, 'the card image is the picture picker, with what the page uses while it is empty');
     await shot('open');
   });
 

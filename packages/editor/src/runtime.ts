@@ -14,6 +14,8 @@ export interface CollectionInfo {
   dir: string;
   /** the entries have a page on the site (a URL) */
   hasUrl: boolean;
+  /** `false`: the sidebar and Home do not list it (config `menu: false`); it still opens by its address and the search finds it */
+  menu?: false;
   /** the field that is a page's whole address (`url: '{uri}'`), asked for when a page is made from a template */
   addressKey?: string | null;
   /** the frontmatter key of the title (edited in place on the canvas) */

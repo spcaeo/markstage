@@ -103,3 +103,11 @@ test('a demo build: served under its own base path, with the stand-in and its ad
   assert.equal(JSON.parse(fs.readFileSync(path.join(out, MARKER), 'utf8')).demo, true);
   await assert.rejects(buildEditor({ root: blog, out, logLevel: 'silent', basePath: 'try' }), /basePath must be a path/);
 });
+
+test('a collection with `menu: false` reaches the editor in the client module `astro dev` and the build share (public issue 31)', async () => {
+  const cfg = (await loadConfig(blog)).config;
+  const hidden = { ...cfg, collections: cfg.collections.map((c, i) => (i === 0 ? { ...c, menu: false } : c)) };
+  const config = (module) => JSON.parse(/const config = (.*);\n/.exec(module)[1]);
+  assert.equal(config(clientModule(hidden)).collections[0].menu, false);
+  assert.equal('menu' in config(clientModule(cfg)).collections[0], false, 'a listed collection sends nothing');
+});

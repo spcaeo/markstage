@@ -210,7 +210,7 @@ describe('the deep QA fixes in a browser', { skip }, () => {
 
   test('F22: the New sheet says the topics are loading, then Create is ready as soon as the list is in', async () => {
     await at(1380, 860, '#/new');
-    const topic = page.getByLabel('Topic');
+    const topic = page.getByLabel('Topic', { exact: true });
     await topic.waitFor();
     await page.getByLabel('Title').fill('A fresh post');
     // once the list is in: real choices, the waiting line gone, Create enabled after a topic is picked

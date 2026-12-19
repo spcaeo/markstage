@@ -159,12 +159,12 @@ export class SettingsDrawer {
 
   /** Opens the media library chooser of the image field for `key` (the URL says it is open). */
   async library(key: string): Promise<void> {
-    await this.fields.find(({ def }) => keyOf(def) === key)?.drawn.library?.();
+    await this.fields.find(({ def }) => keyOf(def) === key || (def.type === 'social' && def.image === key))?.drawn.library?.();
   }
 
   /** Puts the cursor in the field for frontmatter key `key` (or the first field). */
   focus(key?: string): void {
-    const f = (key && this.fields.find(({ def }) => keyOf(def) === key || ('alt' in def && def.alt === key))) || this.fields[0];
+    const f = (key && this.fields.find(({ def }) => keyOf(def) === key || ('alt' in def && def.alt === key) || (def.type === 'social' && def.image === key))) || this.fields[0];
     if (!f) return;
     f.drawn.el.scrollIntoView({ block: 'nearest' });
     f.drawn.focus();

@@ -2,6 +2,8 @@
 // character counters (60 / 160 by default) and show what is used when they are empty (the post title, the excerpt);
 // the Google result and the social card are drawn from what is typed, before anything is saved.
 import { copyable, siteUrl } from '../copy';
+import { lockField } from '../field-access';
+import { imagePicker } from '../image-picker';
 import { h } from '../panel-form';
 import { config } from '../runtime';
 import type { DrawnField, FieldCtx } from './fields';
@@ -67,14 +69,29 @@ export function socialField(f: { label: string; title: string; description: stri
   const get = (k?: string) => (k ? str(ctx.edits.get(k)) : '');
   const title = textInput({ key: f.title, label: 'Card title' }, ctx, false, () => get(fb.seoTitle) || get(fb.title));
   const desc = textInput({ key: f.description, label: 'Card description' }, ctx, true, () => get(fb.seoDescription) || get(fb.excerpt));
-  const image = textInput({ key: f.image, label: 'Card image', hint: fb.imageHint ?? 'Empty: the cover image is used.' }, ctx, false, () => get(fb.image));
+  // the card's picture: the same picker as the cover image (choose from the library, upload, replace, crop, remove;
+  // image-picker.ts), with the address kept below it for a picture that lives elsewhere
+  const empty = (fb.imageHint ?? 'Empty: the cover image is used.').replace(/^Empty:\s*/i, '');
+  const picker = imagePicker({
+    label: 'Card image',
+    empty: empty.charAt(0).toUpperCase() + empty.slice(1),
+    get: () => get(f.image),
+    set: (v) => ctx.edits.set(f.image, v),
+    url: ctx.media,
+    // the open chooser has its address, as the cover image's has (?s=1&lib=<key>), where the editor keeps one
+    route: ctx.library ? (open) => ctx.library!(f.image, open) : undefined,
+  });
+  // the same rule as every image field: a role that may not change the key gets the picker greyed out
+  if (!ctx.edits.may(f.image)) lockField(picker.el);
+  const image = textInput({ key: f.image, label: 'Or an image URL' }, ctx, false, () => get(fb.image));
   image.el.querySelector('input')!.spellcheck = false;
   const card = h('div', 'ms-card');
   card.setAttribute('aria-label', 'Social card preview');
-  const el = group(f.label, [Object.assign(h('p', 'ms-setgroup__sub'), { textContent: 'How a shared link looks' }), card, title.el, desc.el, image.el]);
+  const el = group(f.label, [Object.assign(h('p', 'ms-setgroup__sub'), { textContent: 'How a shared link looks' }), card, title.el, desc.el, picker.el, image.el]);
   const sync = () => {
     title.sync();
     desc.sync();
+    picker.sync();
     image.sync();
     const src = get(f.image) || get(fb.image);
     card.replaceChildren();
@@ -90,5 +107,6 @@ export function socialField(f: { label: string; title: string; description: stri
     card.append(pic, text);
   };
   sync();
-  return { el, sync, focus: title.focus };
+  // `library`: the drawer opens the chooser from the address (?lib=<the image's key>); not for a role that may not change it
+  return { el, sync, focus: title.focus, library: ctx.edits.may(f.image) ? picker.library : undefined };
 }

@@ -4,6 +4,27 @@ What changed in each Markstage release, in plain words. The newest is first. Ver
 [semantic versioning](https://semver.org); while Markstage is 0.x, a minor version may change how things work.
 docs/RELEASES.md says how a release is made.
 
+## 0.14.0 (19 December 2026)
+
+### Added
+
+- Every kind of content with its own pages now has a place in the sidebar and on Home (#31). Before, only writing
+  (Markdown) and the collection called "Pages" were listed, so a site with services, hire pages or a portfolio kept
+  as data files had pages nobody could find. They now come under Content after Pages and Blog posts, each with its own
+  name and number of entries. Data without pages (authors, menus, settings) stays out. A new setting in the site's
+  config, `menu: false` on a collection, keeps one out of the sidebar; it still opens by its address and the search
+  finds it (docs/CONFIG.md).
+- The social card's picture is chosen like the cover image (#36). In an article's settings and in a page's "Search and
+  sharing", the card image is no longer only a box for an address. It has the same picker as every picture field:
+  Upload, Choose from library, then Replace, Crop and Remove. The address box stays below it as "Or an image URL".
+  Someone whose role may not change that picture sees the picker greyed out, as with other pictures. In an article the
+  open library has its own address, as it has for the cover image.
+
+### Fixed
+
+- The npm workflow waits for npm to show a new version. It looked the moment it had published, npm was not ready yet,
+  and a publish that had worked was marked as failed.
+
 ## 0.13.2 (19 December 2026)
 
 ### Fixed

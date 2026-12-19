@@ -56,7 +56,7 @@ import { wireShortcuts } from './shortcuts';
 import { LinkPreview } from './link-preview';
 import { type Drawer, type Me, whoAmI } from './nav';
 import { mountHome } from './home';
-import { collectionWord } from './shell-words';
+import { menuCollections } from './shell-words';
 import { mountSignedIn, skipHotReload, unreadCount } from './top-bar';
 import { NO_SCREEN, ScreenCheck } from './screen-check';
 import { applyTheme } from './theme';
@@ -100,8 +100,8 @@ export function start(opts: StartOptions): void {
   const app = opts.mount ?? document.getElementById('markstage')!;
   const editables = [...editable(), ...cfg.collections.filter((c) => c.format === 'json' && (c.hasUrl || c.id === cfg.settings?.collection) && PageHost.available)];
   const noun = editables.length === 1 ? editables[0].label : 'Content';
-  // what the drawer and Home list as content: the pages and the kinds of writing (not data such as authors)
-  const kinds = editables.filter((c) => c.format === 'md' || collectionWord(c) === 'Pages');
+  // what the drawer and Home list as content: the pages, the kinds of writing and any data with addresses (shell-words.ts)
+  const kinds = menuCollections(editables, cfg.settings?.collection);
   let drawer: Drawer | null = null;
   /** signed in with the Markstage server (not `astro dev`) */
   let server = false;

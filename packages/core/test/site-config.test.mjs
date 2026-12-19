@@ -345,3 +345,14 @@ test('groupIdOf: the group an entry names, by its groups field (dotted keys too)
   assert.equal(groupIdOf(c('cluster'), { data: {} }), null);
   assert.equal(groupIdOf(normalizeConfig({ collections: [{ id: 'posts', format: 'md', dir: 'p' }] }, '/tmp/x').collections[0], { data: { cluster: 'x' } }), null);
 });
+
+test('menu: false keeps a collection out of the sidebar; anything but true or false is refused (public issue 31)', () => {
+  const site = (menu) => normalizeConfig({ siteName: 'T', collections: [{ id: 'hire', format: 'json', dir: 'src/content/hire', url: '/hire/{id}/', ...(menu === undefined ? {} : { menu }) }] }, '/tmp/site');
+  assert.equal(site().collections[0].menu, true, 'listed by default');
+  assert.equal(site(true).collections[0].menu, true);
+  assert.equal(site(false).collections[0].menu, false);
+  assert.equal('menu' in clientConfig(site()).collections[0], false, 'nothing is sent when it is listed');
+  assert.equal(clientConfig(site(true)).collections[0].menu, undefined);
+  assert.equal(clientConfig(site(false)).collections[0].menu, false, 'the editor gets it, for the server and astro dev alike');
+  for (const bad of ['no', 0, null, 'false', {}]) assert.throws(() => site(bad), (e) => e instanceof ConfigError && /menu must be true or false/.test(e.message), String(bad));
+});

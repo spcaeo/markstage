@@ -143,7 +143,7 @@ describe('the second deep QA pass in a browser', { skip }, () => {
 
   test('N1: the New sheet whose Topic comes from a collection draws, loads the topics and creates a draft', async () => {
     await at(1380, 860, '#/new/posts');
-    const topic = page.getByLabel('Topic');
+    const topic = page.getByLabel('Topic', { exact: true });
     await topic.waitFor();
     await page.getByRole('heading', { name: 'Start a new draft' }).waitFor();
     // the list comes from the Topics collection: its entries, by title
@@ -339,7 +339,7 @@ describe('the second deep QA pass in a browser', { skip }, () => {
     await page.waitForFunction(() => /\/post-\d{4}-\d{2}-\d{2}\//.test(document.querySelector('.ms-new__address')?.textContent ?? ''));
     assert.match(await note.textContent(), /the title has no letters a–z or digits/);
     await page.waitForFunction(() => [...document.querySelectorAll('select option')].some((o) => o.textContent === 'Forms'));
-    await page.getByLabel('Topic').selectOption('forms');
+    await page.getByLabel('Topic', { exact: true }).selectOption('forms');
     await shot('n4-new-dated');
     await page.locator('.ms-new__actions button[type=submit]').click();
     await page.waitForURL(/#\/e\/posts\/post-\d{4}-\d{2}-\d{2}/);
