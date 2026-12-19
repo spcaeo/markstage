@@ -20,7 +20,7 @@ import { addUser, client, fakeCodec, makeFixture, makePng } from '../test/helper
 import * as stubCore from '../test/stub-core.mjs';
 import { STAGING, commit, envConfig, makeEnvFixture, page as envPage, plan as makePlan, sh } from '../test/env-fixture.mjs';
 import { buildEditor } from './build-editor.mjs';
-import { AI_SUGGEST_PORTS, SHOTS, pw, skip, blank } from './support.mjs';
+import { AI_SUGGEST_PORTS, SHOTS, pw, skip, visit } from './support.mjs';
 
 const [PORT, OFF_PORT, ENV_PORT] = AI_SUGGEST_PORTS;
 const at = (port) => `http://127.0.0.1:${port}`;
@@ -267,8 +267,7 @@ describe('AI suggestions in a browser', { skip }, () => {
     await saved();
     assert.ok(read('src/content/blog/harbour.md').includes('![Two boats tied up at the harbour wall](../../assets/uploads/harbour.png)'));
     // a deep link selects the block and opens the card in its panel
-    await blank(page);
-    await page.goto(`${on.base}/markstage/#/e/posts/harbour?b=${block}&suggest=alt&img=1&at=panel`);
+    await visit(page, `${on.base}/markstage/#/e/posts/harbour?b=${block}&suggest=alt&img=1&at=panel`);
     assert.equal(await settled(panel), 'ready');
     await card(panel).getByRole('button', { name: 'Dismiss', exact: true }).click();
     assert.equal(params().suggest, undefined);
@@ -341,8 +340,7 @@ describe('AI suggestions in a browser', { skip }, () => {
     await saved();
     assert.equal(JSON.parse(read('src/content/pages/home.json')).sections[0].value.picture.alt, 'A photo: harbour.png');
     // a deep link opens it; another section's params close it
-    await blank(page);
-    await page.goto(`${on.base}/markstage/#/p/pages/home?sec=0&suggest=alt&field=sections.0.value.picture`);
+    await visit(page, `${on.base}/markstage/#/p/pages/home?sec=0&suggest=alt&field=sections.0.value.picture`);
     assert.equal(await settled(field), 'ready');
   });
 

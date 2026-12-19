@@ -16,7 +16,7 @@ import { after, before, describe, test } from 'node:test';
 import { createMarkstage, loadConfig } from '../src/app.mjs';
 import { addUser, fakeCodec, makeFixture } from '../test/helpers.mjs';
 import { buildEditor } from './build-editor.mjs';
-import { LIBRARY_PORTS, SHOTS, pw, skip, blank } from './support.mjs';
+import { LIBRARY_PORTS, SHOTS, pw, skip, visit } from './support.mjs';
 
 const [PORT, PREVIEW_PORT] = LIBRARY_PORTS;
 const DEV_PORTS = [LIBRARY_PORTS[2], LIBRARY_PORTS.at(-1)];
@@ -100,8 +100,7 @@ describe('a JSON page: Search and sharing in the pages editor', { skip, timeout:
     ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
     page = await ctx.newPage();
     page.on('pageerror', (e) => console.error('page error:', e.message));
-    await blank(page);
-    await page.goto(`${BASE}/markstage/#/sign-in?next=${encodeURIComponent('#/p/pages/about-us')}`);
+    await visit(page, `${BASE}/markstage/#/sign-in?next=${encodeURIComponent('#/p/pages/about-us')}`);
     await page.getByLabel('Email').fill(owner.email);
     await page.getByLabel('Password', { exact: true }).fill(owner.password);
     await page.getByRole('button', { name: 'Sign in' }).click();

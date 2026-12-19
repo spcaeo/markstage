@@ -13,7 +13,7 @@ const HOME = 'src/content/pages/home.json';
 const BOX = /class="photo[^"]*" src="data:image\/svg\+xml,[^"]*"/;
 
 describe('astro dev: the page with unsaved changes', { timeout: 180_000 }, () => {
-  let site, dev;
+  let site, dev, out;
   before(async () => {
     site = copySite();
     // before it starts: Vite starts again when this file changes
@@ -23,6 +23,7 @@ describe('astro dev: the page with unsaved changes', { timeout: 180_000 }, () =>
   after(async () => {
     await dev?.stop();
     site?.remove();
+    if (out) fs.rmSync(out, { recursive: true });
   });
 
   const draw = async (id, changes, { version = sha1(site.read(`src/content/pages/${id}.json`)), headers = {}, body } = {}) => {
@@ -34,6 +35,8 @@ describe('astro dev: the page with unsaved changes', { timeout: 180_000 }, () =>
     const type = r.headers.get('content-type') ?? '';
     return { status: r.status, cache: r.headers.get('cache-control'), json: type.includes('json') ? await r.json() : await r.text() };
   };
+  /** What a drawing that failed answered, and the end of what the dev server wrote meanwhile. */
+  const answered = (r) => `${JSON.stringify(r.json).slice(0, 300)}\n${dev.log().slice(-3000)}`;
   const tone = [{ op: 'set', path: 'sections.0.value.tone', value: 'dark' }];
   const ABOUT = 'src/content/pages/about.json';
   /** Saves `text` as the About page and waits until the site draws it so. */
@@ -61,7 +64,7 @@ describe('astro dev: the page with unsaved changes', { timeout: 180_000 }, () =>
     const seen = await dev.page('/');
     assert.match(seen, /data-tone="light"/);
     const r = await draw('home', [...tone, { op: 'set', path: 'sections.1.value.variant', value: 'list' }, { op: 'insert', path: 'sections.1.value.items', index: 2, value: { title: 'Three' } }]);
-    assert.equal(r.status, 200, JSON.stringify(r.json).slice(0, 300));
+    assert.equal(r.status, 200, answered(r));
     assert.equal(r.cache, 'no-store');
     assert.equal(r.json.used, true);
     assert.match(r.json.html, /data-tone="dark"/);
@@ -84,17 +87,17 @@ describe('astro dev: the page with unsaved changes', { timeout: 180_000 }, () =>
 
   test('a picture next to the entry is read as Astro reads it; one that is not there is a grey box, and the rest is drawn', async () => {
     const r = await draw('home', [{ op: 'set', path: 'sections.0.value.photo', value: './photo.png' }]);
-    assert.equal(r.status, 200, JSON.stringify(r.json).slice(0, 300));
+    assert.equal(r.status, 200, answered(r));
     const src = /class="photo[^"]*" src="([^"]+)"[^>]*width="2"/.exec(r.json.html)?.[1];
     assert.ok(src, r.json.html);
     assert.match((await fetch(new URL(src.replaceAll('&amp;', '&').replaceAll('&#38;', '&'), dev.origin))).headers.get('content-type'), /^image\/png/);
     const gone = await draw('home', [...tone, { op: 'set', path: 'sections.0.value.photo', value: './gone.png' }]);
-    assert.equal(gone.status, 200, JSON.stringify(gone.json).slice(0, 300));
+    assert.equal(gone.status, 200, answered(gone));
     assert.match(gone.json.html, /data-tone="dark"/);
     assert.match(gone.json.html, BOX);
     // where the page draws an SVG's markup, the box is drawn so too
     const icon = await draw('home', [...tone, { op: 'set', path: 'sections.0.value.icon', value: './gone.svg' }]);
-    assert.equal(icon.status, 200, JSON.stringify(icon.json).slice(0, 300));
+    assert.equal(icon.status, 200, answered(icon));
     assert.match(icon.json.html, /<svg[^>]* class="icon"[^>]*><path/);
   });
 
@@ -103,7 +106,7 @@ describe('astro dev: the page with unsaved changes', { timeout: 180_000 }, () =>
     const photo = (html) => /class="photo[^"]*" src="([^"]+)"[^>]*width="2"/.exec(html)?.[1];
     for (const value of names) {
       const r = await draw('home', [{ op: 'set', path: 'sections.0.value.photo', value }]);
-      assert.equal(r.status, 200, `${value}: ${JSON.stringify(r.json).slice(0, 300)}`);
+      assert.equal(r.status, 200, `${value}: ${answered(r)}`);
       assert.match(photo(r.json.html) ?? '', /src\/assets\/wide\.png/, value);
     }
     const was = site.read(ABOUT);
@@ -111,7 +114,7 @@ describe('astro dev: the page with unsaved changes', { timeout: 180_000 }, () =>
       for (const value of names.slice(0, 4)) {
         const saved = await saveAbout(withPhoto(was, value));
         const r = await draw('about', tone);
-        assert.equal(r.status, 200, `${value}: ${JSON.stringify(r.json).slice(0, 300)}`);
+        assert.equal(r.status, 200, `${value}: ${answered(r)}`);
         assert.match(r.json.html, /data-tone="dark"/);
         assert.equal(photo(r.json.html), photo(saved), value);
         assert.ok(photo(saved), value);
@@ -124,7 +127,9 @@ describe('astro dev: the page with unsaved changes', { timeout: 180_000 }, () =>
 
   test('a saved picture Markstage would not read (a link out of the site) is drawn as it is saved; its name is nothing to a new one', async () => {
     const was = site.read(ABOUT);
-    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-draft-out-'));
+    // removed in `after`: Astro's dev server keeps the list of every picture a page has used, and answers 500 for all
+    // pages once one of them is gone
+    out = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-draft-out-'));
     fs.copyFileSync(site.file('src/assets/wide.png'), path.join(out, 'shared.png'));
     fs.symlinkSync(path.join(out, 'shared.png'), site.file('src/content/pages/shared.png'));
     try {
@@ -137,8 +142,6 @@ describe('astro dev: the page with unsaved changes', { timeout: 180_000 }, () =>
     } finally {
       await saveAbout(was);
       fs.writeFileSync(site.file(ABOUT), was);
-      fs.rmSync(site.file('src/content/pages/shared.png'));
-      fs.rmSync(out, { recursive: true });
     }
   });
 
@@ -155,7 +158,7 @@ describe('astro dev: the page with unsaved changes', { timeout: 180_000 }, () =>
     const said = new Set();
     for (const value of ['~/assets/link.png', '~/assets/env.png', '~/assets/words.png', '~/assets/gone.png', '~/../side.mjs', '~/../.env', '~/../.hidden/a.png', '~/assets/wide.png?raw', '@media/link.png', '@media/../../side.mjs', '/@fs/etc/x.png', '/dot.svg', '/src/assets/link.png', '/src/assets/gone.png', 'astro/package.json', 'virtual:x.png', 'node:fs', '../../../side.mjs', '../../../side.mjs?x=.png', './link.png', '../../../.env?raw', '../../../.env', './words.png', './photo.png?raw', '../../../.hidden/a.png', '../../../../package.json', '../../../../../../node_modules/astro/package.json', '%2e%2e/%2e%2e/%2e%2e/side.mjs', './gone.png']) {
       const r = await draw('home', [{ op: 'set', path: 'sections.0.value.photo', value }]);
-      assert.equal(r.status, 200, `${value}: ${JSON.stringify(r.json).slice(0, 300)}`);
+      assert.equal(r.status, 200, `${value}: ${answered(r)}`);
       assert.doesNotMatch(JSON.stringify(r.json), /only-for-the-server|PWNED/, value);
       assert.match(r.json.html, BOX, value);
       said.add(r.json.html);
@@ -167,7 +170,7 @@ describe('astro dev: the page with unsaved changes', { timeout: 180_000 }, () =>
   test('an SVG comes as a picture, its markup never in the page', async () => {
     fs.writeFileSync(site.file('src/content/pages/icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="3" height="4"><script>window.ran=1</script></svg>');
     const r = await draw('home', [{ op: 'set', path: 'sections.0.value.photo', value: './icon.svg' }]);
-    assert.equal(r.status, 200, JSON.stringify(r.json).slice(0, 300));
+    assert.equal(r.status, 200, answered(r));
     assert.match(r.json.html, /class="photo[^"]*" src="[^"]+icon\.svg[^"]*"[^>]*width="3"/);
     assert.doesNotMatch(r.json.html, /window\.ran/);
   });
@@ -181,7 +184,7 @@ describe('astro dev: the page with unsaved changes', { timeout: 180_000 }, () =>
       fs.writeFileSync(site.file('src/content/pages/about.json'), JSON.stringify(data, null, 2));
       for (const end = Date.now() + 20_000; !(await dev.page('/about/')).includes('saved-mark'); await new Promise((r) => setTimeout(r, 200))) assert.ok(Date.now() < end, 'the saved page has its SVG');
       const r = await draw('about', [{ op: 'set', path: 'sections.0.value.tone', value: 'dark' }]);
-      assert.equal(r.status, 200, JSON.stringify(r.json).slice(0, 300));
+      assert.equal(r.status, 200, answered(r));
       assert.match(r.json.html, /data-tone="dark"/);
       assert.match(r.json.html, /<g id="saved-mark">/);
       const other = await draw('about', [{ op: 'set', path: 'sections.0.value.icon', value: './other.svg' }]);

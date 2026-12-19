@@ -22,7 +22,7 @@ import { loadCore } from '../src/content/converter.mjs';
 import { addUser, fakeCodec, makeFixture } from '../test/helpers.mjs';
 import { buildEditor } from './build-editor.mjs';
 import { flowCheck, flowContrast } from './flow-check.mjs';
-import { LINKS_PORT as PORT, SHOTS, pw, skip, foldNav, blank } from './support.mjs';
+import { LINKS_PORT as PORT, SHOTS, pw, skip, foldNav, visit } from './support.mjs';
 
 const BASE = `http://127.0.0.1:${PORT}`;
 const SITE_CONFIG = `export default {
@@ -64,8 +64,7 @@ describe('topics and links in a browser', { skip, timeout: 240_000 }, () => {
     await page.emulateMedia({ colorScheme: 'light' });
   };
   const open = async (where) => {
-    await blank(page);
-    await page.goto(`${BASE}/markstage/${where}`);
+    await visit(page, `${BASE}/markstage/${where}`);
   };
   const zone = (label) => page.locator(`section.ms-tb-zone[aria-label="${label}"]`);
 

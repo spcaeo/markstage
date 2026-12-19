@@ -20,7 +20,7 @@ import { after, before, describe, test } from 'node:test';
 import { createMarkstage, loadConfig } from '../src/app.mjs';
 import { addUser, client, fakeCodec, makeFixture } from '../test/helpers.mjs';
 import { buildEditor } from './build-editor.mjs';
-import { LIBRARY_PORTS, SHOTS, pw, skip, blank } from './support.mjs';
+import { LIBRARY_PORTS, SHOTS, pw, skip, visit } from './support.mjs';
 
 const [PORT, PREVIEW_PORT] = LIBRARY_PORTS;
 const DEV_PORTS = [LIBRARY_PORTS[2], LIBRARY_PORTS.at(-1)];
@@ -68,8 +68,7 @@ describe('a JSON page in the pages editor: what the person may not change is gre
   /** `who` signed in afresh, on the page with its first section selected and the page drawn by the agent */
   async function openAs(who) {
     await ctx.clearCookies();
-    await blank(page);
-    await page.goto(`${BASE}/markstage/#/sign-in?next=${encodeURIComponent('#/p/pages/about-us?sec=0')}`);
+    await visit(page, `${BASE}/markstage/#/sign-in?next=${encodeURIComponent('#/p/pages/about-us?sec=0')}`);
     await page.getByLabel('Email').fill(who.email);
     await page.getByLabel('Password', { exact: true }).fill(who.password);
     await page.getByRole('button', { name: 'Sign in' }).click();

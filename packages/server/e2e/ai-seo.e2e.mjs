@@ -18,7 +18,7 @@ import { createMarkstage, loadConfig } from '../src/app.mjs';
 import { loadCore } from '../src/content/converter.mjs';
 import { addUser, fakeCodec, makeFixture } from '../test/helpers.mjs';
 import { buildEditor } from './build-editor.mjs';
-import { AI_SEO_PORTS, SHOTS, blank, pw, skip } from './support.mjs';
+import { AI_SEO_PORTS, SHOTS, visit, pw, skip } from './support.mjs';
 
 const [PORT, OFF_PORT] = AI_SEO_PORTS;
 // no key from the shell reaches these servers: the one with no `ai` must be off, and nothing may call out
@@ -96,8 +96,7 @@ describe('AI links and fixes in a browser', { skip, timeout: 240_000 }, () => {
     await page.emulateMedia({ colorScheme: 'light' });
   };
   async function signIn(server, to) {
-    await blank(page);
-    await page.goto(`${server.base}/markstage/#/sign-in?next=${encodeURIComponent(to)}`);
+    await visit(page, `${server.base}/markstage/#/sign-in?next=${encodeURIComponent(to)}`);
     await page.getByLabel('Email').fill(server.owner.email);
     await page.getByLabel('Password', { exact: true }).fill(server.owner.password);
     await page.getByRole('button', { name: 'Sign in' }).click();
@@ -105,8 +104,7 @@ describe('AI links and fixes in a browser', { skip, timeout: 240_000 }, () => {
     await page.locator('.ProseMirror p').first().waitFor();
   }
   const go = async (server, hash) => {
-    await blank(page);
-    await page.goto(`${server.base}/markstage/${hash}`);
+    await visit(page, `${server.base}/markstage/${hash}`);
     await page.locator('.ProseMirror p').first().waitFor();
   };
 

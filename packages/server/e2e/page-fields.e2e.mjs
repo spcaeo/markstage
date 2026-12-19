@@ -19,7 +19,7 @@ import { clientConfig, normalizeConfig } from '@markstage/core/site-config';
 import { createMarkstage, loadConfig } from '../src/app.mjs';
 import { addUser, fakeCodec, makeFixture, makePng } from '../test/helpers.mjs';
 import { buildEditor } from './build-editor.mjs';
-import { LIBRARY_PORTS, pw, skip, blank } from './support.mjs';
+import { LIBRARY_PORTS, pw, skip, visit } from './support.mjs';
 
 const [PORT, PREVIEW_PORT] = LIBRARY_PORTS;
 const DEV_PORTS = [LIBRARY_PORTS[2], LIBRARY_PORTS.at(-1)];
@@ -137,8 +137,7 @@ describe('the fields of a JSON entry: an author’s name and photo edited on the
 
   async function open(who = editor, hash = '#/p/people/ann') {
     await ctx.clearCookies();
-    await blank(page);
-    await page.goto(`${BASE}/markstage/#/sign-in?next=${encodeURIComponent(hash)}`);
+    await visit(page, `${BASE}/markstage/#/sign-in?next=${encodeURIComponent(hash)}`);
     await page.getByLabel('Email').fill(who.email);
     await page.getByLabel('Password', { exact: true }).fill(who.password);
     await page.getByRole('button', { name: 'Sign in' }).click();

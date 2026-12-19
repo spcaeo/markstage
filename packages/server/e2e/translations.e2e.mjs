@@ -16,7 +16,7 @@ import { createMarkstage, loadConfig } from '../src/app.mjs';
 import { loadCore } from '../src/content/converter.mjs';
 import { addUser, fakeCodec, makeFixture } from '../test/helpers.mjs';
 import { buildEditor } from './build-editor.mjs';
-import { SHOTS, TRANSLATIONS_PORT as PORT, pw, skip, blank } from './support.mjs';
+import { SHOTS, TRANSLATIONS_PORT as PORT, pw, skip, visit } from './support.mjs';
 
 const BASE = `http://127.0.0.1:${PORT}`;
 // no key from the shell reaches this server: its AI is the stub only
@@ -169,8 +169,7 @@ describe('the Translations screen in a browser', { skip, timeout: 180_000 }, () 
     await rowsAre(['posts/garden/fr-CA']);
     const view = hash();
     assert.deepEqual([params().status, params().locale, params().sort, params().q], ['all', 'fr-CA', 'title', 'gard']);
-    await blank(page);
-    await page.goto(`${BASE}/markstage/${view}`);
+    await visit(page, `${BASE}/markstage/${view}`);
     await rowsAre(['posts/garden/fr-CA']);
     assert.equal(await page.getByRole('searchbox', { name: 'Search titles' }).inputValue(), 'gard');
   });
@@ -191,12 +190,10 @@ describe('the Translations screen in a browser', { skip, timeout: 180_000 }, () 
     assert.equal(await d.locator('[data-field="description"] .ms-tr-badge').textContent(), 'Done');
     await shot('row');
     // a link to the open row opens it again
-    await blank(page);
-    await page.goto(`${BASE}/markstage/#/translations?item=posts/harbour/fr-CA`);
+    await visit(page, `${BASE}/markstage/#/translations?item=posts/harbour/fr-CA`);
     await drawer().locator('[data-field="title"]').waitFor();
     // a link to nothing says so
-    await blank(page);
-    await page.goto(`${BASE}/markstage/#/translations?item=posts/nowhere/fr-CA`);
+    await visit(page, `${BASE}/markstage/#/translations?item=posts/nowhere/fr-CA`);
     await drawer().getByText('Not available to you').waitFor();
 
     // Draft with AI: Post settings at that region, with the AI's draft beside its fields

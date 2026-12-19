@@ -18,7 +18,7 @@ import { createMarkstage, loadConfig } from '../src/app.mjs';
 import { loadCore } from '../src/content/converter.mjs';
 import { addUser, fakeCodec, makeFixture } from '../test/helpers.mjs';
 import { buildEditor } from './build-editor.mjs';
-import { AUTHORS_PORT as PORT, SHOTS, pw, skip, blank } from './support.mjs';
+import { AUTHORS_PORT as PORT, SHOTS, pw, skip, visit } from './support.mjs';
 
 const BASE = `http://127.0.0.1:${PORT}`;
 const SITE_CONFIG = `export default {
@@ -52,8 +52,7 @@ describe('authors in a browser', { skip, timeout: 240_000 }, () => {
     await page.emulateMedia({ colorScheme: 'light' });
   };
   const open = async (where) => {
-    await blank(page);
-    await page.goto(`${BASE}/markstage/${where}`);
+    await visit(page, `${BASE}/markstage/${where}`);
   };
   async function signIn(who, to) {
     await page.context().clearCookies();

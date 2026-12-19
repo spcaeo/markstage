@@ -19,7 +19,7 @@ import { after, before, describe, test } from 'node:test';
 import { createMarkstage, loadConfig } from '../src/app.mjs';
 import { addUser, client, fakeCodec, makeFixture } from '../test/helpers.mjs';
 import { buildEditor } from './build-editor.mjs';
-import { LIBRARY_PORTS, SHOTS, pw, skip, blank } from './support.mjs';
+import { LIBRARY_PORTS, SHOTS, pw, skip, visit } from './support.mjs';
 
 const [PORT, PREVIEW_PORT] = LIBRARY_PORTS;
 const DEV_PORTS = [LIBRARY_PORTS[2], LIBRARY_PORTS.at(-1)];
@@ -78,8 +78,7 @@ describe('Library sections dropped onto the page', { skip }, () => {
     await page.emulateMedia({ colorScheme: 'light' });
   };
   const open = async (where) => {
-    await blank(page);
-    await page.goto(`${BASE}/markstage/${where}`);
+    await visit(page, `${BASE}/markstage/${where}`);
   };
   /** the editor open on page `id` with the picker at the end, the page drawn with `n` sections */
   const openPage = async (id, extra = '') => {

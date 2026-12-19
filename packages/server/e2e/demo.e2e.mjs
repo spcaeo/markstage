@@ -17,7 +17,7 @@ import { after, before, describe, test } from 'node:test';
 import { buildDemo } from '../../../scripts/demo/build-demo.mjs';
 import { serveStatic } from '../../../scripts/demo/lib.mjs';
 import { contrastIn, judge } from '../../editor/scripts/canvas-contrast.mjs';
-import { DEMO_PORT, blank, pw, skip } from './support.mjs';
+import { DEMO_PORT, visit, pw, skip } from './support.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const BASE_PATH = '/try-markstage/';
@@ -33,8 +33,7 @@ describe('the live demo, built and served as static files', { skip, timeout: 300
   const canvas = () => page.locator('.ms-canvas > .ProseMirror');
   const heading = () => canvas().locator('h2', { hasText: HEADING }).first();
   const open = async (hash = `#/e/posts/${ID}`) => {
-    await blank(page);
-    await page.goto(`${EDITOR}${hash}`);
+    await visit(page, `${EDITOR}${hash}`);
     if (hash.startsWith('#/e/')) await canvas().first().waitFor({ timeout: 60_000 });
   };
 

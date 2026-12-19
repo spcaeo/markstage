@@ -4,9 +4,20 @@ What changed in each Markstage release, in plain words. The newest is first. Ver
 [semantic versioning](https://semver.org); while Markstage is 0.x, a minor version may change how things work.
 docs/RELEASES.md says how a release is made.
 
+## 0.15.2 (19 December 2026)
+
+The first release with everything listed under 0.15.0. 0.15.0 and 0.15.1 were never published: some of their tests
+failed on Linux, and the causes were in the tests.
+
+### Fixed
+
+- A test of the page that follows the panel no longer deletes a picture while Astro's dev server runs. Astro answers with
+  an error for every page once a picture that was used is gone, so the tests after it failed on a slow computer.
+- A browser test tries again when the browser gives up opening a page because it is still leaving the one before.
+
 ## 0.15.1 (19 December 2026)
 
-The first release with everything listed under 0.15.0, which was never published: some of its tests failed on Linux.
+Never published; see 0.15.2.
 
 ### Fixed
 

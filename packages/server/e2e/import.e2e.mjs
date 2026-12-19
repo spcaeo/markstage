@@ -20,7 +20,7 @@ import { loadCore } from '../src/content/converter.mjs';
 import { addUser, fakeCodec, makeFixture } from '../test/helpers.mjs';
 import { fixture, oldFiles } from '../test/site-import.mjs';
 import { buildEditor } from './build-editor.mjs';
-import { IMPORT_PORTS, SHOTS, blank, pw, skip } from './support.mjs';
+import { IMPORT_PORTS, SHOTS, visit, pw, skip } from './support.mjs';
 
 const [PORT, OLD_PORT] = IMPORT_PORTS;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -108,8 +108,7 @@ describe('importing a site in a browser', { skip, timeout: 240_000 }, () => {
   });
 
   test('WordPress through GraphQL, from the screen: the endpoint, the search plugin, more fields, and where pictures are kept', async () => {
-    await blank(page);
-    await page.goto(`${BASE}/markstage/#/import?source=wordpress&from=api`);
+    await visit(page, `${BASE}/markstage/#/import?source=wordpress&from=api`);
     await page.getByLabel('The site’s address').waitFor();
     assert.equal(await page.getByLabel('GraphQL address (optional)').count(), 0, 'the REST form has no GraphQL fields');
     await page.getByRole('button', { name: 'GraphQL (WPGraphQL)' }).click();
@@ -145,8 +144,7 @@ describe('importing a site in a browser', { skip, timeout: 240_000 }, () => {
   test('choose WordPress, upload the export: the plan in plain words, nothing written or fetched', async () => {
     const headBefore = fx.git('rev-parse', 'HEAD').trim();
     hits.length = 0; // what the GraphQL plan before it asked is not this plan's
-    await blank(page);
-    await page.goto(`${BASE}/markstage/#/import`);
+    await visit(page, `${BASE}/markstage/#/import`);
     await page.locator('.ms-imp-source', { hasText: 'WordPress' }).click();
     await page.waitForURL(/#\/import\?source=wordpress$/);
     await page.getByLabel('Export file').setInputFiles(wxrFile);

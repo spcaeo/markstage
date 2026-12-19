@@ -19,7 +19,7 @@ import { after, before, describe, test } from 'node:test';
 import { createMarkstage, loadConfig } from '../src/app.mjs';
 import { addUser, client, fakeCodec, makeFixture } from '../test/helpers.mjs';
 import { buildEditor } from './build-editor.mjs';
-import { PORT_BASE, SHOTS, pw, skip, blank } from './support.mjs';
+import { PORT_BASE, SHOTS, pw, skip, visit } from './support.mjs';
 
 const PORT = PORT_BASE + 12;
 const PREVIEW_PORT = PORT_BASE + 14;
@@ -79,8 +79,7 @@ describe('the Library in a browser', { skip }, () => {
   };
   /** the editor loaded afresh at `where` (each test starts from a clean app, not the last test's state) */
   const open = async (where) => {
-    await blank(page);
-    await page.goto(`${BASE}/markstage/${where}`);
+    await visit(page, `${BASE}/markstage/${where}`);
   };
   const saved = async () => {
     await page.keyboard.press('ControlOrMeta+s');

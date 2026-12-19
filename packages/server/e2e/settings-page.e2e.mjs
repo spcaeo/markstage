@@ -16,7 +16,7 @@ import { after, before, describe, test } from 'node:test';
 import { createMarkstage, loadConfig } from '../src/app.mjs';
 import { addUser, fakeCodec, makeFixture } from '../test/helpers.mjs';
 import { buildEditor } from './build-editor.mjs';
-import { LIBRARY_PORTS, pw, skip, blank } from './support.mjs';
+import { LIBRARY_PORTS, pw, skip, visit } from './support.mjs';
 
 const [PORT, PREVIEW_PORT] = LIBRARY_PORTS;
 const DEV_PORTS = [LIBRARY_PORTS[2], LIBRARY_PORTS.at(-1)];
@@ -119,8 +119,7 @@ describe('the site’s settings as a real page: the header, footer and pop-ups e
   async function open() {
     const hash = '#/p/settings/site';
     await ctx.clearCookies();
-    await blank(page);
-    await page.goto(`${BASE}/markstage/#/sign-in?next=${encodeURIComponent(hash)}`);
+    await visit(page, `${BASE}/markstage/#/sign-in?next=${encodeURIComponent(hash)}`);
     await page.getByLabel('Email').fill(owner.email);
     await page.getByLabel('Password', { exact: true }).fill(owner.password);
     await page.getByRole('button', { name: 'Sign in' }).click();

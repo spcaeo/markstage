@@ -20,7 +20,7 @@ import { after, before, describe, test } from 'node:test';
 import { createMarkstage, loadConfig } from '../src/app.mjs';
 import { addUser, fakeCodec, makeFixture } from '../test/helpers.mjs';
 import { buildEditor } from './build-editor.mjs';
-import { LIBRARY_PORTS, pw, skip, blank } from './support.mjs';
+import { LIBRARY_PORTS, pw, skip, visit } from './support.mjs';
 
 const [PORT, PREVIEW_PORT] = LIBRARY_PORTS;
 const DEV_PORTS = [LIBRARY_PORTS[2], LIBRARY_PORTS.at(-1)];
@@ -115,8 +115,7 @@ describe('a script on the preview origin cannot change fields or save in the pag
     page = await ctx.newPage();
     page.on('pageerror', (e) => console.error('page error:', e.message));
     page.on('request', (r) => r.method() === 'PUT' && r.url().includes('/entries/about-us') && puts.push(r.postData()));
-    await blank(page);
-    await page.goto(`${BASE}/markstage/#/sign-in?next=${encodeURIComponent('#/p/pages/about-us')}`);
+    await visit(page, `${BASE}/markstage/#/sign-in?next=${encodeURIComponent('#/p/pages/about-us')}`);
     await page.getByLabel('Email').fill(owner.email);
     await page.getByLabel('Password', { exact: true }).fill(owner.password);
     await page.getByRole('button', { name: 'Sign in' }).click();

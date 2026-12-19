@@ -20,7 +20,9 @@ built from even before anyone signs in.
 smoke test fetches the editor's bundle and `/markstage/api/release` and fails when the two lines differ: a stale
 editor build or a stale image is caught at once.
 
-**Cutting a release.** On a clean `main`, after the whole test suite:
+**Cutting a release.** On a clean `main`, after the whole test suite, and after `git push origin main` with the CI of that
+commit green on GitHub. It runs on Linux, where a file watcher and a slower machine find what a Mac does not; a version
+that fails there is used up, as a number that has gone up is never used again:
 
     npm run release -- minor        # or patch, major, or an exact 1.2.3
     git push origin main v0.3.0

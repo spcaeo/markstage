@@ -149,24 +149,7 @@ server.listen(Number(process.argv[2]), '127.0.0.1');
  */
 export const foldNav = (ctx) => ctx.addInitScript(() => localStorage.setItem('markstage.drawer', JSON.stringify({ folded: true })));
 
-/**
- * A fresh start for the next page: the tab goes to about:blank first, so the editor loads anew. When the editor is
- * still moving (a redirect, a hash change, an entry opening), the browser can abort that navigation
- * (net::ERR_ABORTED) or leave it waiting; each try waits 5 s at most for the blank page to commit and it is tried
- * again a few times instead of failing the test. Every e2e file uses this, never a bare goto('about:blank')
- * (test/e2e-hygiene.test.mjs).
- */
-export async function blank(page) {
-  for (let i = 0; ; i++) {
-    try {
-      await page.goto('about:blank', { waitUntil: 'commit', timeout: 5000 });
-      return;
-    } catch (e) {
-      if (i >= 4 || !/ERR_ABORTED|interrupted by another navigation|Timeout/.test(String(e?.message))) throw e;
-      await page.waitForTimeout(200);
-    }
-  }
-}
+export { blank, visit } from './visit.mjs';
 
 /**
  * The fidelity of a JSON page's own fields (docs/CANVAS-FIDELITY.md, docs/CONFIG.md "Fields of a JSON entry"): each

@@ -31,7 +31,7 @@ import { createMarkstage, loadConfig } from '../src/app.mjs';
 import { loadCore } from '../src/content/converter.mjs';
 import { staticFileIn } from '../src/static-file.mjs';
 import { addUser, fakeCodec, freePort, makeFixture } from '../test/helpers.mjs';
-import { CANVAS_SERVER_PORTS, DEV_PORTS, PREVIEW_PORT, SHOTS, blank, boundFidelity, pw, skip } from './support.mjs';
+import { CANVAS_SERVER_PORTS, DEV_PORTS, PREVIEW_PORT, SHOTS, visit, boundFidelity, pw, skip } from './support.mjs';
 
 const [PORT, SITE_PORT] = CANVAS_SERVER_PORTS;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -145,8 +145,7 @@ describe('the canvas in its built page, on a server', { skip, timeout: 420_000 }
   });
 
   test("the page's scripts never run on the CMS origin; its first head script runs sandboxed; nothing on another host is asked for", async () => {
-    await blank(page);
-    await page.goto(`${BASE}/markstage/#/e/posts/${HOSTILE}`);
+    await visit(page, `${BASE}/markstage/#/e/posts/${HOSTILE}`);
     await page.locator('.ms-sheet.is-shell .ms-canvas > .ProseMirror').waitFor({ timeout: 60_000 });
     await page.waitForTimeout(500);
     assert.equal(await page.evaluate(() => window.__ran ?? null), null, 'no script and no handler of the page ran in the editor');
@@ -171,8 +170,7 @@ describe('the canvas in its built page, on a server', { skip, timeout: 420_000 }
   });
 
   test('a word typed and saved changes that one line of the file; the page is drawn around the canvas again', async () => {
-    await blank(page);
-    await page.goto(`${BASE}/markstage/#/e/posts/${ID}`);
+    await visit(page, `${BASE}/markstage/#/e/posts/${ID}`);
     await page.locator('.ms-sheet.is-shell .ms-canvas > .ProseMirror').waitFor({ timeout: 60_000 });
     const before = fx.git('rev-parse', 'HEAD').trim();
     const first = page.locator('.ms-canvas > .ProseMirror > p').first();
@@ -191,8 +189,7 @@ describe('the canvas in its built page, on a server', { skip, timeout: 420_000 }
   });
 
   test('a draft no build has yet: the sheet of paper, and a quiet note that says why', async () => {
-    await blank(page);
-    await page.goto(`${BASE}/markstage/#/e/posts/a-draft`);
+    await visit(page, `${BASE}/markstage/#/e/posts/a-draft`);
     await page.locator('.ms-canvas > .ProseMirror').waitFor();
     const note = page.locator('.ms-pg-bar[data-shell-note] .ms-pg-bar__note');
     await note.waitFor();
@@ -201,8 +198,7 @@ describe('the canvas in its built page, on a server', { skip, timeout: 420_000 }
     assert.equal(await page.locator('.ms-pg-bar [data-readers]').isVisible(), false);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'canvas-server-not-built.png') });
     // back to a built entry: the page again, the note gone
-    await blank(page);
-    await page.goto(`${BASE}/markstage/#/e/posts/${ID}`);
+    await visit(page, `${BASE}/markstage/#/e/posts/${ID}`);
     await page.locator('.ms-sheet.is-shell .ms-canvas > .ProseMirror').waitFor({ timeout: 60_000 });
     assert.equal(await page.locator('.ms-pg-bar[data-shell-note]').count(), 0);
   });

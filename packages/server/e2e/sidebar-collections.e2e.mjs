@@ -17,7 +17,7 @@ import { clientConfig, normalizeConfig } from '@markstage/core/site-config';
 import { createMarkstage, loadConfig } from '../src/app.mjs';
 import { addUser, fakeCodec, makeFixture } from '../test/helpers.mjs';
 import { buildEditor } from './build-editor.mjs';
-import { LIBRARY_PORTS, pw, skip, blank } from './support.mjs';
+import { LIBRARY_PORTS, pw, skip, visit } from './support.mjs';
 
 const [PORT, PREVIEW_PORT] = LIBRARY_PORTS;
 const DEV_PORTS = [LIBRARY_PORTS[2], LIBRARY_PORTS.at(-1)];
@@ -79,8 +79,7 @@ describe('the sidebar lists every kind of content: data collections with address
     ctx = await browser.newContext({ viewport: { width: 1440, height: 800 }, colorScheme: 'light' });
     page = await ctx.newPage();
     page.on('pageerror', (e) => console.error('page error:', e.message));
-    await blank(page);
-    await page.goto(`${BASE}/markstage/#/sign-in?next=${encodeURIComponent('#/')}`);
+    await visit(page, `${BASE}/markstage/#/sign-in?next=${encodeURIComponent('#/')}`);
     await page.getByLabel('Email').fill(owner.email);
     await page.getByLabel('Password', { exact: true }).fill(owner.password);
     await page.getByRole('button', { name: 'Sign in' }).click();

@@ -16,7 +16,7 @@ import { after, before, describe, test } from 'node:test';
 import { createMarkstage, loadConfig } from '../src/app.mjs';
 import { addUser, fakeCodec, makeFixture } from '../test/helpers.mjs';
 import { buildEditor } from './build-editor.mjs';
-import { AI_SUGGEST_PORTS, SHOTS, blank, pw, skip } from './support.mjs';
+import { AI_SUGGEST_PORTS, SHOTS, visit, pw, skip } from './support.mjs';
 
 const [PORT, OFF_PORT] = AI_SUGGEST_PORTS;
 // no key from the shell reaches these servers: the one with no `ai` must be off, and nothing may call out
@@ -204,8 +204,7 @@ describe('the writing help on the page', { skip }, () => {
     const sel = params().sel;
     await card().getByRole('button', { name: 'Close the writing help' }).click();
     // the link, opened afresh (as from a message)
-    await blank(page);
-    await page.goto(`${on.base}/markstage/#/e/posts/letters?suggest=rewrite&sel=${sel}&how=tone:formal`);
+    await visit(page, `${on.base}/markstage/#/e/posts/letters?suggest=rewrite&sel=${sel}&how=tone:formal`);
     assert.equal(await settled(), 'ready');
     assert.match(await card().locator('.ms-ai__title').textContent(), /Formal tone/);
     await card().getByRole('button', { name: 'Reject' }).click();
@@ -226,8 +225,7 @@ describe('the writing help on the page', { skip }, () => {
     await select(0);
     await page.waitForTimeout(300);
     assert.equal(await page.getByRole('button', { name: /^Improve with AI/ }).isVisible(), false);
-    await blank(page);
-    await page.goto(`${off.base}/markstage/#/e/posts/letters?suggest=rewrite&sel=1-5&how=fix`);
+    await visit(page, `${off.base}/markstage/#/e/posts/letters?suggest=rewrite&sel=1-5&how=fix`);
     assert.equal(await settled(), 'off');
     assert.match(await card().locator('.ms-ai__state').textContent(), /AI suggestions are off on this server\. To turn them on, set MARKSTAGE_AI_KEY/);
     assert.equal(await card().locator('.ms-ai__env .ms-copyable__text').textContent(), 'MARKSTAGE_AI_KEY');

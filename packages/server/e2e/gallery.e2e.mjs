@@ -17,7 +17,7 @@ import { after, before, describe, test } from 'node:test';
 import { createMarkstage, loadConfig } from '../src/app.mjs';
 import { addUser, fakeCodec, makeFixture } from '../test/helpers.mjs';
 import { buildEditor } from './build-editor.mjs';
-import { PORT_BASE, SHOTS, pw, skip, blank } from './support.mjs';
+import { PORT_BASE, SHOTS, pw, skip, visit } from './support.mjs';
 
 const PORT = PORT_BASE + 88;
 const PREVIEW_PORT = PORT_BASE + 90;
@@ -103,8 +103,7 @@ describe('the section gallery in a browser', { skip, timeout: 120_000 }, () => {
     await page.setViewportSize({ width: 1440, height: 1000 });
   };
   const open = async (where) => {
-    await blank(page);
-    await page.goto(`${BASE}/markstage/${where}`);
+    await visit(page, `${BASE}/markstage/${where}`);
   };
 
   before(async () => {

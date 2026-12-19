@@ -18,7 +18,7 @@ import { after, before, describe, test } from 'node:test';
 import { createMarkstage, loadConfig } from '../src/app.mjs';
 import { addUser, client, fakeCodec, makeFixture } from '../test/helpers.mjs';
 import { buildEditor } from './build-editor.mjs';
-import { PORT_BASE, SHOTS, pw, skip, blank } from './support.mjs';
+import { PORT_BASE, SHOTS, pw, skip, visit } from './support.mjs';
 
 const PORT = PORT_BASE + 82;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -75,8 +75,7 @@ describe('the Groups screen in a browser', { skip }, () => {
     await page.emulateMedia({ colorScheme: 'light' });
   };
   const open = async (where) => {
-    await blank(page);
-    await page.goto(`${BASE}/markstage/${where}`);
+    await visit(page, `${BASE}/markstage/${where}`);
   };
   const signIn = async (who) => {
     await page.context().clearCookies();

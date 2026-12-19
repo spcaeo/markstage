@@ -18,7 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before, describe, test } from 'node:test';
 import { checkFidelity, report } from '../../editor/scripts/canvas-fidelity.mjs';
-import { CANVAS_SHELL_PORT, SHOTS, boundFidelity, pw, skip, blank } from './support.mjs';
+import { CANVAS_SHELL_PORT, SHOTS, boundFidelity, pw, skip, visit } from './support.mjs';
 
 const BASE = `http://127.0.0.1:${CANVAS_SHELL_PORT}`;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -97,8 +97,7 @@ describe('the canvas in its page (canvas.shell)', { skip, timeout: 240_000 }, ()
     assert.equal(await page.locator('.ms-canvas > .ProseMirror').isVisible(), false);
     assert.equal(await page.locator('[data-readers]').getAttribute('aria-pressed'), 'true');
     // opened from its URL, it is on
-    await blank(page);
-    await page.goto(`${BASE}/markstage/#/e/posts/${ID}?readers=1`);
+    await visit(page, `${BASE}/markstage/#/e/posts/${ID}?readers=1`);
     await page.locator('.ms-sheet.is-readers .ms-pg-readers').waitFor();
     await page.locator('[data-readers]').click();
     await page.waitForURL((u) => !u.hash.includes('readers'));
@@ -108,8 +107,7 @@ describe('the canvas in its page (canvas.shell)', { skip, timeout: 240_000 }, ()
 
   test("a pack keeps a part of the page live: the list of contents follows the headings, scrolls to one, and a switch takes it away", async () => {
     // a reading post: the page lists its h2s above the text (examples/blog/markstage/contents.ts)
-    await blank(page);
-    await page.goto(`${BASE}/markstage/#/e/posts/writing-with-source-mode`);
+    await visit(page, `${BASE}/markstage/#/e/posts/writing-with-source-mode`);
     await page.locator('.ms-sheet.is-shell .ms-canvas > .ProseMirror').waitFor({ timeout: 60_000 });
     const items = () => page.locator('.ms-pg nav.post__contents a').allTextContents();
     const h2s = await page.locator('.ms-canvas > .ProseMirror > h2').allTextContents();

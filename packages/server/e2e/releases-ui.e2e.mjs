@@ -20,7 +20,7 @@ import { after, before, describe, test } from 'node:test';
 import { TMP_ROOT, addUser, client } from '../test/helpers.mjs';
 import { releaseServer } from '../test/release-site.mjs';
 import { buildEditor } from './build-editor.mjs';
-import { RELEASES_UI_PORT, SHOTS, pw, skip, blank } from './support.mjs';
+import { RELEASES_UI_PORT, SHOTS, pw, skip, visit } from './support.mjs';
 
 describe('the Releases screens in a browser', { skip }, () => {
   let fx, srv, clock, shareOrigin, browser, ctx, page, owner, ed, rid, lid, shared;
@@ -28,8 +28,7 @@ describe('the Releases screens in a browser', { skip }, () => {
   const hash = () => decodeURIComponent(new URL(page.url()).hash);
   const read = (rel) => fs.readFileSync(path.join(fx.site, rel), 'utf8');
   const open = async (where) => {
-    await blank(page);
-    await page.goto(`${srv.base}/markstage/${where}`);
+    await visit(page, `${srv.base}/markstage/${where}`);
   };
   const title = (text) => page.locator('h1.ms-adm-title', { hasText: text }).waitFor();
   const shots = async (name) => {

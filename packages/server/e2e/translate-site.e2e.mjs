@@ -15,7 +15,7 @@ import { createMarkstage, loadConfig } from '../src/app.mjs';
 import { loadCore } from '../src/content/converter.mjs';
 import { addUser, fakeCodec, makeFixture } from '../test/helpers.mjs';
 import { buildEditor } from './build-editor.mjs';
-import { SHOTS, TRANSLATE_SITE_PORT as PORT, blank, pw, skip } from './support.mjs';
+import { SHOTS, TRANSLATE_SITE_PORT as PORT, visit, pw, skip } from './support.mjs';
 
 const BASE = `http://127.0.0.1:${PORT}`;
 // no key from the shell reaches this server: its AI is the stub only
@@ -109,8 +109,7 @@ describe('translate the site with AI in a browser', { skip, timeout: 180_000 }, 
     // a choice is the URL's at once; a link opens the form as it was
     await page.getByRole('checkbox', { name: /^Skip entries/ }).uncheck();
     await page.waitForFunction(() => location.hash.includes('all=1'));
-    await blank(page);
-    await page.goto(`${BASE}/markstage/#/translate?all=1`);
+    await visit(page, `${BASE}/markstage/#/translate?all=1`);
     assert.equal(await page.getByRole('checkbox', { name: /^Skip entries/ }).isChecked(), false);
     await page.getByRole('checkbox', { name: /^Skip entries/ }).check();
     const head = fx.git('rev-parse', 'HEAD').trim();
