@@ -12,7 +12,8 @@
 // not write back byte for byte: such a file is not opened for editing, so it can never be saved wrong.
 import { registry } from '../blocks.mjs';
 import { MdxError, mdxCodeOf, mdxErrorOf, mdxParser } from './mdx.mjs';
-import { makeParser, splitFrontmatter } from './parse.mjs';
+import { splitFrontmatter } from '../frontmatter-range.mjs';
+import { makeParser } from './parse.mjs';
 import { makePrinter } from './print.mjs';
 import { makeSurgical } from './surgical.mjs';
 
@@ -52,7 +53,9 @@ export function createConverter({ packs = [], mdx = false } = {}) {
     if (text === '') return frontmatter + (orig.length ? '' : body);
     const lead = orig.length ? body.slice(0, orig[0].start) : frontmatter ? '\n' : '';
     const trail = orig.length ? body.slice(orig[orig.length - 1].end) : '\n';
-    return frontmatter + lead + text + trail;
+    // a file that ended with its closing `---` gets the line end the new body needs
+    const gap = frontmatter && !frontmatter.endsWith('\n') ? '\n' : '';
+    return frontmatter + gap + lead + text + trail;
   }
 
   function changedBlocks(doc, originalText) {

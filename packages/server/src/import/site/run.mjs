@@ -148,7 +148,53 @@ export function createSiteRun(app, entries, { mediaAt, remember }) {
       const p = last;
       const rel = idsFileOf(p.source);
       const hook = Boolean(config.redirects);
-      const paths = p.redirects;
+      // Every moved address goes to where its page, picture or author really is now: what the server reports for what
+      // was written. One whose page, picture or author did not come in (a write that failed, a picture that could not
+      // be fetched) is not written at all, so no old address is sent to nothing.
+      const mapRow = (kind, sid) => app.db.prepare('SELECT * FROM import_map WHERE source = ? AND kind = ? AND source_id = ?').get(p.source, kind, sid);
+      const entryAt = (sid) => {
+        const row = mapRow('entry', sid);
+        const c = row && store.collections.find((x) => x.id === row.collection);
+        return c && store.exists(c, row.target) ? store.summarize(c, row.target, store.read(c, row.target).text).url ?? null : null;
+      };
+      const mediaNow = (sid) => {
+        const row = mapRow('media', sid);
+        const file = row && app.db.prepare('SELECT path FROM media WHERE id = ?').get(row.target);
+        return file ? app.mediaPrepare.urlOf(file.path) : null;
+      };
+      const wherever = (owner, planned) => {
+        const at = owner.indexOf(':');
+        const [kind, key] = at < 0 ? [owner, ''] : [owner.slice(0, at), owner.slice(at + 1)];
+        if (kind === 'entry') return entryAt(key);
+        if (kind === 'media') return mediaNow(key);
+        if (kind === 'author') return app.authors?.enabled && app.authors.files.exists(key) ? planned : null;
+        return planned;
+      };
+      const drifted = new Set();
+      const dropped = new Set(); // entries that did not come in but had old addresses to send on
+      const moved = (owner, planned) => {
+        const to = owner ? wherever(owner, planned) : planned;
+        if (to && to !== planned && owner?.startsWith('entry:')) drifted.add(owner.slice(6));
+        if (!to && owner?.startsWith('entry:')) dropped.add(owner.slice(6));
+        return to;
+      };
+      const paths = [];
+      for (const r of p.redirects) {
+        const to = moved(p.owners.redirects[r.from], r.to);
+        if (to && to !== r.from) paths.push({ from: r.from, to });
+      }
+      const movedIds = Object.fromEntries(Object.keys(p.ids).map((k) => [k, {}]));
+      for (const [k, byId] of Object.entries(p.ids)) for (const [v, planned] of Object.entries(byId)) {
+        const to = moved(p.owners.ids[k][v], planned);
+        if (to) movedIds[k][v] = to;
+      }
+      for (const sid of drifted) p.review.push({ kind: 'redirect', text: `Its address came out as ${entryAt(sid)}, not the one the plan showed. Its old addresses go to the real one; a link to it inside another text may still have the planned one.`, entry: sid });
+      for (const sid of dropped) {
+        const why = result.entries.find((e) => e.sourceId === sid)?.problem;
+        p.review.push({ kind: 'redirect', text: `It was not written${why ? `: ${why.replace(/\.$/, '')}` : ''}. Its old address was not sent on, and a link to it inside another text points to the address it will have once it is imported. Run the import again when the cause is gone.`, entry: sid });
+      }
+      p.ids = movedIds;
+      p.redirects = paths;
       const out = await repoLock.run(async () => {
         const before = await git.dirty();
         let files = [];
@@ -180,7 +226,7 @@ export function createSiteRun(app, entries, { mediaAt, remember }) {
     };
     result.media = last.plan.media.map((m) => {
       const row = mediaRow(m.sourceId);
-      return { sourceId: m.sourceId, url: m.url, action: row ? (fetchedNow.has(m.sourceId) ? 'fetch' : 'reuse') : 'skip', ...(row ? { id: row.id, path: row.path, alt: Boolean(row.alt?.trim()) } : { problem: m.problem ?? 'It could not be brought in; its pages keep its old address.' }) };
+      return { sourceId: m.sourceId, url: m.url, action: row ? (fetchedNow.has(m.sourceId) ? 'fetch' : 'reuse') : 'skip', ...(row ? { id: row.id, path: row.path, alt: Boolean(row.alt?.trim()) } : { problem: m.problem ?? 'It could not be brought in.' }) };
     });
     const mediaIdOf = new Map(result.media.filter((m) => m.id).map((m) => [m.sourceId, m.id]));
     const withAlt = new Set(result.media.filter((m) => m.alt).map((m) => m.sourceId));
@@ -190,7 +236,7 @@ export function createSiteRun(app, entries, { mediaAt, remember }) {
         const e = r.entry ? where.get(r.entry) : null;
         return { ...r, ...(e ? { entry: { sourceId: e.sourceId, collection: e.collection, id: e.action === 'skip' ? null : e.id, title: e.title } } : {}), ...(r.media ? { media: { sourceId: r.media, id: mediaIdOf.get(r.media) ?? null } } : {}) };
       });
-    for (const m of result.media.filter((x) => x.problem)) result.review.push({ kind: 'media', text: `${m.url.split('/').pop()}: ${m.problem}`, media: { sourceId: m.sourceId, id: null } });
+    for (const m of result.media.filter((x) => x.problem)) result.review.push({ kind: 'media', text: `${m.url.split('/').pop()}: ${m.problem} Its old address is not sent on, and the pages that use it keep the old address.`, media: { sourceId: m.sourceId, id: null } });
     const count = (list, key) => list.reduce((o, x) => ((o[x[key]] = (o[x[key]] ?? 0) + 1), o), {});
     // what the plan left out before any item was made (a kind with no collection chosen, menus and the like) is in
     // the report too, so it accounts for everything the plan did

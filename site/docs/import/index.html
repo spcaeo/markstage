@@ -481,6 +481,13 @@ static host cannot match an address by its query, so WordPress's <code>?p=12</co
 are kept in <code>markstage/import/&lt;source&gt;.json</code> in the site's repository, for the site (or its host's rules) to use; a
 site with no redirects hook finds its paths there too. An address a page of the site already answers is never
 redirected.</p>
+<p>An old address goes to the address the entry has once written, not to a guess. The plan works that address out from the
+entry as it will be saved: every mapped field (<code>meta.*</code> and <code>acf.*</code> too, so a topic or a date that builds the address is
+counted), the id it gets (a taken one with its number), and the status, slug, author and date a new entry is given. The
+links inside the texts and the <code>?p=</code> and <code>?page_id=</code> links use the same address, so the plan and the run give the same
+answer. The run then sends each old address to the address the server reports for the written entry, and writes none for
+an entry that did not come in, a picture that could not be fetched or an author that was not made. A link to an entry
+that will not be there keeps the old address, and the review list says so.</p>
 <p>From WordPress, the old feed <code>/feed/</code> goes to the site's own feed (the head kit's <code>/rss.xml</code>, HEAD-KIT.md &quot;Feeds&quot;),
 so its readers keep getting new posts. When the site makes no feed, the review list says so instead.</p>
 <h2 id="safety">Safety</h2>

@@ -6,7 +6,6 @@ import { kindsOf } from './rules.mjs';
 
 const core = await import('@markstage/core').catch(() => null);
 const MAX_SIDE = 400_000;
-const FRONT = /^---\r?\n[\s\S]*?\r?\n---\r?\n/;
 // frontmatter leaves a save sets to its own time: both sides moving one is not a conflict (the later wins)
 const STAMPS = /^(modified|updated|updatedAt|lastModified|modifiedAt)$/;
 
@@ -66,7 +65,7 @@ export function createConflictWords(app) {
         if (blocks) return { blocks, where: open.slice(0, 5) };
         const changes = {};
         for (const k of new Set([...Object.keys(fm[1]), ...Object.keys(data.merged)])) if (JSON.stringify(fm[1][k] ?? null) !== JSON.stringify(data.merged[k] ?? null)) changes[k] = data.merged[k] ?? null;
-        const head = core.hasFrontmatter(ours) ? FRONT.exec(Object.keys(changes).length ? core.setFrontmatter(ours, changes) : ours)[0] : '';
+        const head = core.splitFrontmatter(core.hasFrontmatter(ours) && Object.keys(changes).length ? core.setFrontmatter(ours, changes) : ours).frontmatter.replace(/---[ \t]*$/, '---\n');
         return { text: `${head}${head ? '\n' : ''}${body.merged.join('\n\n')}\n` };
       } catch {
         return null;

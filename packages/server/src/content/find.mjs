@@ -14,6 +14,7 @@
 //                                                          per other group)
 //   POST /site/replace {q, with, case, whole, keep, entries: [{collection, id, version, kinds?}]}
 //                                                          {commit, changed, skipped, job}
+import { frontmatterAt } from '@markstage/core/frontmatter';
 import { atLeast } from '../roles.mjs';
 import { badRequest, forbidden, sha1 } from '../util.mjs';
 import { DEFAULT_KINDS, KINDS, placesOf } from './find-places.mjs';
@@ -55,7 +56,7 @@ export const newTextOf = (o, json) => (m) => {
  * words; `read` is a plain-text match's context as it reads; `to` its new text (given `to`, a newTextOf).
  */
 export function samplesOf(text, re, { format = 'md', max = MAX_SAMPLES, to } = {}) {
-  const fmEnd = format === 'md' ? (/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/.exec(text)?.[0].length ?? 0) : text.length;
+  const fmEnd = format === 'md' ? (frontmatterAt(text)?.end ?? 0) : text.length;
   const places = placesOf(text, { format });
   const out = [];
   const kinds = {};

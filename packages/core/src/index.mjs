@@ -1,7 +1,7 @@
 // @markstage/core: the document model and the Markdown converter with block packs. Pure ESM; runs in Node and in
 // the browser (the editor uses it for Source mode and Copy as Markdown).
 export { createConverter, rawHtmlOf } from './markdown/converter.mjs';
-export { splitFrontmatter } from './markdown/parse.mjs';
+export { FrontmatterError, frontmatterAt, splitFrontmatter } from './frontmatter-range.mjs';
 export { markdownUrls } from './markdown/urls.mjs';
 export { componentsConfigOf, richOf } from './components-config.mjs';
 export { MdxError, applyProps, importedNames, mdxCodeOf, LITERAL_KINDS, MDX_TYPES } from './markdown/mdx.mjs';

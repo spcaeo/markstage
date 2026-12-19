@@ -1,18 +1,16 @@
-// YAML frontmatter of a Markdown entry: read it as an object (writing it surgically comes with the settings drawer).
+// YAML frontmatter of a Markdown entry: read it as an object (frontmatter-write.mjs writes it, key by key).
 import YAML from 'yaml';
+import { assertReadable, frontmatterAt } from './frontmatter-range.mjs';
 
-const FRONT = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/;
+export { bodyOf, hasFrontmatter } from './frontmatter-range.mjs';
 
-/** The frontmatter as an object ({} when there is none). Throws on invalid YAML. */
+/** The frontmatter as an object ({} when there is none). Throws on invalid YAML, and on fields it cannot read. */
 export function readFrontmatter(text) {
-  const m = FRONT.exec(text);
-  if (!m) return {};
-  const data = YAML.parse(m[1]);
+  const at = frontmatterAt(text);
+  if (!at) {
+    assertReadable(text);
+    return {};
+  }
+  const data = YAML.parse(text.slice(at.open, at.close));
   return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
 }
-
-/** The Markdown body after the frontmatter. */
-export const bodyOf = (text) => text.replace(FRONT, '');
-
-/** True when the text starts with a frontmatter block. */
-export const hasFrontmatter = (text) => FRONT.test(text);

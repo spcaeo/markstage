@@ -162,6 +162,40 @@ test('import makes a new draft; a taken id is a 409; no title is a 422', async (
   assert.equal((await send('POST', 'collections/posts/import', { filename: 'x.md', source: 'No frontmatter.\n' })).status, 422);
 });
 
+test('a file with a byte order mark: its title is listed, a save changes only the title (issue #32)', async () => {
+  const file = path.join(dir, 'winter-offer.md');
+  const text = '\uFEFF---\r\ntitle: Winter\r\ndate: 2026-12-01\r\n---\r\n\r\nBody.\r\n';
+  fs.writeFileSync(file, text);
+  const list = await (await get('collections/posts/entries')).json();
+  assert.equal(list.items.find((i) => i.id === 'winter-offer').title, 'Winter');
+  const e = await (await get('collections/posts/entries/winter-offer')).json();
+  assert.equal(e.frontmatter.title, 'Winter');
+  const r = await send('PUT', 'collections/posts/entries/winter-offer', { version: e.version, doc: e.doc, frontmatter: { title: 'Spring' } });
+  assert.equal(r.status, 200);
+  assert.equal(fs.readFileSync(file, 'utf8'), text.replace('Winter', 'Spring'));
+  fs.rmSync(file);
+});
+
+test('fields that never end: a save is refused in plain words and the file stays as it was (issue #32)', async () => {
+  const file = path.join(dir, 'no-end.md');
+  const text = '---\ntitle: Winter\n...\n\nBody.\n';
+  fs.writeFileSync(file, text);
+  const e = await (await get('collections/posts/entries/no-end')).json();
+  const r = await send('PUT', 'collections/posts/entries/no-end', { version: e.version, frontmatter: { title: 'Spring' } });
+  assert.equal(r.status, 422);
+  assert.match((await r.json()).message, /only ---/);
+  assert.equal(fs.readFileSync(file, 'utf8'), text);
+  fs.rmSync(file);
+});
+
+test('import keeps a byte order mark and still makes a draft', async () => {
+  const r = await send('POST', 'collections/posts/import', { filename: 'marked.md', source: '\uFEFF---\ntitle: Marked\ndraft: false\n---\n\nBody.\n' });
+  assert.equal(r.status, 201);
+  assert.equal((await r.json()).status, 'draft');
+  assert.equal(fs.readFileSync(path.join(dir, 'marked.md'), 'utf8'), '\uFEFF---\ntitle: Marked\ndraft: true\n---\n\nBody.\n');
+  fs.rmSync(path.join(dir, 'marked.md'));
+});
+
 test('guards: unknown entry 404, writes need this origin, foreign Host refused', async () => {
   assert.equal((await get('collections/posts/entries/nope')).status, 404);
   assert.equal((await get('collections/posts/entries/..%2Fsecret')).status, 404);

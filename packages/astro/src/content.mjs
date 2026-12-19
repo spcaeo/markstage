@@ -141,7 +141,7 @@ export function checkMarkdown(text, md, readFrontmatter) {
   try {
     readFrontmatter(text);
   } catch (e) {
-    throw new HttpError(422, 'invalid', `The frontmatter is not valid YAML: ${e.message}`, { fields: { frontmatter: e.message } });
+    throw new HttpError(422, 'invalid', e.code === 'front-matter' ? e.message : `The frontmatter is not valid YAML: ${e.message}`, { fields: { frontmatter: e.message } });
   }
   try {
     md.mdToDoc(text);

@@ -31,6 +31,7 @@ import { WAIT_MS, WAIT_START, waitStep, waitWords, type WaitEvent, type WaitStat
 import { fieldOf, humanize, rootField } from './schema';
 import { drawPageFields, pageSettings } from './settings';
 import { drawSharing, hasSharing, sharingCtx } from './sharing';
+import { pressOnEditor } from './keys';
 import { markdownOfDrawn } from './markdown-field';
 import { PAGE_CSS } from './styles';
 import type { BoundField, PageEditorHandle, PageHost } from './types';
@@ -257,6 +258,8 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
       stage.focus({ preventScroll: true });
       toast('Press ⌘S again to save.', 'info');
     },
+    // ⌘Z, ⇧⌘Z, Ctrl+Y, ⌘K and ? pressed on the page: only while the page has the keyboard (keys.ts)
+    key: (key, shift) => document.activeElement === frame.el && pressOnEditor(key, shift),
     stale: () => siteChanged(),
     rects: (rects, height) => drop.rectsAre(rects, height),
     shown: () => waitOn('ready'),

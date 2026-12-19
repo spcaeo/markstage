@@ -26,5 +26,6 @@ test('e2e files reach about:blank through blank(page), never a bare goto', () =>
 });
 
 test('e2e shortcuts use ControlOrMeta, so they work on a Mac too', () => {
-  assert.deepEqual(hits(/press\(\s*['"`]Control\+/), []);
+  // Ctrl+Y (redo) is the one exception: the editor answers it only with Ctrl, on a Mac too (settings/undo-keys.ts)
+  assert.deepEqual(hits(/press\(\s*['"`]Control\+(?!y['"`])/), []);
 });

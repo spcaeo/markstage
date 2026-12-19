@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { bodyOf } from '@markstage/core/frontmatter';
 import { ID, isInside } from '../config.mjs';
 import { HttpError, notFound, sha1 } from '../util.mjs';
 import { createContentIndex } from './index.mjs';
@@ -190,12 +191,7 @@ export function createStore(config, converter, clock = () => Date.now(), site = 
 
   /** The words of an article's text: the frontmatter, HTML tags, Markdown marks and link targets left out. */
   function wordsOf(text) {
-    let body = text;
-    if (body.startsWith('---')) {
-      const end = body.indexOf('\n---', 3);
-      body = end === -1 ? '' : body.slice(end + 4);
-    }
-    body = body.replace(/<[^<>]*>/g, ' ').replace(/\]\([^()\s]*\)/g, ' ').replace(/[#*_`>~|[\]()]+/g, ' ');
+    const body = bodyOf(text).replace(/<[^<>]*>/g, ' ').replace(/\]\([^()\s]*\)/g, ' ').replace(/[#*_`>~|[\]()]+/g, ' ');
     return (body.match(/[\p{L}\p{N}][\p{L}\p{N}'’.-]*/gu) ?? []).length;
   }
 

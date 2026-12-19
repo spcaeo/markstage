@@ -4,6 +4,40 @@ What changed in each Markstage release, in plain words. The newest is first. Ver
 [semantic versioning](https://semver.org); while Markstage is 0.x, a minor version may change how things work.
 docs/RELEASES.md says how a release is made.
 
+## 0.13.2 (19 December 2026)
+
+### Fixed
+
+- Undo and redo work after you click the page in the pages editor (#33). Change a field in the side panel, click the
+  page, press Ctrl+Z (⌘Z on a Mac), and the change is taken back, the same as the Undo arrow. Redo (⇧⌘Z or Ctrl+Y),
+  the search (⌘K) and the guide (?) work there too. While you type in text on the page itself, the browser's own undo
+  still has the key, so the earlier change in the panel stays.
+- A save never writes a post's details twice (#32). A Markdown file that starts with a byte order mark (the hidden mark
+  some Windows programs add), or with a blank line, or that has spaces after a `---`, or that ends right at the closing
+  `---`, was listed by its file name, opened with its details as text, and got a second set of details on the next save.
+  Such files now open with their title, date and description, and a save changes only what you changed, the file's
+  Windows line ends included. Markstage reads every form Astro reads.
+- A file whose details cannot be read (no closing `---`, a closing `...`, or TOML between `+++` lines) is refused with
+  the reason, and stays as it was. Before, a save put new details above the old ones.
+- Every part of Markstage that looks for a post's details now asks one reader, `@markstage/core/frontmatter`, and a test
+  fails if another file looks for the `---` lines itself.
+- The site import sends old addresses to the right new address when a collection's address depends on a field (#37).
+  Say the posts live under their topic, and the topic comes from a WordPress custom field you mapped. The import used
+  to work out each address before it had read that field, so `/audit-import-table/` went to `/blog/audit-import-table/`
+  while the post was written at `/insights/audit-import-table/`, and the plan said nothing. Now the address comes from
+  the entry as it will really be written: every mapped field, the id it gets, and what a new entry is given. The old
+  address redirects, the `?p=` id links, and the links inside the texts all use it, and the plan and the run agree. The
+  run sends each old address to the address the server reports for the written entry, and writes none for a post that
+  did not come in or a picture that could not be fetched. A link to a post that is left out stays on the old address,
+  with a note in the review list, and so does a post's old address that goes nowhere.
+  When a post cannot be written during a run, or a picture cannot be fetched, the report now says in plain words that its
+  old address was not sent on (#37); run the import again once the cause is gone and the missing redirects are added.
+
+### Security
+
+- `npm audit` lists five moderate warnings that all come from one package, `css-what`, which Astro brings in through
+  `svgo`. No `@markstage/*` package depends on it or sends it anything; it goes away when Astro updates it.
+
 ## 0.13.1 (9 December 2026)
 
 ### Fixed

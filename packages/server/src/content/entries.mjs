@@ -1,5 +1,6 @@
 // Entries: read, list, create, duplicate, save, raw source, import, download, autosave. Every write goes through
 // `saveEntry` (version check, permission guard, write, commit, all under one repo lock).
+import { bodyOf, frontmatterAt } from '@markstage/core/frontmatter';
 import { withListChoices } from '@markstage/core/lists';
 import { listChoicesFromFiles } from '@markstage/core/lists-files';
 import { atLeast, can as canDo, canCreate, canRawHtml, entryCan } from '../roles.mjs';
@@ -89,13 +90,13 @@ export function createEntries(app) {
       if (!data || typeof data !== 'object' || Array.isArray(data)) throw new HttpError(422, 'invalid', 'The entry must be a JSON object.');
       return { data };
     }
-    if (!/^---\r?\n/.test(text)) throw new HttpError(422, 'invalid', 'The Markdown must start with a --- frontmatter block.');
     try {
       converter.parseFrontmatter(text);
     } catch (e) {
       if (e instanceof HttpError) throw e;
       throw new HttpError(422, 'invalid', `The frontmatter is not valid YAML: ${e.message}`);
     }
+    if (!frontmatterAt(text)) throw new HttpError(422, 'invalid', 'The Markdown must start with a --- frontmatter block.');
     try {
       return converter.mdToDoc(text, c);
     } catch (e) {
@@ -197,7 +198,7 @@ export function createEntries(app) {
     // a frame or page type it sets is one of the site's; a page's type changes for editors and above (page-types.mjs)
     app.pageTypes?.check(ctx, c, fa, fb, beforeText === null);
     // a custom role that allows an edit of some fields only (a translator's locale): nothing else changes
-    if (ctx.user?.custom && beforeText !== null) app.customRoles.checkFields(ctx.user, c, id, fb, fa, c.format === 'md' && bodyOf(beforeText) !== bodyOf(afterText));
+    if (ctx.user?.custom && beforeText !== null) app.customRoles.checkFields(ctx.user, c, id, fb, fa, c.format === 'md' && bodyOf(beforeText) !== bodyOf(afterText ?? ''));
     // a page's code injection runs on the site: owner and administrator only, whichever route the text came by
     if (injectionChanged(c, beforeText, afterText) && !canDo(ctx.user, 'code.inject')) throw forbidden('Only an owner or administrator can change the code added to this page. Leave it as it is.');
     const parsedBefore = beforeText === null || beforeText === afterText ? null : parse(c, beforeText);
@@ -222,7 +223,6 @@ export function createEntries(app) {
     return after;
   }
 
-  const bodyOf = (text) => String(text).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
   const injectionChanged = (c, beforeText, afterText) => injectionOf(store, c, afterText) !== (beforeText === null ? 'null' : injectionOf(store, c, beforeText));
 
   function permissions(ctx, c, summary) {
@@ -433,8 +433,12 @@ export function createEntries(app) {
     });
   }
 
-  /** The text of a new entry and its id, checked as a save is (the repo lock is held by the caller). */
-  async function newEntryText(ctx, c, { id, title, frontmatter = {}, doc, data, source }) {
+  /**
+   * The text of a new entry and its id, checked as a save is (the repo lock is held by the caller). `preview`: only
+   * the text it would be written as (the status, the slug, the author and the date a new entry gets, the site's
+   * defaults), with no checks, so a plan can work out the entry's address as it will really be (import/plan.mjs).
+   */
+  async function newEntryText(ctx, c, { id, title, frontmatter = {}, doc, data, source }, { preview = false } = {}) {
     const f = c.fields;
     const own = !atLeast(ctx.user, 'editor');
     {
@@ -450,13 +454,25 @@ export function createEntries(app) {
       const name = title ?? fm[f.title];
       if (typeof name !== 'string' || !name.trim()) throw invalid({ title: 'Give it a title.' });
       const entryId = id ?? freeId(c, slugify((f.slug && fm[f.slug]) || name));
-      if (store.exists(c, entryId)) throw new HttpError(409, 'id-taken', 'Another entry already has this address. Pick another one.', { id: entryId });
-      store.fileOf(c, entryId, { mustExist: false });
+      if (!preview) {
+        if (store.exists(c, entryId)) throw new HttpError(409, 'id-taken', 'Another entry already has this address. Pick another one.', { id: entryId });
+        store.fileOf(c, entryId, { mustExist: false });
+      }
       // the site's newEntry defaults (core newEntryFrontmatter: title and slug first, then the asked values, then the
       // defaults, which never override those), so a new entry has what the site's schema requires (a date, a canonical)
       const made = typeof source !== 'string' && c.newEntry && app.site?.newEntryFrontmatter;
+      // a preview with no author to give leaves it out (the write refuses it, and the plan says so)
+      const authorOrNone = (given) => {
+        if (!preview) return authorFor(ctx, c, given);
+        try {
+          return authorFor(ctx, c, given);
+        } catch (e) {
+          if (e instanceof HttpError) return null;
+          throw e;
+        }
+      };
       if (made) {
-        const author = c.hasStatus && f.author ? authorFor(ctx, c, own ? undefined : fm[f.author]) : null;
+        const author = c.hasStatus && f.author ? authorOrNone(own ? undefined : fm[f.author]) : null;
         const who = { id: ctx.user.id, name: ctx.user.name, role: ctx.user.role, authorSlug: ctx.user.authorSlug ?? null };
         fm = app.site.newEntryFrontmatter(c, { title: name.trim(), id: entryId, values: c.format === 'json' ? { ...(data ?? {}), ...fm } : fm, user: who, author, now: new Date(app.clock()) });
         if (c.format === 'json') data = { ...(data ?? {}), ...fm };
@@ -468,7 +484,7 @@ export function createEntries(app) {
       // a JSON entry gets an author and a date only when its collection has them: named in the site's fields, in its
       // schema, or already in what it starts from (a page has neither by default); an article always has them
       const has = (role) => Boolean(f[role]) && (c.format === 'md' || (c.fieldsGiven ?? []).includes(role) || Boolean(c.schema?.fields && f[role] in c.schema.fields) || fm[f[role]] !== undefined || data?.[f[role]] !== undefined);
-      if (c.hasStatus && has('author')) set[f.author] = authorFor(ctx, c, own ? undefined : fm[f.author]);
+      if (c.hasStatus && has('author')) set[f.author] = authorOrNone(own ? undefined : fm[f.author]);
       if (c.hasStatus && has('date') && fm[f.date] === undefined && data?.[f.date] === undefined) set[f.date] = nowIso(app.clock());
       if (STATUS_KEYS.some((k) => k in frontmatter)) throw invalid({ frontmatter: 'New entries start as drafts.' });
 
@@ -485,6 +501,7 @@ export function createEntries(app) {
         text = converter.setFrontmatter(EMPTY_MD, fields);
         text = doc ? converter.docToMd(doc, text, c) : `${text}\n`;
       }
+      if (preview) return { entryId, text };
       const checked = {};
       guard(ctx, c, null, text, { rawHtml: canRawHtml(ctx.user) }, { allowStatus: true, out: checked });
       if (checked.synced?.stamp) text = app.library.synced.stamp(c, text);
@@ -662,7 +679,10 @@ export function createEntries(app) {
     return c.format === 'md' ? converter.setFrontmatter(source, { draft: null, publishAt: null, protected: null }) : converter.applyJsonChanges(source, STATUS_KEYS.map((path) => ({ path, delete: true })), c);
   }
 
-  return { routes, saveEntry, createEntry, createMany, textFromBody, stampModified, view, parse, guard, validate, assertEditable, permissions, authorOf, injectionChanged, privateKeys, redactText, redactData, keepPrivate };
+  /** The text a new entry would be written as, with nothing checked or written: {entryId, text}. */
+  const previewNew = (ctx, c, args) => newEntryText(ctx, c, args, { preview: true });
+
+  return { routes, saveEntry, createEntry, createMany, previewNew, textFromBody, stampModified, view, parse, guard, validate, assertEditable, permissions, authorOf, injectionChanged, privateKeys, redactText, redactData, keepPrivate };
 }
 
 /** `now` written the way `was` is: a date, or a date and time in UTC with "Z" or "+00:00"; null for anything else. */

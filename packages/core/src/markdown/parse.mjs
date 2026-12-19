@@ -10,16 +10,6 @@ import { mdxBlockAt, mdxInlineAt } from './mdx-parse.mjs';
 
 export const parser = unified().use(remarkParse).use(remarkGfm);
 
-/** The frontmatter block (`---` lines, `\n` or Windows `\r\n` line ends) and the body after it. */
-export function splitFrontmatter(text) {
-  const nl = text.startsWith('---\n') ? '\n' : text.startsWith('---\r\n') ? '\r\n' : null;
-  if (!nl) return { frontmatter: '', body: text };
-  const close = `${nl}---${nl}`;
-  const end = text.indexOf(close, 3);
-  if (end < 0) return { frontmatter: '', body: text };
-  return { frontmatter: text.slice(0, end + close.length), body: text.slice(end + close.length) };
-}
-
 const span = (n) => [n.position.start.offset, n.position.end.offset];
 const source = (n, body) => (n.position ? body.slice(...span(n)) : (n.value ?? ''));
 const rawEntry = (body, start, end) => ({ node: { type: 'rawHtml', attrs: { html: body.slice(start, end) } }, start, end });

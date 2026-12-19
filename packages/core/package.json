@@ -1,6 +1,6 @@
 {
   "name": "@markstage/core",
-  "version": "0.13.1",
+  "version": "0.13.2",
   "description": "Markstage core: Markdown <-> editor document with block packs, surgical saves, frontmatter.",
   "keywords": [
     "markstage",
@@ -34,6 +34,10 @@
       "default": "./src/verify.mjs"
     },
     "./site-config": "./src/site-config.mjs",
+    "./frontmatter": {
+      "types": "./src/frontmatter-range.d.ts",
+      "default": "./src/frontmatter-range.mjs"
+    },
     "./authors": "./src/authors.mjs",
     "./page-types": "./src/page-types.mjs",
     "./topics": "./src/topics.mjs",

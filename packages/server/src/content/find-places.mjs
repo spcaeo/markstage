@@ -4,6 +4,7 @@
 // Each match also gets the field it is in ("Title", "Body under heading “Pricing”", "Hero › Heading" in JSON) and
 // about eight words either side. Pure functions over the entry's text, as the file is written.
 //   placesOf(text, {format})   {kindAt(start, end), fieldAt(pos), contextAt(start, end)}
+import { frontmatterAt } from '@markstage/core/frontmatter';
 
 /** The groups, safest first. Only `text` is replaced unless another is asked for. */
 export const KINDS = ['text', 'link', 'image', 'html', 'code', 'key'];
@@ -67,12 +68,10 @@ function headingsOf(text, base, regions) {
 }
 
 /** Front matter (YAML): each key's name is a `key`; a value that is an address is a link or an image. */
-function frontmatter(text, fmEnd, regions, fields) {
-  const open = /^---\r?\n/.exec(text)?.[0].length ?? 0;
-  regions.push([0, open, 'key'], [text.lastIndexOf('---', fmEnd), fmEnd, 'key']);
+function frontmatter(text, { open, close: closeAt, end: fmEnd }, regions, fields) {
+  regions.push([0, open, 'key'], [closeAt, fmEnd, 'key']);
   let top = null;
   let pos = open;
-  const closeAt = text.lastIndexOf('---', fmEnd);
   while (pos < closeAt) {
     const nl = text.indexOf('\n', pos);
     const end = nl === -1 || nl > closeAt ? closeAt : nl;
@@ -144,9 +143,9 @@ export function placesOf(text, { format = 'md' } = {}) {
   let bodyAt = 0;
   if (format === 'json') jsonPlaces(text, regions, fields);
   else {
-    const fm = format === 'md' ? /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/.exec(text) : null;
-    bodyAt = fm ? fm[0].length : 0;
-    if (fm) frontmatter(text, bodyAt, regions, fields);
+    const fm = format === 'md' ? frontmatterAt(text) : null;
+    bodyAt = fm?.end ?? 0;
+    if (fm) frontmatter(text, fm, regions, fields);
     const body = markupRegions(text.slice(bodyAt), bodyAt);
     regions.push(...body);
     headings = headingsOf(text.slice(bodyAt), bodyAt, body);

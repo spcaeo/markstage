@@ -593,6 +593,14 @@ are kept in `markstage/import/<source>.json` in the site's repository, for the s
 site with no redirects hook finds its paths there too. An address a page of the site already answers is never
 redirected.
 
+An old address goes to the address the entry has once written, not to a guess. The plan works that address out from the
+entry as it will be saved: every mapped field (`meta.*` and `acf.*` too, so a topic or a date that builds the address is
+counted), the id it gets (a taken one with its number), and the status, slug, author and date a new entry is given. The
+links inside the texts and the `?p=` and `?page_id=` links use the same address, so the plan and the run give the same
+answer. The run then sends each old address to the address the server reports for the written entry, and writes none for
+an entry that did not come in, a picture that could not be fetched or an author that was not made. A link to an entry
+that will not be there keeps the old address, and the review list says so.
+
 From WordPress, the old feed `/feed/` goes to the site's own feed (the head kit's `/rss.xml`, HEAD-KIT.md "Feeds"),
 so its readers keep getting new posts. When the site makes no feed, the review list says so instead.
 

@@ -1,6 +1,7 @@
 // Pages editing (a JSON entry with sections, edited on the real rendered page): the types shared by its parts, and
 // the contract with the shell that mounts it (index.ts mountPageEditor).
 import type { Field } from '@markstage/core/json';
+import type { PageKey } from './keys';
 
 export type { Field };
 
@@ -92,6 +93,6 @@ export type FromPage =
   | { markstage: 'page:pick'; path: string; kind: BoundField['kind'] }
   | { markstage: 'page:section'; index: number }
   | { markstage: 'page:editing'; on: boolean }
-  | { markstage: 'page:key'; key: 's' }
+  | { markstage: 'page:key'; key: PageKey; shift?: boolean }
   | { markstage: 'page:rects'; rects: SectionRect[]; height: number }
   | { markstage: 'page:stale' };

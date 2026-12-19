@@ -20,8 +20,12 @@
 //   page -> editor  { markstage: 'page:pick', path, kind }                clicked a field the panel edits
 //   page -> editor  { markstage: 'page:section', index }                  clicked elsewhere in a section
 //   page -> editor  { markstage: 'page:editing', on }                     typing in place started / ended
-//   page -> editor  { markstage: 'page:key', key: 's' }                   ⌘S pressed on the page: the editor takes
-//                                                                         the keyboard back (it never saves on it)
+//   page -> editor  { markstage: 'page:key', key, shift? }                a key the editor owns, pressed on the page (the
+//                                                                         frame has the keyboard, so the editor never
+//                                                                         sees it): ⌘S (the editor takes the keyboard
+//                                                                         back, it never saves on it), ⌘Z, ⇧⌘Z, Ctrl+Y,
+//                                                                         ⌘K and ?, which the editor answers as if
+//                                                                         they were pressed on it (pages/keys.ts)
 //   page -> editor  { markstage: 'page:stale' }                           the site changed (dev): draw the page again
 //
 // A click on text or rich text shows the stored value in place of the drawn one (the site may respell or reformat
@@ -29,6 +33,7 @@
 // (device/agent.ts): only from the page's parent, only from one of the editor's origins, and only back to it.
 import { onRequest, post } from '../device/agent';
 import { looksLikeHtml } from '../looks-html';
+import { editorKey, onPageControl } from './keys';
 import type { BoundField, SectionRect, ToPage } from './types';
 
 const STYLE = `
@@ -235,7 +240,14 @@ export function install(win: Window, send: (msg: object) => void): Agent {
       send({ markstage: 'page:key', key: 's' });
       return;
     }
-    if (!editing) return;
+    if (!editing) {
+      const key = editorKey(e);
+      if (on && key && !onPageControl(e.target)) {
+        e.preventDefault();
+        send({ markstage: 'page:key', key, ...(key === 'z' ? { shift: e.shiftKey } : {}) });
+      }
+      return;
+    }
     if (e.key === 'Escape') {
       e.preventDefault();
       finishEdit(true);

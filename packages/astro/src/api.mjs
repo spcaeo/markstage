@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { localePath } from '@markstage/core';
+import { frontmatterAt } from '@markstage/core/frontmatter';
 import { newEntryFrontmatter } from './config.mjs';
 import { authorsRoute } from './api-authors.mjs';
 import { checkEntry, pageChecksOf, typedFrontmatter } from './api-pages.mjs';
@@ -88,8 +89,12 @@ function gitBranch(root) {
 /** A new draft's file text: `draft: true` added to the frontmatter of a status collection. */
 function asDraft(text, c) {
   if (!c.hasStatus) return text;
-  if (/^---\r?\n[\s\S]*?^draft:\s*\S+\s*$[\s\S]*?\r?\n---\r?\n/m.test(text)) return text.replace(/^(---\r?\n[\s\S]*?^)draft:\s*\S+(\s*)$/m, '$1draft: true$2');
-  return text.replace(/^---\r?\n/, (open) => `${open}draft: true\n`);
+  const at = frontmatterAt(text);
+  if (!at) return text;
+  const head = text.slice(0, at.open);
+  const fields = text.slice(at.open, at.close);
+  const draft = /^draft:[ \t]*[^\s]+/m;
+  return head + (draft.test(fields) ? fields.replace(draft, 'draft: true') : `draft: true${head.endsWith('\r\n') ? '\r\n' : '\n'}${fields}`) + text.slice(at.close);
 }
 
 const slugify = (s) =>
@@ -286,6 +291,8 @@ export function devApi(cfg, tools, log = console, { forward = process.env.MARKST
       await route(req, res, url);
     } catch (e) {
       if (e instanceof HttpError) return send(res, e.status, { error: e.error, message: e.message, ...e.extra });
+      // fields at the top of the file that cannot be read: nothing was written
+      if (e?.code === 'front-matter') return send(res, 422, { error: 'invalid', message: e.message, fields: { frontmatter: e.message } });
       log.error(`[markstage] ${e?.stack || e}`);
       return send(res, 500, { error: 'server', message: String(e?.message || e) });
     }

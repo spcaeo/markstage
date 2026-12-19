@@ -1,6 +1,7 @@
 // What every AI suggestion kind shares (suggest.mjs, seo-kinds.mjs): the size caps, the plain refusals, the line
 // that tells the model the site's words are data, a capped optional string from the body, the model's JSON answer
 // with its expected keys, and an entry's words for the model.
+import { bodyOf as markdownBody } from '@markstage/core/frontmatter';
 import { HttpError } from '../util.mjs';
 
 /** The most a person may send: a context note, a text to describe, one field to translate (characters). */
@@ -41,7 +42,7 @@ export function jsonAnswer(text, keys) {
 
 /** An entry's words for the model: Markdown without its front matter, or a JSON entry's text values. */
 export function bodyOf(c, text) {
-  if (c.format !== 'json') return text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').trim();
+  if (c.format !== 'json') return markdownBody(text).trim();
   const out = [];
   const walk = (v, key = '', depth = 0) => {
     if (depth > 30) return;

@@ -7,12 +7,22 @@
 //                  readFrontmatter(text) -> object; setFrontmatter(text, {key: value|null}) (surgical YAML).
 //                  @markstage/core/json: JsonEntry (surgical JSON edits).
 // A flat module (the test stub) may instead export mdToDoc, docToMd, parseFrontmatter, setFrontmatter, ... directly.
+import { bodyOf, splitFrontmatter } from '@markstage/core/frontmatter';
 import { HttpError } from '../util.mjs';
 
 // core's names: block `rawHtml {html}`, inline `rawInline {html}`; the others are tolerated spellings
 const RAW_TYPES = new Set(['rawHtml', 'rawInline', 'html', 'htmlBlock', 'rawHTML']);
 const BAD_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
-const FM = /^---\r?\n([\s\S]*?)\r?\n?---(\r?\n|$)/;
+
+/** Fields at the top of a file that cannot be read: the save is refused with the reader's words (422). */
+function readable(run) {
+  try {
+    return run();
+  } catch (e) {
+    if (e?.code === 'front-matter') throw new HttpError(422, 'invalid', e.message);
+    throw e;
+  }
+}
 
 /** Load @markstage/core (and its JSON engine) if installed; null when it is not (Markdown routes then answer 503). */
 export async function loadCore() {
@@ -46,7 +56,7 @@ function defaultRawHtmlOf(doc) {
  * definitions (`[x]: url`), read loosely so it errs toward finding too many (they are only checked, never changed).
  */
 export function markdownUrlsFallback(text) {
-  const body = String(text ?? '').replace(FM, '');
+  const body = bodyOf(String(text ?? ''));
   const out = [];
   for (const m of body.matchAll(/<([a-z][a-z0-9+.\-]*:[^\s<>]*)>/gi)) out.push(m[1]);
   for (const m of body.matchAll(/^ {0,3}\[[^\]\n]+\]:[ \t]*\n?[ \t]*<?([^\s>]+)/gm)) out.push(m[1]);
@@ -164,8 +174,8 @@ export function createConverter(mod, { packs = [] } = {}) {
       if (typeof out !== 'string') throw new Error('The converter returned no text.');
       return out;
     },
-    parseFrontmatter: (text) => (readFm ? readFm(text) ?? {} : {}),
-    setFrontmatter: typeof core.setFrontmatter === 'function' ? (text, changes) => core.setFrontmatter(text, changes) : missing,
+    parseFrontmatter: (text) => readable(() => (readFm ? readFm(text) ?? {} : {})),
+    setFrontmatter: typeof core.setFrontmatter === 'function' ? (text, changes) => readable(() => core.setFrontmatter(text, changes)) : missing,
     rawHtmlOf: (doc) => (typeof md.rawHtmlOf === 'function' ? md.rawHtmlOf(doc) : defaultRawHtmlOf(doc)),
     // the URLs the site's CommonMark renderer builds from the text (S1): core's reader, or a loose fallback
     markdownUrls: typeof core.markdownUrls === 'function' ? (text, c) => core.markdownUrls(text, { mdx: !!c?.mdx }) : markdownUrlsFallback,
@@ -176,8 +186,7 @@ export function createConverter(mod, { packs = [] } = {}) {
 
 /** Blocks of a Markdown body (split on blank lines), to count what a save changed when core does not say. */
 export function countChangedBlocks(before, after) {
-  const body = (t) => t.replace(FM, '');
-  const blocks = (t) => body(t).split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+  const blocks = (t) => bodyOf(t).split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
   const pool = new Map();
   for (const b of blocks(before)) pool.set(b, (pool.get(b) ?? 0) + 1);
   let added = 0;
@@ -189,7 +198,7 @@ export function countChangedBlocks(before, after) {
   let removed = 0;
   for (const n of pool.values()) removed += n;
   // a frontmatter-only change still counts as one changed block
-  const fmChanged = (FM.exec(before)?.[0] ?? '') !== (FM.exec(after)?.[0] ?? '');
+  const fmChanged = splitFrontmatter(before).frontmatter !== splitFrontmatter(after).frontmatter;
   return Math.max(added, removed) + (fmChanged ? 1 : 0);
 }
 

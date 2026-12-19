@@ -15,7 +15,7 @@
 // With a public address (mapping.publicUrl), the source's own host and the public one are both the old site: links
 // to either find the imported entries, and what is left (a page not imported, a canonical) is written on the public
 // host. An MDX collection gets the site's converter rules (convert/rules.mjs), when they are given.
-import { sha1, slugify } from '../../util.mjs';
+import { HttpError, sha1, slugify } from '../../util.mjs';
 import { badFrom, keyOf } from '../../redirects/check.mjs';
 import { bareHost, cleanSlug, fromPath, isMediaFile, oldPlace, originalGhostImage, originalPrismicImage, originalUpload, pathKey, PLACEHOLDER } from '../convert/bundle.mjs';
 import { ghostTransform } from '../convert/ghost.mjs';
@@ -69,10 +69,22 @@ export function sourceKey(bundle) {
 }
 
 /**
- * The plan: {payload, plan (../plan.mjs's), items, media, authors, redirects, ids, review, counts, mapping}.
+ * The plan: {payload, plan (../plan.mjs's), items, media, authors, redirects, ids, owners, review, counts, mapping}.
  * `mediaAt` as for the JSON import; `stored` for the run's second look (the media are in the library by then).
+ *
+ * An entry's address is worked out from the entry as it will be written (its mapped fields, its id, the status, slug,
+ * author and date a new entry gets), the same way the write does it, and the plan then checks it against what the
+ * shared plan (../plan.mjs) says each entry will be. When an entry is left out, or its address is not the one its
+ * links were written with, the plan is made once more knowing that: a link to an entry that will not exist keeps the
+ * old address (with a note), and a moved address is never sent to an address no entry has.
  */
-export async function makeSitePlan(app, ctx, entries, { bundle, mapping: given, rules: givenRules = null }, { mediaAt, stored = false }) {
+export async function makeSitePlan(app, ctx, entries, given, opts) {
+  const first = await buildSitePlan(app, ctx, entries, given, opts, null);
+  return first.redo ? (await buildSitePlan(app, ctx, entries, given, opts, first.redo)).result : first.result;
+}
+
+/** One go at the plan; `hints` ({urls, dead}) from a first go that found an address wrong or an entry left out. {result, redo}. */
+async function buildSitePlan(app, ctx, entries, { bundle, mapping: given, rules: givenRules = null }, { mediaAt, stored = false }, hints) {
   const { store, converter, db } = app;
   const source = sourceKey(bundle);
   const mapping = resolveMapping(store.collections, bundle, given);
@@ -141,6 +153,108 @@ export async function makeSitePlan(app, ctx, entries, { bundle, mapping: given, 
     }
     if (!m.alt && alt.trim()) m.alt = alt.trim();
     return m;
+  };
+
+  // ---- authors: found by an earlier import, by slug among the site's, or planned
+  const authors = new Map();
+  const authorOf = (ref) => {
+    if (authors.has(ref)) return authors.get(ref);
+    const a = bundle.authors.find((x) => x.sourceId === ref) ?? (ref.startsWith('name:') ? { sourceId: ref, slug: null, name: ref.slice(5), oldUrls: [] } : null);
+    if (!a) return null;
+    let out;
+    if (!app.authors?.enabled) out = { ...a, value: a.name, action: 'none' };
+    else {
+      const was = mapped('author', a.sourceId);
+      const slug = was?.target ?? (cleanSlug(a.slug) || app.authors.core.slugOfName(a.name));
+      const exists = app.authors.files.exists(slug);
+      out = { ...a, slug, value: slug, action: exists ? 'existing' : 'create' };
+    }
+    authors.set(ref, out);
+    return out;
+  };
+
+  const unkept = new Map(); // collection label -> Set of the SEO fields it has no key for
+  const authorPlanned = new Map();
+
+  /**
+   * An entry's fields in the collection's keys: what the mapping sends where (dates, author, terms, excerpt, cover,
+   * SEO, ACF and meta). `probe`: only to work out its address, so nothing is noted or brought in (media, authors).
+   */
+  const fieldsFor = (row, probe) => {
+    const { item, c, F } = row;
+    const note = probe ? () => {} : noteFor(item);
+    const fm = c.format === 'md' ? { [c.fields.title]: item.title || row.id } : {};
+    const put = (role, v) => {
+      if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) return;
+      if (!F[role]) return;
+      setPath(fm, F[role], v);
+    };
+    put('date', item.date);
+    put('updated', item.updated);
+    const names = item.authors.map(authorOf).filter(Boolean);
+    if (names.length) {
+      put('author', names[0].value);
+      for (const a of names) if (a.action === 'create' && !probe) authorPlanned.set(a.slug, { slug: a.slug, name: a.name, archived: false });
+      if (names.length > 1) note({ kind: 'author', text: `It has ${names.length} authors in ${productName(bundle.kind)}; the first, ${names[0].name}, is its author here.` });
+    } else if (c.hasStatus && F.author) put('author', ctx.user.authorSlug ?? c.defaultAuthor ?? null);
+    put('tags', item.tags);
+    put('categories', item.categories);
+    put('excerpt', item.excerpt);
+    if (item.cover?.url) {
+      const m = probe ? null : mediaFor(item.cover.url, item.cover.alt ?? '');
+      if (F.cover) {
+        put('cover', m ? `media:${m.sourceId}` : item.cover.url);
+        put('coverAlt', item.cover.alt || m?.alt || null);
+      } else note({ kind: 'cover', text: `Its cover picture was not kept: ${c.label} has no image field. Map one on the mapping step.` });
+    }
+    if (item.seo) {
+      put('seoTitle', item.seo.title);
+      put('seoDescription', item.seo.description);
+      put('seoRobots', item.seo.robots);
+      if (item.seo.image && F.seoImage) {
+        const m = probe ? null : mediaFor(fromSource(item.seo.image));
+        put('seoImage', m ? `media:${m.sourceId}` : item.seo.image);
+      }
+      put('canonical', item.seo.canonical ? toPublic(item.seo.canonical) : null);
+      put('focusKeywords', item.seo.focusKeywords);
+      if (!F.seoTitle && !F.seoDescription) note({ kind: 'seo', text: `Its search title and description were not kept: ${c.label} has no SEO setting. Map them on the mapping step.` });
+      for (const [role, k] of [['seoRobots', 'robots'], ['seoImage', 'image'], ['canonical', 'canonical'], ['focusKeywords', 'focusKeywords']]) {
+        if (item.seo[k] && !F[role] && !probe) {
+          if (!unkept.has(c.label)) unkept.set(c.label, new Map());
+          unkept.get(c.label).set(role, (unkept.get(c.label).get(role) ?? 0) + 1);
+        }
+      }
+    }
+    // ACF fields, to the keys the mapping gives (fields.<collection>["acf.<name>"])
+    for (const role of Object.keys(F).filter((r) => r.startsWith('acf.'))) put(role, item.acf?.[role.slice(4)]);
+    // any other post meta, to the keys the mapping gives (fields.<collection>["meta.<key>"])
+    for (const role of Object.keys(F).filter((r) => r.startsWith('meta.'))) put(role, item.meta?.[role.slice(5)]);
+    if (item.status !== 'published' && c.hasStatus) {
+      // a draft stays a draft; a published one comes in as a draft too, which the report says once
+    } else if (item.status === 'private') note({ kind: 'status', text: `It was private in ${productName(bundle.kind)}.` });
+    return fm;
+  };
+
+  /**
+   * The page address an entry will have once written, as the server will report it: its fields (`fm`, without the
+   * text), its id and the address it keeps (`keep`), saved as they are when it already exists, else made into a new
+   * entry the way the create makes one (status, slug, author, date and the site's defaults).
+   */
+  const addressOf = async (row, fm, keep) => {
+    const { item, c, F } = row;
+    const f = structuredClone(fm);
+    if (c.format === 'json') f[c.fields.title] ??= item.title || row.id;
+    else if (c.fields.slug) f[c.fields.slug] = row.id;
+    if (keep) setPath(f, F.url, keep);
+    const text = c.format === 'json' ? JSON.stringify(f) : converter.setFrontmatter('---\n---\n', f);
+    if (!store.exists(c, row.id)) {
+      try {
+        return store.summarize(c, row.id, (await entries.previewNew(ctx, c, { id: row.id, source: text })).text).url ?? null;
+      } catch (e) {
+        if (!(e instanceof HttpError)) throw e;
+      }
+    }
+    return store.summarize(c, row.id, text).url ?? null;
   };
 
   // ---- 1. each item: its collection, id and new address
@@ -213,42 +327,24 @@ export async function makeSitePlan(app, ctx, entries, { bundle, mapping: given, 
     row.id = id;
     if (row.problem) continue;
     // a page that keeps its old address, unless another entry of the site has it already (then its new id's)
-    // (its real permalink: a custom type's, a child page's under its parent's path)
+    // (its real permalink: a custom type's, a child page's under its parent's path). Its address is worked out from
+    // the entry as it will be written: every mapped field (meta.* too), the id it gets, and what a new entry is given
     const firstPath = item.path ?? item.oldUrls.find((u) => !u.includes('?'));
-    const urlOf = (keep) => {
-      const f = c.format === 'json' ? {} : { [c.fields.title]: item.title };
-      if (keep) setPath(f, F.url, keep);
-      return store.summarize(c, id, c.format === 'json' ? JSON.stringify(f) : converter.setFrontmatter('---\n---\n', f)).url ?? null;
-    };
+    const probed = fieldsFor(row, true);
+    const urlOf = (keep) => addressOf(row, probed, keep);
     const holder = (u) => (u ? existing.get(u) : undefined);
     row.keepUrl = F.url ? fromPath(firstPath ?? `/${id}/`) : null;
-    row.url = urlOf(row.keepUrl);
+    row.url = await urlOf(row.keepUrl);
     if (row.keepUrl && holder(row.url) && holder(row.url) !== `${c.id}/${id}`) {
       noteFor(item)({ kind: 'collision', text: `Its old address ${row.keepUrl} belongs to ${holder(row.url)} here, so it comes in at /${id}/.` });
       row.keepUrl = fromPath(`/${id}/`);
-      row.url = urlOf(row.keepUrl);
+      row.url = await urlOf(row.keepUrl);
     }
-    if (row.url) knownAt(item, row.url);
+    // a first go found this one's address was another: links are written to the right one this time
+    if (hints?.urls.has(item.sourceId)) row.url = hints.urls.get(item.sourceId);
+    if (row.url && !hints?.dead.has(item.sourceId)) knownAt(item, row.url);
   }
   if (planned.filter((r) => !r.problem).length > SITE_LIMITS.entries) throw new Error(`This site has more than ${SITE_LIMITS.entries} items to import at once. Leave some kinds out, or import it in parts.`);
-
-  // ---- authors: found by an earlier import, by slug among the site's, or planned
-  const authors = new Map();
-  const authorOf = (ref) => {
-    if (authors.has(ref)) return authors.get(ref);
-    const a = bundle.authors.find((x) => x.sourceId === ref) ?? (ref.startsWith('name:') ? { sourceId: ref, slug: null, name: ref.slice(5), oldUrls: [] } : null);
-    if (!a) return null;
-    let out;
-    if (!app.authors?.enabled) out = { ...a, value: a.name, action: 'none' };
-    else {
-      const was = mapped('author', a.sourceId);
-      const slug = was?.target ?? (cleanSlug(a.slug) || app.authors.core.slugOfName(a.name));
-      const exists = app.authors.files.exists(slug);
-      out = { ...a, slug, value: slug, action: exists ? 'existing' : 'create' };
-    }
-    authors.set(ref, out);
-    return out;
-  };
 
   // ---- 2 and 3: the texts, links and fields
   const linkOf = (item, note) => (u) => {
@@ -264,6 +360,8 @@ export async function makeSitePlan(app, ctx, entries, { bundle, mapping: given, 
         return m ? `media:${m.sourceId}` : u;
       }
       if (byWpId[k].has(v)) return `${byWpId[k].get(v)}${place.hash}`;
+      // an id of no page that will be there (left out, or not in this import): the link stays on the old site
+      if (place.path === '/') note({ kind: 'link', text: `A link to ?${k}=${v} on the old site still points there: that page was not imported.` });
     }
     if (/\/wp-content\/uploads\/|\/content\/images\//.test(place.path)) {
       const m = isMediaFile(place.path) ? mediaFor(u) : null;
@@ -302,11 +400,9 @@ export async function makeSitePlan(app, ctx, entries, { bundle, mapping: given, 
     for (const [k, v] of Object.entries(out.components ?? {})) components[k] = (components[k] ?? 0) + v;
     return sections ? out.sections : out.markdown;
   };
-  const unkept = new Map(); // collection label -> Set of the SEO fields it has no key for
 
   const payloadEntries = [];
   const rowOf = new Map();
-  const authorPlanned = new Map();
   for (const row of planned) {
     const { item, c, F } = row;
     if (row.problem) continue;
@@ -318,55 +414,7 @@ export async function makeSitePlan(app, ctx, entries, { bundle, mapping: given, 
     // a page the rules read as sections gets them; its other text is in its sections, so no body is written too
     const converted = markdownOf(item, item.html, { markdown: pieces }, c, F);
     const [body, ownSections] = Array.isArray(converted) ? ['', converted] : [converted, null];
-    const fm = c.format === 'md' ? { [c.fields.title]: item.title || row.id } : {};
-    const put = (role, v) => {
-      if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) return;
-      if (!F[role]) return;
-      setPath(fm, F[role], v);
-    };
-    put('date', item.date);
-    put('updated', item.updated);
-    const names = item.authors.map(authorOf).filter(Boolean);
-    if (names.length) {
-      put('author', names[0].value);
-      for (const a of names) if (a.action === 'create') authorPlanned.set(a.slug, { slug: a.slug, name: a.name, archived: false });
-      if (names.length > 1) note({ kind: 'author', text: `It has ${names.length} authors in ${productName(bundle.kind)}; the first, ${names[0].name}, is its author here.` });
-    } else if (c.hasStatus && F.author) put('author', ctx.user.authorSlug ?? c.defaultAuthor ?? null);
-    put('tags', item.tags);
-    put('categories', item.categories);
-    put('excerpt', item.excerpt);
-    if (item.cover?.url) {
-      const m = mediaFor(item.cover.url, item.cover.alt ?? '');
-      if (F.cover) {
-        put('cover', m ? `media:${m.sourceId}` : item.cover.url);
-        put('coverAlt', item.cover.alt || m?.alt || null);
-      } else note({ kind: 'cover', text: `Its cover picture was not kept: ${c.label} has no image field. Map one on the mapping step.` });
-    }
-    if (item.seo) {
-      put('seoTitle', item.seo.title);
-      put('seoDescription', item.seo.description);
-      put('seoRobots', item.seo.robots);
-      if (item.seo.image && F.seoImage) {
-        const m = mediaFor(fromSource(item.seo.image));
-        put('seoImage', m ? `media:${m.sourceId}` : item.seo.image);
-      }
-      put('canonical', item.seo.canonical ? toPublic(item.seo.canonical) : null);
-      put('focusKeywords', item.seo.focusKeywords);
-      if (!F.seoTitle && !F.seoDescription) note({ kind: 'seo', text: `Its search title and description were not kept: ${c.label} has no SEO setting. Map them on the mapping step.` });
-      for (const [role, k] of [['seoRobots', 'robots'], ['seoImage', 'image'], ['canonical', 'canonical'], ['focusKeywords', 'focusKeywords']]) {
-        if (item.seo[k] && !F[role]) {
-          if (!unkept.has(c.label)) unkept.set(c.label, new Map());
-          unkept.get(c.label).set(role, (unkept.get(c.label).get(role) ?? 0) + 1);
-        }
-      }
-    }
-    // ACF fields, to the keys the mapping gives (fields.<collection>["acf.<name>"])
-    for (const role of Object.keys(F).filter((r) => r.startsWith('acf.'))) put(role, item.acf?.[role.slice(4)]);
-    // any other post meta, to the keys the mapping gives (fields.<collection>["meta.<key>"])
-    for (const role of Object.keys(F).filter((r) => r.startsWith('meta.'))) put(role, item.meta?.[role.slice(5)]);
-    if (item.status !== 'published' && c.hasStatus) {
-      // a draft stays a draft; a published one comes in as a draft too, which the report says once
-    } else if (item.status === 'private') note({ kind: 'status', text: `It was private in ${productName(bundle.kind)}.` });
+    const fm = fieldsFor(row, false);
     const e = { sourceId: item.sourceId, collection: c.id, id: row.id, title: item.title || row.id, ...(row.replace ? { replace: true } : {}) };
     if (c.format === 'json') {
       if (F.body && body) setPath(fm, F.body, body);
@@ -411,54 +459,91 @@ export async function makeSitePlan(app, ctx, entries, { bundle, mapping: given, 
   const mediaUrl = (sid) => (placeOf.has(sid) ? app.mediaPrepare.urlOf(placeOf.get(sid)) : null);
 
   // ---- 6. moved addresses
+  // Where each entry will really be: the address the shared plan worked out from the text that will be written, or, for
+  // one an earlier import made and the plan leaves alone (changed in Markstage since), the address it has now. Null: it
+  // will not be there, so nothing is sent to it and no link is written to it.
+  const planOf = new Map(plan.entries.map((e) => [e.sourceId, e]));
+  const placeNow = (row) => {
+    const e = planOf.get(row.item.sourceId);
+    if (e && e.action !== 'skip') return e.url ?? row.url ?? null;
+    if (row.id && mapped('entry', row.item.sourceId)?.target === row.id && store.exists(row.c, row.id)) return store.summarize(row.c, row.id, store.read(row.c, row.id).text).url ?? null;
+    return null;
+  };
+  // a first go that found an address wrong, or an entry that will not be there, is made again knowing it
+  let redo = null;
+  if (!hints) {
+    for (const row of planned) {
+      if (row.problem || !row.url) continue;
+      const now = placeNow(row);
+      if (now === row.url) continue;
+      redo ??= { urls: new Map(), dead: new Set() };
+      if (now) redo.urls.set(row.item.sourceId, now);
+      else redo.dead.add(row.item.sourceId);
+    }
+  }
+  const atNow = new Map(); // entries that will be there: sourceId -> address
+  for (const row of planned) {
+    if (row.problem) continue;
+    const now = placeNow(row);
+    if (now) atNow.set(row.item.sourceId, now);
+    // not one an import choice left out: it was refused by the checks, so its old addresses go nowhere
+    else if (planOf.get(row.item.sourceId)?.action === 'skip' && row.item.oldUrls.length) noteFor(row.item)({ kind: 'redirect', text: 'It is left out, so its old address is not sent on: there is no page for it to go to.' });
+  }
   // an address a page of the site already answers is never redirected
   const live = new Set([...existing.keys()].map((u) => keyOf(u)));
   const redirects = new Map();
+  const owners = { redirects: {}, ids: Object.fromEntries(ID_KEYS.map((k) => [k, {}])) }; // who each moved address is for
   const ids = Object.fromEntries(ID_KEYS.map((k) => [k, {}]));
   const origin = site.url ? new URL(site.url).origin : null;
-  for (const e of plan.entries) {
-    const row = rowOf.get(e.sourceId);
-    if (row?.url && e.action !== 'skip') live.add(keyOf(row.url));
-  }
-  const add = (from, to) => {
+  for (const url of atNow.values()) live.add(keyOf(url));
+  const add = (from, to, owner) => {
     if (!to) return;
     const f = fromPath(from);
     if (!f || badFrom(f) || live.has(keyOf(f)) || keyOf(f) === keyOf(to, origin) || redirects.has(keyOf(f))) return;
     redirects.set(keyOf(f), { from: f, to });
+    owners.redirects[f] = owner;
   };
-  const addOld = (u, to) => {
+  const addOld = (u, to, owner) => {
     const [p, q] = u.split('?');
     if (q) {
       const qs = new URLSearchParams(q);
-      for (const k of ID_KEYS) if (qs.get(k)) ids[k][qs.get(k)] = to;
-    } else add(p, to);
+      for (const k of ID_KEYS)
+        if (qs.get(k)) {
+          ids[k][qs.get(k)] = to;
+          owners.ids[k][qs.get(k)] = owner;
+        }
+    } else add(p, to, owner);
   };
-  for (const e of plan.entries) {
-    const row = rowOf.get(e.sourceId);
-    if (!row?.url || e.action === 'skip') continue;
-    for (const u of row.item.oldUrls) addOld(u, row.url);
+  for (const row of planned) {
+    const to = atNow.get(row.item.sourceId);
+    // an address that is not the one its links were written with is not sent on either (a second go makes them agree)
+    if (!to || (row.url && to !== row.url)) {
+      if (to) noteFor(row.item)({ kind: 'redirect', text: `Its old address is not sent on: its new address, ${to}, could not be worked out the same way twice.` });
+      continue;
+    }
+    for (const u of row.item.oldUrls) addOld(u, to, `entry:${row.item.sourceId}`);
   }
   for (const m of mediaList) {
     const to = mediaUrl(m.sourceId);
     if (!to) continue;
-    for (const u of m.oldUrls ?? []) addOld(u, to);
+    for (const u of m.oldUrls ?? []) addOld(u, to, `media:${m.sourceId}`);
     if (bundle.kind !== 'prismic') {
       try {
-        add(new URL(m.url).pathname, to);
+        add(new URL(m.url).pathname, to, `media:${m.sourceId}`);
       } catch {
         // checked when it was found
       }
-      for (const p of m.paths) add(p, to);
+      for (const p of m.paths) add(p, to, `media:${m.sourceId}`);
     }
   }
   for (const a of authors.values()) {
     const to = a.slug && app.authors?.enabled ? app.authors.url(a.slug) : null;
-    if (to) for (const u of a.oldUrls ?? []) add(u, to);
+    if (to) for (const u of a.oldUrls ?? []) add(u, to, `author:${a.slug}`);
   }
   // WordPress's feed, /feed/, goes to the site's own (the head kit's /rss.xml), so its readers keep getting new posts
   if (bundle.kind === 'wordpress') {
     const feed = await siteFeedPath(app.config);
-    if (feed) add('/feed/', feed);
+    if (feed) add('/feed/', feed, 'feed');
     else if (app.config.head) review.push({ kind: 'feed', text: 'The old site’s feed, /feed/, has nowhere to go: this site makes no RSS feed. Turn it on in Site settings → Search & AI.' });
   }
 
@@ -477,7 +562,7 @@ export async function makeSitePlan(app, ctx, entries, { bundle, mapping: given, 
       sourceStatus: row.item.status,
       collection: row.c.id,
       id: row.id ?? null,
-      url: row.url ?? null,
+      url: atNow.get(row.item.sourceId) ?? row.url ?? null,
       action: p?.action ?? 'skip',
       ...(row.problem || p?.problem ? { problem: row.problem ?? p.problem } : {}),
       ...(row.collision ? { collision: mapping.onCollision } : {}),
@@ -507,7 +592,7 @@ export async function makeSitePlan(app, ctx, entries, { bundle, mapping: given, 
   };
   // the kinds of content the source has, with where each goes (WordPress's own types, with their names, when read)
   const typeList = (bundle.types?.length ? bundle.types : Object.entries(counts.types).map(([type, count]) => ({ type, label: type, hierarchical: false, count }))).map((t) => ({ ...t, count: counts.types[t.type] ?? 0, collection: mapping.types[t.type] ?? null }));
-  return {
+  const result = {
     source,
     mapping,
     payload,
@@ -518,10 +603,12 @@ export async function makeSitePlan(app, ctx, entries, { bundle, mapping: given, 
     authors: [...authors.values()].map(({ sourceId, slug, name, action }) => ({ sourceId, slug, name, action })),
     redirects: [...redirects.values()],
     ids,
+    owners,
     review,
     counts,
     types: typeList,
     components,
     placeholder: PLACEHOLDER,
   };
+  return { result, redo };
 }

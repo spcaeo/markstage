@@ -7,6 +7,7 @@
 //   and a list indented or not under its key; comments and the order of keys stay as they are;
 // - a file without frontmatter gets one.
 import YAML from 'yaml';
+import { assertReadable, frontmatterAt } from './frontmatter-range.mjs';
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Date);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -104,22 +105,27 @@ function applyMap(src, map, changes, depth, edits) {
 /** The file text with the frontmatter `changes` applied (see the top of this file). */
 export function setFrontmatter(text, changes) {
   if (!isObject(changes)) throw new TypeError('setFrontmatter: changes must be an object');
-  const m = /^---\r?\n([\s\S]*?)(\r?\n)?---\r?\n/.exec(text);
-  if (!m) {
+  const at = frontmatterAt(text);
+  // the lines a save writes end as the file's own do
+  const ends = (s, crlf) => (crlf ? s.replace(/\r?\n/g, '\r\n') : s);
+  if (!at) {
+    // fields that are there but cannot be read: a second set is never put above them
+    assertReadable(text);
     const add = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== null && v !== undefined));
     if (!Object.keys(add).length) return text;
-    return `---\n${YAML.stringify(add, { lineWidth: 80 })}---\n${text ? `\n${text.replace(/^\n/, '')}` : ''}`;
+    const mark = text.startsWith('\uFEFF') ? '\uFEFF' : '';
+    const body = text.slice(mark.length);
+    return `${mark}${ends(`---\n${YAML.stringify(add, { lineWidth: 80 })}---\n${body ? '\n' : ''}`, /\r\n/.test(body))}${body.replace(/^\r?\n/, '')}`;
   }
-  const open = text.indexOf('\n') + 1;
-  const close = m[0].slice(m[0].lastIndexOf('---'));
-  const inner = m[1] ? `${m[1]}\n` : '';
+  const inner = text.slice(at.open, at.close);
   const doc = YAML.parseDocument(inner);
   if (doc.errors.length) throw doc.errors[0];
   if (doc.contents && !YAML.isMap(doc.contents)) throw new TypeError('setFrontmatter: the frontmatter is not a mapping');
   const edits = [];
   applyMap(inner, doc.contents ?? new YAML.YAMLMap(), changes, 0, edits);
   if (!edits.length) return text;
+  const crlf = text.slice(0, at.open).endsWith('\r\n');
   let out = inner;
-  for (const [s, e, t] of edits.sort((a, b) => b[0] - a[0] || b[1] - a[1])) out = out.slice(0, s) + t + out.slice(e);
-  return text.slice(0, open) + out + close + text.slice(m[0].length);
+  for (const [s, e, t] of edits.sort((a, b) => b[0] - a[0] || b[1] - a[1])) out = out.slice(0, s) + ends(t, crlf) + out.slice(e);
+  return text.slice(0, at.open) + out + text.slice(at.close);
 }

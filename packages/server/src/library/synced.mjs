@@ -9,10 +9,10 @@
 // the site keeps a section's lock, in its value (`value._lock`; a section without a value object: `_lock` on it), so
 // the lock rules apply there as to any locked section. `_synced` stays on the section itself (the site never
 // flattens it into the value); a copy built byte for byte as an inline one proves neither reaches a page.
+import { bodyOf, splitFrontmatter } from '@markstage/core/frontmatter';
 import { atLeast } from '../roles.mjs';
 import { HttpError, sha1 } from '../util.mjs';
 
-const FM = /^---\r?\n([\s\S]*?)\r?\n?---(\r?\n|$)/;
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 /** JSON with object keys sorted: two copies are the same whatever order their keys were written in. */
 export const canon = (v) => JSON.stringify(v, (_k, x) => (isObj(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
@@ -29,10 +29,6 @@ const lockIn = (v) => (isObj(v?.value) && v.value._lock !== undefined ? v.value.
 const lockPath = (p, v) => (isObj(v?.value) ? `${p}.value._lock` : `${p}._lock`);
 /** The version of an item's body a copy is made from. */
 export const syncVersion = (body) => sha1(canon(body)).slice(0, 12);
-const bodyOf = (text) => {
-  const m = FM.exec(text ?? '');
-  return m ? text.slice(m[0].length) : (text ?? '');
-};
 /** Where `chunk` stands in `body` as whole blocks (a blank line, or the start or end, on each side). */
 export function blocksAt(body, chunk) {
   const out = [];
@@ -100,7 +96,7 @@ export function createSynced(app, lib) {
         .map(({ u, it }) => ({ id: u.id, path: u.path, state: canon(u.value) === canon(it.body.value) ? 'synced' : 'changed' }));
     }
     if (!/^synced:/m.test(text)) return [];
-    const body = bodyOf(text);
+    const body = bodyOf(text ?? '');
     return markers(converter.parseFrontmatter(text))
       .map((m) => ({ m, it: syncedItem(m.id) }))
       .filter((x) => x.it)
@@ -177,8 +173,8 @@ export function createSynced(app, lib) {
     const ma = markers(fa);
     const mb = markers(fb);
     if (!ma.length && !mb.length) return { lockPaths, stamp };
-    const bodyA = bodyOf(afterText);
-    const bodyB = bodyOf(beforeText);
+    const bodyA = bodyOf(afterText ?? '');
+    const bodyB = bodyOf(beforeText ?? '');
     for (const x of mb) {
       const it = syncedItem(x.id);
       if (!it?.locks) continue;
@@ -215,7 +211,7 @@ export function createSynced(app, lib) {
       return ops.length ? converter.applyJsonChanges(text, ops, c) : text;
     }
     const fm = converter.parseFrontmatter(text);
-    const body = bodyOf(text);
+    const body = bodyOf(text ?? '');
     let changed = false;
     const list = (fm.synced ?? []).map((m) => {
       const it = isObj(m) ? syncedItem(m.id) : null;
@@ -263,9 +259,8 @@ export function createSynced(app, lib) {
       const rest = (fm.synced ?? []).filter((m) => !(isObj(m) && m.id === from.id));
       return { text: converter.setFrontmatter(text, { synced: rest.length ? rest : null }), done: 1, skipped };
     }
-    const m = FM.exec(text);
-    const head = m ? m[0] : '';
-    let body = text.slice(head.length);
+    const { frontmatter: head, body: was } = splitFrontmatter(text);
+    let body = was;
     const old = chunkOf(from);
     const now = chunkOf(to);
     const at = blocksAt(body, old);

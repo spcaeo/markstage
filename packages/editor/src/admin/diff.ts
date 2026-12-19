@@ -2,6 +2,8 @@
 // matched by a longest-common-subsequence diff, and a block that changed shown with its changed words marked, so a
 // writer sees "this sentence changed" rather than a unified diff.
 
+import { frontmatterAt } from '@markstage/core/frontmatter';
+
 export type Op<T> = { op: 'same' | 'del' | 'ins'; a?: T; b?: T };
 
 /** LCS diff of two lists (common head and tail trimmed first; a very large middle falls back to delete + insert). */
@@ -38,10 +40,10 @@ export function diffList<T>(a: T[], b: T[], eq: (x: T, y: T) => boolean = (x, y)
 export function blocks(text: string): string[] {
   const out: string[] = [];
   let rest = text.replace(/\r\n/g, '\n');
-  const fm = /^---\n([\s\S]*?)\n---\n/.exec(rest);
+  const fm = frontmatterAt(rest);
   if (fm) {
-    out.push('---', ...fm[1].split('\n'), '---');
-    rest = rest.slice(fm[0].length);
+    out.push('---', ...rest.slice(fm.open, fm.close).replace(/\n$/, '').split('\n'), '---');
+    rest = rest.slice(fm.end);
   }
   // JSON: one block per line keeps a changed value on its own row
   if (/^\s*[{[]/.test(rest)) return [...out, ...rest.split('\n').filter((l) => l.trim())];

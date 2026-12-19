@@ -59,7 +59,7 @@ export interface Converter {
 export function createConverter(opts?: { packs?: BlockPack[]; mdx?: boolean }): Converter;
 /** The raw HTML kept as written and (unless `mdx: false`) the MDX code, without its literal prop values. */
 export function rawHtmlOf(doc: DocNode, opts?: { mdx?: boolean }): string[];
-export function splitFrontmatter(text: string): { frontmatter: string; body: string };
+export { FrontmatterError, frontmatterAt, splitFrontmatter, type FrontmatterRange } from './frontmatter-range.js';
 /** Every URL a CommonMark renderer builds from this Markdown (links, autolinks, images, definitions; MDX: JSX href/src too). */
 export function markdownUrls(text: string, opts?: { mdx?: boolean }): string[];
 

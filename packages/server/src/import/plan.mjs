@@ -67,7 +67,8 @@ function swapMedia(v, swap, depth = 0) {
  * brought in, so one missing picture does not stop its page (the entry lists it under `kept`). An entry with
  * `replace: true` (a site import, when the person chose to replace what has its address) saves over the entry
  * already at its id, as an update. action: entries create | update | unchanged | skip (with why); media fetch |
- * reuse | skip.
+ * reuse | skip. Each entry that is not skipped has its `url`: its page address as the entry will be written (a create
+ * with the status, slug, author and date it gets), so the moved addresses of a site import point where the entry is.
  */
 export async function makePlan(app, ctx, entries, payload, { mediaAt, stored = false, fallback = null }) {
   const { store, db, converter } = app;
@@ -141,7 +142,7 @@ export async function makePlan(app, ctx, entries, payload, { mediaAt, stored = f
       }
       if (!current && !overwrite) throw bad(`It was imported as ${c.id}/${id}, which is no longer there (deleted in Markstage). Send overwrite: true to create it again.`);
       if (current && sha1(current.text) !== was.written && !overwrite) throw bad(`${c.id}/${id} changed in Markstage since it was imported. Send overwrite: true to replace it with the source.`);
-      if (current && was.input_hash === inputHash) return { id, action: 'unchanged' };
+      if (current && was.input_hash === inputHash) return { id, action: 'unchanged', url: addressOf(c, id, current.text) };
     }
     if (!current) {
       if (!canCreate(ctx.user, c)) throw new HttpError(403, 'forbidden', 'Your role cannot create entries here.');
@@ -199,14 +200,30 @@ export async function makePlan(app, ctx, entries, payload, { mediaAt, stored = f
       const summary = store.summarize(c, id, current.text);
       const can = entryCan(ctx.user, c, summary);
       if (!can.edit || (c.hasStatus && summary.status !== 'draft' && !can.publish)) throw new HttpError(403, 'forbidden', 'Your role cannot change this entry.');
-      if (after === current.text) return { id, action: 'unchanged', text: after, inputHash, c };
+      if (after === current.text) return { id, action: 'unchanged', text: after, inputHash, c, url: addressOf(c, id, after) };
       entries.guard(ctx, c, current.text, after, can, { id });
     } else {
       entries.guard(ctx, c, null, after, { rawHtml: canRawHtml(ctx.user) }, { allowStatus: true });
     }
     await entries.validate(c, id, after);
     const rules = (app.publishRules?.verdicts?.(c, id, after) ?? []).map(({ rule, level, message }) => ({ rule, level, message }));
-    return { id, action: current ? 'update' : 'create', text: after, inputHash, c, ...(rules.length ? { rules } : {}), ...(kept.size ? { kept: [...kept] } : {}) };
+    // the address the entry will have once written: an update is saved as it is; a new entry is written as the create
+    // makes it (its status, slug, author and date), which is what the server will report for it
+    let url = null;
+    if (current) url = addressOf(c, id, after);
+    else {
+      try {
+        url = addressOf(c, id, (await entries.previewNew(ctx, c, { id, source: after })).text);
+      } catch (err) {
+        if (!(err instanceof HttpError)) throw err;
+      }
+    }
+    return { id, action: current ? 'update' : 'create', text: after, inputHash, c, url, ...(rules.length ? { rules } : {}), ...(kept.size ? { kept: [...kept] } : {}) };
+  }
+
+  /** The page address an entry text has (null when it has no page). */
+  function addressOf(c, id, text) {
+    return store.summarize(c, id, text).url ?? null;
   }
 
   function freeId(c, base) {

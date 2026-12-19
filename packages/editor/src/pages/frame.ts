@@ -4,6 +4,7 @@
 // it answers 'page:ready'. Messages are taken only from this frame's window and origin, and sent only to that origin.
 // That proves where a message came from, not that the page agent sent it: any script on the page can send them. So
 // the editor takes only fields its own schema has (frame-fields.ts), and the page's "⌘S" never saves (index.ts).
+import { isPageKey, type PageKey } from './keys';
 import type { BoundField, FromPage, SectionRect, ToPage } from './types';
 
 export interface FrameEvents {
@@ -15,6 +16,8 @@ export interface FrameEvents {
   editing: (on: boolean) => void;
   /** ⌘S pressed on the page (unproven: any script on the page can say it), so the editor never saves on it */
   save: () => void;
+  /** ⌘Z, ⇧⌘Z, Ctrl+Y, ⌘K or ? pressed on the page: the editor answers as if it had been pressed on the editor (keys.ts) */
+  key: (key: Exclude<PageKey, 's'>, shift: boolean) => void;
   stale: () => void;
   /** where the sections are drawn (while a Library drag is over the page) */
   rects: (rects: SectionRect[], height: number) => void;
@@ -42,6 +45,7 @@ export class PageFrame {
     else if (msg.markstage === 'page:section' && Number.isInteger(msg.index)) this.events.section(msg.index);
     else if (msg.markstage === 'page:editing') this.events.editing(msg.on === true);
     else if (msg.markstage === 'page:key' && msg.key === 's') this.events.save();
+    else if (msg.markstage === 'page:key' && isPageKey(msg.key)) this.events.key(msg.key as Exclude<PageKey, 's'>, msg.shift === true);
     else if (msg.markstage === 'page:stale') this.events.stale();
     else if (msg.markstage === 'page:rects' && Array.isArray(msg.rects)) this.events.rects(msg.rects.filter(validRect), Number(msg.height) || 0);
   };
