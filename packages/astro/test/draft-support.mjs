@@ -9,7 +9,9 @@ import { fileURLToPath } from 'node:url';
 
 const PACKAGE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE = path.join(PACKAGE, 'test/fixtures/draft-site');
-const ASTRO = path.join(PACKAGE, '../../node_modules/astro/bin/astro.mjs');
+// Astro by its code, not its command: the command refuses Node 22.13, the oldest Node Markstage runs on (build-site.mjs
+// does the same), and these tests run there too. Run in the site's folder, inside this package, so it finds `astro`.
+const DEV = "const { dev } = await import('astro'); await dev({ root: process.cwd(), server: { host: '127.0.0.1', port: Number(process.env.DEV_PORT) } });";
 
 export function copySite() {
   const dir = fs.mkdtempSync(path.join(PACKAGE, '.test-build-draft-'));
@@ -31,7 +33,7 @@ export async function startDev(dir, env = {}) {
   const port = await freePort();
   const base = { ...process.env };
   for (const k of ['MARKSTAGE_PREVIEW', 'MARKSTAGE_EDITOR', 'MARKSTAGE_DRAW_KEY']) delete base[k];
-  const child = spawn(process.execPath, [ASTRO, 'dev', '--host', '127.0.0.1', '--port', String(port), '--ignore-lock'], { cwd: dir, env: { ...base, ASTRO_TELEMETRY_DISABLED: '1', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, ['--input-type=module', '-e', DEV], { cwd: dir, env: { ...base, ASTRO_TELEMETRY_DISABLED: '1', DEV_PORT: String(port), ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
   for (const s of [child.stdout, child.stderr]) s.on('data', (d) => (log += d));
   const stop = () =>

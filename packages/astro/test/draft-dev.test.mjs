@@ -41,6 +41,8 @@ describe('astro dev: the page with unsaved changes', { timeout: 180_000 }, () =>
     const word = `At ${Math.random()}`;
     const data = JSON.parse(text);
     data.sections[0].value.lead = word;
+    // on Linux Vite's file watcher misses the second of two writes within 50 ms, and the last one may be just before this
+    await new Promise((r) => setTimeout(r, 200));
     fs.writeFileSync(site.file(ABOUT), JSON.stringify(data, null, 2));
     for (const end = Date.now() + 20_000; ; await new Promise((r) => setTimeout(r, 100))) {
       const html = await dev.page('/about/');

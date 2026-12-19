@@ -4,6 +4,16 @@ What changed in each Markstage release, in plain words. The newest is first. Ver
 [semantic versioning](https://semver.org); while Markstage is 0.x, a minor version may change how things work.
 docs/RELEASES.md says how a release is made.
 
+## 0.15.1 (19 December 2026)
+
+The first release with everything listed under 0.15.0, which was never published: some of its tests failed on Linux.
+
+### Fixed
+
+- The tests of the page that follows the panel pass on Linux, and on Node 22.13. The cause was in the tests: they wrote
+  a file twice within a few milliseconds, and the file watcher of Astro's dev server misses the second one there.
+- The browser tests print why a test failed when they run on GitHub; the end of that text was cut off.
+
 ## 0.15.0 (19 December 2026)
 
 ### Added

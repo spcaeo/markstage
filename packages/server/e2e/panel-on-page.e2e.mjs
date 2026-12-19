@@ -107,6 +107,8 @@ for (const [name, start] of [['in astro dev', inDev], ['on a server, its preview
     /** The files as they were, with the editor closed: what a dev server says of it reaches no test. */
     const reset = async () => {
       await blank(page);
+      // on Linux Vite's file watcher misses the second of two writes within 50 ms, and a save may be just before this
+      await page.waitForTimeout(200);
       s.site.git('checkout', '-q', 'HEAD', '--', '.');
       if (s.first !== s.site.git('rev-parse', 'HEAD').trim()) s.site.git('reset', '-q', '--hard', s.first);
       await page.waitForTimeout(800);

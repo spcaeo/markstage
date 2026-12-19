@@ -55,16 +55,17 @@ const files = fs.readdirSync(here).filter((f) => f.endsWith('.e2e.mjs')).sort().
 const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...files], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: LIMIT_MS, killSignal: 'SIGKILL' });
 process.stdout.write(r.stdout ?? '');
 process.stderr.write(r.stderr ?? '');
+// The end of the run is told by exitCode, never by process.exit(): that drops what a pipe (GitHub's log) has not taken
+// yet, and the reasons of the failed tests stand at the end.
+const skipped = Number(/^ℹ skipped (\d+)/m.exec(r.stdout ?? '')?.[1] ?? 0);
 if (r.error?.code === 'ETIMEDOUT') {
   console.error(`\ne2e: did not finish within ${LIMIT_MS / 60_000} minutes. If every test above passed, something it started is still running (a child process, a timer): look for it.`);
-  process.exit(1);
-}
-const skipped = Number(/^ℹ skipped (\d+)/m.exec(r.stdout ?? '')?.[1] ?? 0);
-if (r.status !== 0) process.exit(r.status ?? 1);
-if (skipped) {
+  process.exitCode = 1;
+} else if (r.status !== 0) {
+  process.exitCode = r.status ?? 1;
+} else if (skipped) {
   const why = /# SKIP (.+)$/m.exec(r.stdout ?? '')?.[1] ?? 'see above';
   const line = `SKIPPED: e2e (screens in a browser): ${why}`;
   console.error(`\n${'!'.repeat(line.length + 8)}\n!!! ${line} !!!\n${'!'.repeat(line.length + 8)}\n`);
-  process.exit(process.env.MARKSTAGE_E2E_REQUIRED === '1' ? 1 : 0);
+  process.exitCode = process.env.MARKSTAGE_E2E_REQUIRED === '1' ? 1 : 0;
 }
-process.exit(r.status ?? 1);
