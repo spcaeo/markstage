@@ -296,6 +296,31 @@ conflict on the other, never a lost edit. The author's slug key (<code>id</code>
 renamed on the Authors screen. What the Authors screen keeps from a person (another author's email) is kept from
 them on every other path too, and an author whose posts still name them is not deleted or given a new id through
 the entry routes (docs/API-AUTHORS.md).</p></li></ul>
+<h3 id="panel-changes-on-the-page-before-a-save">Panel changes on the page before a save</h3>
+<p>In the pages editor, what is typed on the page shows at once. For the panel's other changes (a tone, a layout, a
+picture, a list, a section added or moved) to show before a save too, the route that draws the pages passes its entry
+through <code>draftOf()</code>:</p>
+<pre data-lang="astro"><code class="language-astro">---
+import { draftOf } from '@markstage/astro/draft';
+import { page as schema } from '../lib/schema/pages';   // the schema the collection is declared with
+
+const page = await draftOf(Astro.props.page, { schema });
+---
+&lt;PageLayout page={page} /&gt;</code></pre>
+<ul><li><code>schema</code> gives the unsaved data the same defaults and shape as the saved entry; a function (<code>({ image }) =&gt; …</code>) works
+too. Leave it out only when the route uses the file's data as it is written. <code>collection</code> and <code>id</code> are needed only when
+the entry's own are not Markstage's.</li><li>It gives back the entry it was given in every other request and in every build: the built site is the same, byte for
+byte, with or without it.</li><li>Draw the page from what <code>draftOf()</code> returns, and keep none of it outside the request: not in a variable of a module.
+That is why the site asks for it by name: many sites keep the data they read, and Markstage putting a draft in
+<code>getCollection()</code> by itself would leave one person's unsaved words in that memory.</li><li><strong>Pictures.</strong> With Astro's <code>image()</code> in the schema, a picture changed in the panel must be a picture file inside the
+site (jpeg, png, apng, tiff, webp, gif, svg, avif), not in <code>node_modules</code> or a hidden folder. It may be named as Astro
+takes it: from the entry's folder, by an alias (<code>~/assets/a.png</code>) or from the site's folder (<code>/src/assets/a.png</code>). One
+that cannot be read is a grey box on the page until it is put right. An SVG the saved page
+already has can still be drawn as a component (<code>&lt;Icon /&gt;</code>); a new one is its address and size until the save, so
+a route that draws SVGs as components should also cope with a plain image.</li><li>The page's address must be a plain path (no <code>?</code>, <code>#</code>, <code>//</code> or hidden part), or it is not drawn before the save.</li><li>The page's sections must be marked (<code>bindSection(i)</code>, docs/SECTIONS.md) and stand side by side in one element.</li><li><strong>Scripts.</strong> A section put in anew gets its component's script run for it alone: while it runs, <code>document.querySelector</code>
+and the like find only what is in that section. For a script that is not a component's, listen for
+<code>markstage:section</code> on the document (<code>event.target</code> is the new section).</li><li>Without it, or when a page cannot be drawn, the page shows the panel's changes after the save.</li></ul>
+<p>How it works and what is checked: docs/API-PREVIEW.md &quot;The page with unsaved changes&quot;.</p>
 <h3 id="structured-data-schema">Structured data: <code>schema</code></h3>
 <p>Any collection may map its fields to a schema.org type, so the page's structured data is built from the entry at build
 time and never stored by hand: <code>schema: {type: 'BlogPosting', datePublished: 'date', image: 'cover.src', author: 'author'}</code>.

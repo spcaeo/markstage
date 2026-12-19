@@ -7,6 +7,7 @@ import path from 'node:path';
 import { localePath } from '@markstage/core';
 import { frontmatterAt } from '@markstage/core/frontmatter';
 import { newEntryFrontmatter } from './config.mjs';
+import { drawRoute } from './api-draw.mjs';
 import { authorsRoute } from './api-authors.mjs';
 import { checkEntry, pageChecksOf, typedFrontmatter } from './api-pages.mjs';
 import { jsonRoute } from './api-json.mjs';
@@ -108,9 +109,10 @@ const slugify = (s) =>
 
 /**
  * The API as connect middleware. `tools()` gives { md, readFrontmatter } (loaded through Vite on every call, so
- * pack edits apply at once).
+ * pack edits apply at once). `pages()`: the dev server's connect stack and how it finds files
+ * ({handle, resolve}), to draw a page with unsaved changes (api-draw.mjs); without it that route says there is no preview.
  */
-export function devApi(cfg, tools, log = console, { forward = process.env.MARKSTAGE_DEV_SERVER } = {}) {
+export function devApi(cfg, tools, log = console, { forward = process.env.MARKSTAGE_DEV_SERVER, pages = null } = {}) {
   const prefix = `${cfg.basePath}/api/`;
   // the links and topics screens, from a Markstage server on this machine when one is named (api-forward.mjs)
   const target = forwardTarget(forward);
@@ -148,6 +150,11 @@ export function devApi(cfg, tools, log = console, { forward = process.env.MARKST
       const locale = code ? cfg.locales?.list.find((l) => l.code === code) : null;
       if (code && !locale) throw new HttpError(400, 'bad-request', `"${code}" is not one of the site's locales.`);
       return send(res, 200, { url: new URL(locale ? localePath(locale, page) : page, `http://${req.headers.host}`).href, devServer: true });
+    }
+    // the page drawn with the editor's unsaved changes (docs/API-PREVIEW.md): api-draw.mjs
+    if (parts[0] === 'preview' && parts.length === 4 && parts[3] === 'draw' && m === 'POST') {
+      const dc = collectionOf(parts[1]);
+      return send(res, 200, await drawRoute({ c: dc, id: parts[2], file: entryFile(dc, parts[2]), req, cfg, ...pages?.(), body: await readBody(req), HttpError, checkVersion, readFrontmatter }));
     }
     // AI suggestions run on the Markstage server; asked in dev, the editor is told they are off (not a 404 in the console)
     if (parts[0] === 'ai' && parts.length === 1 && m === 'GET') return send(res, 200, { on: false, reason: 'dev', why: 'Suggestions are written by the Markstage server. This editor runs in astro dev, without it.', kinds: [] });

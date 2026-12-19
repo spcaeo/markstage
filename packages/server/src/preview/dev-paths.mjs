@@ -3,7 +3,8 @@
 // /__open-in-editor (opens a file in an editor on the server's machine) and /@fs/<absolute path> (any file Vite's
 // own allow-list lets through), and Astro's dev image endpoint takes an /@fs/ address in its `href`. These are
 // refused here, before the dev server sees them, whatever Vite's settings are:
-//   - /__open-in-editor and /__inspect (Vite plugins' dev pages): never;
+//   - /__open-in-editor and /__inspect (Vite plugins' dev pages), and /__markstage (the address this server has a
+//     page with unsaved changes drawn at, draw.mjs): never;
 //   - an /@fs/ address, in the path or in any query value: only for a file (real path, links followed) inside the
 //     preview clone, inside a package its node_modules links to from outside (a `file:` dependency such as
 //     ../markstage/packages/astro), or in a node_modules folder such a package resolves its own imports from.
@@ -11,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isInside } from '../config.mjs';
 
-const DEV_ONLY = /^\/(?:__open-in-editor|__inspect)(?:\/|$)/i;
+const DEV_ONLY = /^\/+(?:__open-in-editor|__inspect|__markstage)(?:\/|$)/i;
 const FS = '/@fs/';
 const ROOTS_MS = 10_000;
 

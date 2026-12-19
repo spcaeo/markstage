@@ -8,12 +8,17 @@ import { isPageKey, type PageKey } from './keys';
 import type { BoundField, FromPage, SectionRect, ToPage } from './types';
 
 export interface FrameEvents {
-  ready: (fields: BoundField[], sections: number[]) => void;
+  /** `drawn`: the last drawing with unsaved changes this page took (0: none, the page as it was loaded) */
+  ready: (fields: BoundField[], sections: number[], drawn: number) => void;
+  /** the page took a drawing with unsaved changes (draft-view.ts), or could not (`busy`: not now; `failed`: it broke half-way) */
+  drawn?: (msg: { id: number; ok: boolean; busy: boolean; failed: boolean; fields: BoundField[] }) => void;
   /** `drawn`: a markdown field's markup as drawn, to be written back as Markdown */
   edit: (path: string, value: string, drawn: boolean) => void;
   pick: (path: string, kind: BoundField['kind']) => void;
   section: (index: number) => void;
   editing: (on: boolean) => void;
+  /** a field was clicked while the page waits (page:wait): it is not edited now */
+  waiting?: () => void;
   /** ⌘S pressed on the page (unproven: any script on the page can say it), so the editor never saves on it */
   save: () => void;
   /** ⌘Z, ⇧⌘Z, Ctrl+Y, ⌘K or ? pressed on the page: the editor answers as if it had been pressed on the editor (keys.ts) */
@@ -39,11 +44,13 @@ export class PageFrame {
       this.events.shown?.();
       this.post({ markstage: 'page:hello' });
     } else if (msg.markstage === 'preview-expired') this.events.expired?.();
-    else if (msg.markstage === 'page:ready' && Array.isArray(msg.fields)) this.events.ready(msg.fields.filter(validField), (msg.sections ?? []).filter(Number.isInteger));
+    else if (msg.markstage === 'page:ready' && Array.isArray(msg.fields)) this.events.ready(msg.fields.filter(validField), (msg.sections ?? []).filter(Number.isInteger), Number.isInteger(msg.drawn) ? msg.drawn! : 0);
+    else if (msg.markstage === 'page:drawn' && Number.isInteger(msg.id)) this.events.drawn?.({ id: msg.id, ok: msg.ok === true, busy: msg.busy === true, failed: msg.failed === true, fields: Array.isArray(msg.fields) ? msg.fields.filter(validField) : [] });
     else if (msg.markstage === 'page:edit' && typeof msg.path === 'string' && typeof msg.value === 'string') this.events.edit(msg.path, msg.value, msg.drawn === true);
     else if (msg.markstage === 'page:pick' && typeof msg.path === 'string') this.events.pick(msg.path, msg.kind);
     else if (msg.markstage === 'page:section' && Number.isInteger(msg.index)) this.events.section(msg.index);
     else if (msg.markstage === 'page:editing') this.events.editing(msg.on === true);
+    else if (msg.markstage === 'page:waiting') this.events.waiting?.();
     else if (msg.markstage === 'page:key' && msg.key === 's') this.events.save();
     else if (msg.markstage === 'page:key' && isPageKey(msg.key)) this.events.key(msg.key as Exclude<PageKey, 's'>, msg.shift === true);
     else if (msg.markstage === 'page:stale') this.events.stale();

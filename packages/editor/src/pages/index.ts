@@ -14,19 +14,22 @@ import { topicBox } from '../settings/topic-box';
 import { topicsOn } from '../topics';
 import { h, iconBtn } from '../panel-form';
 import { ic } from '../icons';
-import { getSchema, saveChanges } from './api';
+import { drawDraft, getSchema, saveChanges } from './api';
 import { pagesAi } from './ai';
+import { DraftView } from './draft-view';
+import { sectionIndexOf } from './section-map';
 import { drawField, shapeKey, type FieldsCtx } from './fields';
 import { PageFrame } from './frame';
 import { DETAILS, drawDetails } from './details';
 import { frameFields, topFieldOf } from './frame-fields';
 import { CanvasDrop } from './canvas-drop';
 import { copiesOf, detach, markerOf, syncedNote } from './library';
-import { diffChanges, PageModel } from './model';
+import { apply, diffChanges, getAt, PageModel } from './model';
 import { Outline, sectionKind, sectionLabel, sectionLock } from './outline';
 import { partIndexOf, PartsOutline, settingsPageOf } from './parts';
 import { place, type PlaceCtx } from './place';
 import { sectionPicture } from './pictures';
+import { typedBox } from './typed-box';
 import { WAIT_MS, WAIT_START, waitStep, waitWords, type WaitEvent, type WaitState } from './wait';
 import { fieldOf, humanize, rootField } from './schema';
 import { drawPageFields, pageSettings } from './settings';
@@ -39,10 +42,6 @@ import type { BoundField, PageEditorHandle, PageHost } from './types';
 export type { PageHost, PageEditorHandle } from './types';
 export { pagePictures } from './pictures';
 
-const sectionIndexOf = (path: string) => {
-  const m = /^sections\.(\d+)(?:\.|$)/.exec(path);
-  return m ? Number(m[1]) : null;
-};
 const index = (v: string | undefined) => (v !== undefined && /^\d+$/.test(v) ? Number(v) : null);
 
 /** Keys a site keeps out of the editor (`hiddenFields` in its collection config): a key name, or a dotted path with * for list items. */
@@ -209,23 +208,92 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
   sideShown();
 
   // --- the page
-  const inlineValues = () => Object.fromEntries(bound.filter((f) => f.kind === 'text' || f.kind === 'rich').map((f) => [f.path, model.get(f.path) ?? '']));
   // The page shows the file as it was drawn. Once sections were added, moved or deleted and the page not drawn again,
-  // its paths name other sections than the entry's: nothing goes between the two until it is drawn again.
-  const reshapes = (ch: (typeof model.changes)[number]) => (ch.op === 'remove' ? /^sections\.\d+$/.test(ch.path) : ch.path === 'sections');
-  let drawnOld = false;
-  let toldOutOfStep = false;
-  const outOfStep = () => drawnOld || model.changes.some(reshapes);
+  // its paths name other sections than the entry's. Until it is drawn it waits (page:wait): nothing new is typed or
+  // picked on it, and what is being typed goes to the section it is in (DraftView.placer). When no drawing comes (the
+  // site did not ask for it, the page cannot be drawn, no answer within HELD_MS) it is let go: what is typed then goes
+  // to the right section too, until a save draws the page again.
+  let pageFields: BoundField[] = [];
+  let replaced = false; // another file is open (read again): the page is loaded again, and nothing of the old one counts
+  let paused = false;
+  let letGo = false;
+  let told = false;
+  let pauseTimer = 0;
+  let stepFor = '';
+  const HELD_MS = 6000;
+  const outOfStep = () => replaced || view.outOfStep;
+  const redrawing = () => replaced || view.coming || awaitFresh || stale;
+  const placer = (): ((path: string) => string | null) => (replaced ? () => null : view.placer());
+  type Values = Record<string, unknown>;
+  /** The values of the fields typed in place, by the page's paths: as the page shows them, or as they are now. */
+  const inlineFields = () => bound.filter((f) => f.kind === 'text' || f.kind === 'rich');
+  const shownValues = (): Values => Object.fromEntries(inlineFields().map((f) => [f.path, getAt(view.shows, f.path) ?? '']));
+  function sendValues(): void {
+    const out = outOfStep();
+    const place = placer();
+    const values: Values = {};
+    for (const f of inlineFields()) {
+      const at = place(f.path);
+      if (at === null) continue;
+      values[f.path] = getAt(model.data, at) ?? '';
+      if (out && !f.format) view.showing(f.path, values[f.path]);
+    }
+    frame.post({ markstage: 'page:values', values });
+  }
+  /**
+   * The page is editable: what it binds, each field's value as the page shows it (`shown`), and the ones this person
+   * may not change; then the values as they are now, so what was typed meanwhile shows on the page too.
+   */
+  function pageOn(fields: BoundField[], shown?: Values): void {
+    pageFields = fields;
+    paused = false;
+    told = false;
+    window.clearTimeout(pauseTimer);
+    // the page's word on what it binds is a hint: only fields the editor's own schema has in a section (S2)
+    bound = frameFields(fields, root, outOfStep() ? view.shows : model.data, hidden, parts?.map((p) => p.key) ?? null, topFields);
+    // the fields the person may not change are not edited in place (a click shows them, greyed, in the panel), nor are
+    // those of a section that was taken out
+    const place = placer();
+    const locked = bound.filter((f) => !model.may(place(f.path) ?? '') || place(f.path) === null);
+    frame.post({ markstage: 'page:on', values: shown ?? shownValues(), locked: locked.map((f) => f.path), plain: bound.filter((f) => f.kind === 'text' && isTop(f.path)).map((f) => f.path) });
+    sendValues();
+  }
+  /** After a change, or when a drawing will not come: the page waits, goes on, or takes the values as they are now. */
+  function pageFollows(shown?: Values): void {
+    if (!pageFields.length) return;
+    const out = outOfStep();
+    const step = out ? JSON.stringify(view.places) : '';
+    if (step !== stepFor) letGo = false;
+    const moved = step !== stepFor;
+    stepFor = step;
+    if (out && redrawing() && !letGo) {
+      if (paused && !moved) return;
+      frame.post({ markstage: 'page:wait', gone: view.places.flatMap((j, i) => (j === null ? [i] : [])) });
+      if (!paused) told = false;
+      paused = true;
+      window.clearTimeout(pauseTimer);
+      if (!replaced) pauseTimer = window.setTimeout(noDrawing, HELD_MS);
+    } else if (paused || (out && moved)) pageOn(pageFields, shown);
+    else sendValues();
+  }
+  function noDrawing(): void {
+    if (destroyed || !paused || replaced) return;
+    letGo = true;
+    pageFollows();
+  }
   const frame = new PageFrame(stage, {
-    ready: (fields) => {
-      // the page's word on what it binds is a hint: only fields the editor's own schema has in a section (S2)
-      bound = frameFields(fields, root, model.data, hidden, parts?.map((p) => p.key) ?? null, topFields);
-      drawnOld = false;
-      toldOutOfStep = false;
-      // the fields the person may not change are not edited in place (a click shows them, greyed, in the panel)
-      frame.post({ markstage: 'page:on', values: outOfStep() ? {} : inlineValues(), locked: bound.filter((f) => !model.may(f.path)).map((f) => f.path), plain: bound.filter((f) => f.kind === 'text' && isTop(f.path)).map((f) => f.path) });
+    drawn: (msg) => view.drawn(msg),
+    ready: (fields, _sections, drawn) => {
+      if (!drawn) {
+        typedHere.clear();
+        replaced = false;
+        stepFor = '';
+      }
+      view.ready(drawn);
+      pageOn(fields);
+      if (outOfStep()) pageFollows();
       const sel = selected();
-      if (params().f) frame.post({ markstage: 'page:reveal', path: params().f });
+      if (params().f) revealPath(params().f!);
       else if (sel !== null) revealSection(sel);
     },
     edit: (path, value, drawn) => {
@@ -233,20 +301,33 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
       if (kind !== 'text' && kind !== 'rich' && kind !== 'markdown') return;
       // a markdown field's value comes as drawn while typing, and as stored when the typing is undone (Escape)
       if (drawn && kind !== 'markdown') return;
-      if (outOfStep()) {
-        if (!toldOutOfStep) toast(drawnOld ? 'The page is being drawn again with its sections as they are now: type on it again in a moment.' : 'The page still shows the sections where they were: save (⌘S) and it is drawn again, then type on it. Or use the fields on the right.', 'info');
-        toldOutOfStep = true;
-        return;
-      }
+      // the section it was typed in, wherever that is now
+      const at = placer()(path);
+      if (at === null) return toast(replaced ? 'The page is being loaded again: what you typed on it just now was not kept.' : 'The section you were typing in was taken out, so the last words typed there were not kept. Undo (⌘Z) brings the section back.', 'info');
       // a markdown field comes as drawn: it is written back as Markdown, its untouched blocks as they were
-      model.change({ op: 'set', path, value: drawn ? markdownOfDrawn(value, String(model.get(path) ?? '')) : value });
+      const typed = drawn ? markdownOfDrawn(value, String(model.get(at) ?? '')) : value;
+      if (outOfStep()) view.showing(path, typed);
+      else if (kind === 'markdown') typedHere.set(path, typed);
+      model.change({ op: 'set', path: at, value: typed });
       // the panel follows, but the caret stays on the page
-      if (sectionOfPath(path) !== selected() || params().f !== path) select(sectionOfPath(path), path, false);
+      if (sectionOfPath(at) !== selected() || params().f !== at) select(sectionOfPath(at), at, false);
     },
     pick: (path) => {
-      if (bound.some((f) => f.path === path)) select(sectionOfPath(path), path, false, true);
+      if (paused || !bound.some((f) => f.path === path)) return;
+      const at = placer()(path);
+      if (at !== null) select(sectionOfPath(at), at, false, true);
+      else tellTakenOut();
     },
-    section: (i) => select(i, null, false),
+    section: (i) => {
+      if (paused) return;
+      const at = outOfStep() ? (view.places[i] ?? null) : i;
+      if (at !== null) select(at, null, false);
+      else tellTakenOut();
+    },
+    waiting: () => {
+      if (!told) toast('The page is being drawn again with its sections as they are now: type on it again in a moment.', 'info');
+      told = true;
+    },
     editing: (on) => {
       typing = on;
       redrawWhenIdle();
@@ -277,7 +358,7 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
     label: placeCtx.label,
     lockOf: (i) => sectionLock(sectionAt(i)),
     outOfStep: () =>
-      !outOfStep() ? null : drawnOld ? 'The page is being drawn again with its sections as they are now: drop it here in a moment.' : 'The page still shows the sections where they were: save (⌘S) first, then drop it here, or drop it in the Sections list.',
+      !outOfStep() ? null : redrawing() ? 'The page is being drawn again with its sections as they are now: drop it here in a moment.' : 'The page still shows the sections where they were: save (⌘S) first, then drop it here, or drop it in the Sections list.',
   });
 
   // The page is drawn again only when it must be, and never under the writer's hands. In dev the page skips the
@@ -296,18 +377,45 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
   const IDLE_MS = 1500;
   const FRESH_MS = 8000;
   const OWN_SAVE_MS = 15000;
-  const shownInPlace = (ch: (typeof model.changes)[number]) => ch.op === 'set' && bound.some((f) => f.path === ch.path && (f.kind === 'text' || f.kind === 'rich'));
+  const shownInPlace = (ch: (typeof model.changes)[number]) => ch.op === 'set' && typeof ch.value === 'string' && bound.some((f) => f.path === ch.path && (f.kind === 'text' || f.kind === 'rich'));
+  // what is not typed in place (a tone, a picture, a list, an undo) shows on the page too, before a save: the preview
+  // draws the page with the unsaved changes and the page swaps in what changed (draft-view.ts)
+  const typedHere = new Map<string, string>(); // the Markdown fields as typed on the page, until it is drawn again
+  const boxes = typedBox();
+  const view = new DraftView({
+    data: () => model.data,
+    saved: () => model.savedData,
+    changes: () => model.changes,
+    version: () => model.version,
+    diff: diffChanges,
+    apply,
+    stopped: noDrawing,
+    inPlace: (ch) => !replaced && ch.op === 'set' && ((shownInPlace(ch) && !bound.find((f) => f.path === ch.path)!.format) || typedHere.get(ch.path) === ch.value),
+    typing: () => typing,
+    box: boxes.now,
+    draw: (changes, version, signal) => drawDraft(entry.collection, entry.id, changes, version, signal),
+    post: (msg) => frame.post(msg),
+    shown: (fields) => {
+      typedHere.clear();
+      pageOn(fields);
+      if (outOfStep()) pageFollows();
+    },
+    broken: () => frame.reload(),
+  });
+  // a settings page is drawn all over the site, not in sections of its own
+  if (parts) view.destroy();
   function saved(sent: typeof model.changes): void {
     // the saved type's checks, and its locks alone now (the rows' pills)
     box?.recheck();
     topic?.recheck();
     outline.draw();
-    if (sent.some(reshapes)) drawnOld = true;
-    if (sent.every(shownInPlace)) {
+    view.saved(sent);
+    if (!outOfStep() && sent.every(shownInPlace)) {
       ownSaveUntil = Date.now() + OWN_SAVE_MS;
       return;
     }
     awaitFresh = true;
+    pageFollows();
     window.clearTimeout(freshTimer);
     freshTimer = window.setTimeout(() => siteChanged(), FRESH_MS);
   }
@@ -461,9 +569,21 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
     revealField(params().f, focus);
   }
 
+  const tellTakenOut = () => toast('This section was taken out. The page shows it until it is drawn again, after a save (⌘S).', 'info');
+
+  /** Shows a field on the page, where the page has it. */
+  function revealPath(path: string): void {
+    const place = placer();
+    const at = outOfStep() ? bound.find((f) => place(f.path) === path)?.path : path;
+    if (at) frame.post({ markstage: 'page:reveal', path: at });
+  }
+
   /** Shows section `i` on the page; a part has no outer element of its own, so its first field is shown. */
   function revealSection(i: number): void {
-    if (!parts) return frame.post({ markstage: 'page:reveal', section: i });
+    if (!parts) {
+      const at = outOfStep() ? (replaced ? -1 : view.places.indexOf(i)) : i;
+      return void (at >= 0 && frame.post({ markstage: 'page:reveal', section: at }));
+    }
     const at = bound.find((b) => partIndexOf(parts, b.path) === i);
     if (at) frame.post({ markstage: 'page:reveal', path: at.path });
   }
@@ -502,7 +622,7 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
       outline.draw();
       drawPanel(focus && !!field);
     } else revealField(field ?? undefined, focus);
-    if (reveal && field) frame.post({ markstage: 'page:reveal', path: field });
+    if (reveal && field) revealPath(field);
     else if (reveal && i !== null) revealSection(i);
   }
 
@@ -519,7 +639,10 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
     } else if (next !== shape || why !== 'edit') drawPanel();
     else for (const s of syncs) s();
     outline.draw();
-    if (!outOfStep()) frame.post({ markstage: 'page:values', values: inlineValues() });
+    if (why === 'load') replaced = true;
+    const shown = shownValues();
+    view.changed();
+    pageFollows(shown);
   });
 
   /** the server's words for the last save it refused (place.ts takes a Library copy out again with them) */
@@ -641,7 +764,7 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
       outline.draw();
       drawPanel();
       const sel = selected();
-      if (params().f) frame.post({ markstage: 'page:reveal', path: params().f });
+      if (params().f) revealPath(params().f!);
       else if (sel !== null) revealSection(sel);
     },
     destroy: () => {
@@ -657,6 +780,9 @@ export function mountPageEditor(host: HTMLElement, ctx: PageHost): PageEditorHan
       window.clearTimeout(idleTimer);
       window.clearTimeout(freshTimer);
       window.clearTimeout(waitTimer);
+      window.clearTimeout(pauseTimer);
+      view.destroy();
+      boxes.destroy();
       frame.destroy();
       wrap.remove();
       panel.removeEventListener('keydown', onPanelKey);

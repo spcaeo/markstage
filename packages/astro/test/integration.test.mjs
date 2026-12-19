@@ -7,9 +7,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import markstage from '../src/index.mjs';
 
 const blog = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples/blog');
-const saved = { editor: process.env.MARKSTAGE_EDITOR, preview: process.env.MARKSTAGE_PREVIEW };
+const saved = { editor: process.env.MARKSTAGE_EDITOR, preview: process.env.MARKSTAGE_PREVIEW, key: process.env.MARKSTAGE_DRAW_KEY };
 afterEach(() => {
-  for (const [k, v] of [['MARKSTAGE_EDITOR', saved.editor], ['MARKSTAGE_PREVIEW', saved.preview]]) {
+  for (const [k, v] of [['MARKSTAGE_EDITOR', saved.editor], ['MARKSTAGE_PREVIEW', saved.preview], ['MARKSTAGE_DRAW_KEY', saved.key]]) {
     if (v === undefined) delete process.env[k];
     else process.env[k] = v;
   }
@@ -40,9 +40,18 @@ test('astro dev: the editor page, the dev API (a Vite plugin) and the page agent
 
 test("the server's preview clone: field bindings on, but no editor page, dev API or agent behind its proxy", async () => {
   process.env.MARKSTAGE_PREVIEW = '1';
+  delete process.env.MARKSTAGE_DRAW_KEY;
   const s = await setup('dev');
   assert.equal(process.env.MARKSTAGE_EDITOR, '1');
   assert.deepEqual(s.routes, []);
   assert.deepEqual(s.scripts, []);
   assert.equal(s.vite, null);
+});
+
+test("the server's preview clone, started with a key: the page with unsaved changes can be drawn, and nothing else is added", async () => {
+  process.env.MARKSTAGE_PREVIEW = '1';
+  process.env.MARKSTAGE_DRAW_KEY = 'k';
+  const s = await setup('dev');
+  assert.deepEqual([s.routes, s.scripts], [[], []]);
+  assert.deepEqual(s.vite.plugins.map((p) => p.name), ['markstage-draw']);
 });

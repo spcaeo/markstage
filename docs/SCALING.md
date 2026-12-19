@@ -133,7 +133,7 @@ the manual refresh of an integration (compare and set on its last refresh time).
 | `mcp/`, `ai/` | The secret scrubber's list | A short time to live; secrets come from the environment, the same in every process. |
 | `auth/oidc.mjs` | The provider's discovery and keys | A time to live, as with one process. |
 | `geo/` | The city database | Re-read when the file's stamp changes. |
-| `preview/` | Dev paths, the shown state, the refresh timer | Only the primary's preview listener uses them. |
+| `preview/` | Dev paths, the shown state and who it is lent from, the refresh timers, the open pages and what each was made from, the drawings with unsaved changes that wait | Only the primary's preview listener uses them. Another process passes a `preview/:c/:id/draw` request on to the primary on this machine, which checks it all again. |
 
 ### (c) Harmless per process (13)
 

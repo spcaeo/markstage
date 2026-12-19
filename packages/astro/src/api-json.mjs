@@ -39,12 +39,20 @@ export async function jsonRoute(ctx) {
   // the body is read now, so this route answers every JSON save (a whole `data` is for the server)
   if (!Array.isArray(body.changes)) throw new HttpError(400, 'bad-request', 'Dev mode saves a JSON entry as a list of `changes` (or through its source).');
   const file = ctx.entryFile(c, parts[3]);
-  const before = ctx.checkVersion(file, body.version);
+  const { before, text } = await changedText(ctx, file, body.version, body.changes);
+  return send(ctx.res, 200, { ok: true, version: ctx.writeText(file, before, text), changedBlocks: body.changes.length, commit: null }), true;
+}
+
+/** The entry's text with `changes` made, checked as a save checks it and not written ({before, text}): the save above,
+ *  and the page drawn with unsaved changes (api-draw.mjs). `modified`: the last-changed key to set to now, or null. */
+export async function changedText(ctx, file, version, changes, modified = ctx.c.fields?.modified) {
+  const { c, HttpError } = ctx;
+  const before = ctx.checkVersion(file, version);
   const s = await schemaOf(ctx.cfg, c, HttpError);
-  const text = applyChanges(await jsonEngine(HttpError), before, body.changes, s, HttpError, { modified: c.fields?.modified });
+  const text = applyChanges(await jsonEngine(HttpError), before, changes, s, HttpError, { modified });
   // an author it now names must be one of the site's, a frame or page type it sets one of the site's (api-pages.mjs)
   checkEntry(ctx.cfg, c, JSON.parse(before), JSON.parse(text), HttpError);
-  return send(ctx.res, 200, { ok: true, version: ctx.writeText(file, before, text), changedBlocks: body.changes.length, commit: null }), true;
+  return { before, text };
 }
 
 /** `changes` applied in order to `text` (docs/API.md "Save"); 400 for a malformed list, 422 for one that cannot apply.

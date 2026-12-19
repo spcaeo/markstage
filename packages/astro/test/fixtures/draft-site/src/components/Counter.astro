@@ -1,0 +1,15 @@
+---
+const { start } = Astro.props;
+---
+<button type="button" class="counter" data-counter={start}>{start}</button>
+<style>
+  .counter { border: 3px solid rgb(0, 128, 0); }
+</style>
+<script>
+  // counts up on each click: a second listener on the same button would count twice
+  for (const el of document.querySelectorAll<HTMLButtonElement>('[data-counter]')) {
+    let n = Number(el.dataset.counter);
+    el.addEventListener('click', () => (el.textContent = String(++n)));
+    el.dataset.ready = String(Number(el.dataset.ready ?? 0) + 1);
+  }
+</script>

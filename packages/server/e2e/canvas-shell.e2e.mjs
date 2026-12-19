@@ -141,6 +141,19 @@ describe('the canvas in its page (canvas.shell)', { skip, timeout: 240_000 }, ()
     const top = await page.evaluate(headingTop);
     assert.ok(top >= -1 && top < 120, `the heading is at the top of the canvas (${top}px)`);
     assert.equal(new URL(page.url()).hash.split('?')[0], new URL(before).hash.split('?')[0]);
+    // a slow computer: the last heading cannot reach the top until the page grows below it, two seconds after the click
+    await page.locator('.ms-pg nav.post__contents a').last().click();
+    await page.evaluate(() => setTimeout(() => {
+      const late = Object.assign(document.createElement('div'), { id: 'late-growth' });
+      late.style.height = '2000px';
+      document.querySelector('.ms-pg').append(late);
+    }, 2000));
+    await page.locator('#late-growth').waitFor({ state: 'attached' });
+    await page.waitForFunction(() => {
+      const t = [...document.querySelectorAll('.ms-canvas > .ProseMirror > h2')].at(-1).getBoundingClientRect().top - document.querySelector('.ms-scroll').getBoundingClientRect().top;
+      return t >= -1 && t < 120;
+    }, null, { timeout: 5000 });
+    await page.evaluate(() => document.getElementById('late-growth').remove());
     // Post settings: "Show contents" off takes the list away, on brings it back (not saved)
     await page.locator('[data-settings]').click();
     const box = page.getByLabel('Show contents', { exact: true });

@@ -23,6 +23,7 @@ import { entryAuthorProblems } from './authors-files.mjs';
 import { CONFIG_KEY } from './authors.mjs';
 import { V, optimizeDepsFor, virtualPlugin } from './client.mjs';
 import { editButtonScript, loadConfig, normalizeConfig } from './config.mjs';
+import { drawPlugin, quietDrafts, resolverOf } from './draft-draw.mjs';
 import { keepsEditorPages, removeEditorOnly } from './head/editor-only.mjs';
 import { buildHead } from './head/index.mjs';
 import { noFeedWarning, siteFeeds } from './head/feeds.mjs';
@@ -77,6 +78,9 @@ export default function markstage(options = {}) {
         // the Markstage server's preview (a private clone it serves on the preview origin, which adds the agent
         // itself): the field bindings only, never the no-sign-in editor page or dev API behind its proxy
         if (process.env.MARKSTAGE_PREVIEW === '1') {
+          // the server draws a page with unsaved changes through one address of this dev server, with its key
+          const key = process.env.MARKSTAGE_DRAW_KEY;
+          if (key) updateConfig({ vite: { plugins: [drawPlugin(key)] } });
           logger.info('Markstage preview: field bindings on, no editor page or dev API here.');
           return;
         }
@@ -110,8 +114,9 @@ export default function markstage(options = {}) {
                 name: 'markstage-dev',
                 configureServer(s) {
                   server = s;
+                  quietDrafts(s);
                   // after Astro's own middleware is set up, put the API at the front (before its trailing-slash rules)
-                  return () => void s.middlewares.stack.unshift({ route: '', handle: devApi(cfg, tools, logger) });
+                  return () => void s.middlewares.stack.unshift({ route: '', handle: devApi(cfg, tools, logger, { pages: () => ({ handle: s.middlewares, resolve: resolverOf(s) }) }) });
                 },
               }),
             ],

@@ -1,0 +1,12 @@
+{
+  "title": "Plain",
+  "uri": "/plain/",
+  "sections": [
+    {
+      "discriminant": "hero",
+      "value": {
+        "heading": "Plain page"
+      }
+    }
+  ]
+}

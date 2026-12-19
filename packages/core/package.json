@@ -1,6 +1,6 @@
 {
   "name": "@markstage/core",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "Markstage core: Markdown <-> editor document with block packs, surgical saves, frontmatter.",
   "keywords": [
     "markstage",
@@ -73,6 +73,10 @@
     "./json": "./src/json/index.mjs",
     "./json/keystatic": "./src/json/adapters/keystatic.mjs",
     "./json/zod": "./src/json/adapters/zod.mjs",
+    "./page-path": {
+      "types": "./src/page-path.d.ts",
+      "default": "./src/page-path.mjs"
+    },
     "./release": {
       "types": "./src/release.d.ts",
       "default": "./src/release.mjs"

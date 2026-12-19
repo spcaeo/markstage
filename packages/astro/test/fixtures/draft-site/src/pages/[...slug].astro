@@ -1,0 +1,17 @@
+---
+import { getCollection } from 'astro:content';
+import { draftOf } from '@markstage/astro/draft';
+import Layout from '../components/Layout.astro';
+import Sections from '../components/Sections.astro';
+import { page as schema } from '../schema';
+
+export async function getStaticPaths() {
+  const pages = await getCollection('pages', (p) => !p.data.uri.startsWith('/plain/'));
+  return pages.map((page) => ({ params: { slug: page.data.uri.replace(/^\/|\/$/g, '') || undefined }, props: { page } }));
+}
+const page = await draftOf(Astro.props.page, { schema });
+---
+<Layout title={page.data.title}>
+  <Sections sections={page.data.sections} />
+  {page.data.updated && <time>{page.data.updated.toISOString()}</time>}
+</Layout>

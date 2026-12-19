@@ -959,7 +959,7 @@ What each role may do, one row per action, and what "own" means: docs/API-PERMIS
 
 ## Preview render
 
-The preview on its own origin (`preview.origin`), one URL per entry, with the editor's unsaved state, the site's own dev server in dev mode, and the agent script it runs: docs/API-PREVIEW.md.
+The preview on its own origin (`preview.origin`), one URL per entry, with the editor's unsaved state, the site's own dev server in dev mode, the page drawn with changes not saved yet (`POST preview/:c/:id/draw`), and the agent script it runs: docs/API-PREVIEW.md.
 
 ## Compatibility with today's dev API
 

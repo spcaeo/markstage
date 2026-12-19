@@ -3,6 +3,7 @@
 //
 //   CMS      GET  /markstage/api/preview/:c/:id      -> { url } (dev mode: the site's dev server URL)
 //   CMS      PUT  /markstage/api/preview/:c/:id/state  the editor's unsaved state for the preview only (no autosave)
+//   CMS      POST /markstage/api/preview/:c/:id/draw   the page with the pages editor's unsaved changes (draw.mjs)
 //   CMS      GET  /markstage/preview-auth?to=<path>  signed in: a page that posts a one-time ticket to the preview
 //                                                    origin (in the form body, never in a URL); else "sign in first"
 //   preview  POST /markstage/preview-enter           ticket -> preview cookie bound to the CMS session -> 303 `to`;
@@ -12,12 +13,16 @@
 //   preview  *    anything else (and the HMR socket) proxied to the site's dev server, but for the dev server's
 //                 own tools and files outside the site (dev-paths.mjs)
 //
-// The preview cookie dies with the CMS session (sign-out, revoke, timeout, disabled user).
+// The preview cookie dies with the CMS session (sign-out, revoke, timeout, disabled user), and so does a page's live
+// socket: within a second, on whichever process that happened. A new role closes it too; the page then loads again.
 //
 // With several server processes (docs/SCALING.md) the preview listener and its dev server run in the one holding the
 // primary role; the CMS side runs in every process. The unsaved states pushed by the editor are in the database
 // (preview_states), so the listener shows a state pushed to any process, and it looks every second for a new one of
 // the entry it shows (a push or an autosave elsewhere) to refresh the frame as it does for its own.
+//
+// Several people may have a preview open: the clone shows one person's state at a time, and each page hears only of
+// changes to what it shows (hmr.mjs).
 import http from 'node:http';
 import net from 'node:net';
 import { COOKIE } from '../auth/sessions.mjs';
@@ -26,7 +31,9 @@ import { can } from '../roles.mjs';
 import { HttpError, badRequest, conflict, forbidden, newToken, notFound, sha256 } from '../util.mjs';
 import { createAgent } from './agent.mjs';
 import { createDevPaths } from './dev-paths.mjs';
+import { createDraw, KEY_HEADER } from './draw.mjs';
 import { createGallery } from './gallery.mjs';
+import { createPages } from './hmr.mjs';
 import { createPreviewSite } from './site.mjs';
 
 export const PREVIEW_COOKIE = '__Host-markstage-preview';
@@ -55,6 +62,9 @@ function page(res, status, title, body, csp, referrer = 'no-referrer', script = 
       `<h1>${esc(title)}</h1>${body}${script}`,
   );
 }
+
+/** The end of a page that broke while it was drawn: astro's answer began well (200), and its error is told by the socket. */
+const BROKE = /<script type="module" src="\/@vite\/client"><\/script>\s*$/;
 
 /** Is this a page load (it may change which state the clone shows), rather than an asset or a fetch? */
 function isDocument(req) {
@@ -100,7 +110,10 @@ export function createPreview(app, entries) {
   }
   /** whose state the clone shows now: { userId, c, id } */
   let shown = null;
-  let refreshTimer = null;
+  /** stateKey -> the timer of its next refresh */
+  const refreshes = new Map();
+  /** the dev server was not seen to read the clone's last change in time */
+  let late = false;
   // the server is closing: a request still on its way ends quietly (no error logged for a stop asked for)
   let closing = false;
   /** `${userId}/${c}/${id}` -> { version, text, css, at }: unsaved state pushed by the editor, newer than any autosave */
@@ -119,16 +132,23 @@ export function createPreview(app, entries) {
   /** What the shown entry's state is now, wherever it was pushed or autosaved: a change means "refresh". */
   const stateMark = (s) =>
     s ? JSON.stringify([db.prepare('SELECT rev, at FROM preview_states WHERE key = ?').get(stateKey(s.userId, s.c, s.id)) ?? null, db.prepare('SELECT saved_at FROM autosaves WHERE user_id = ? AND collection = ? AND entry_id = ?').get(s.userId, s.c, s.id)?.saved_at ?? null]) : null;
-  let watched = null;
+  /** stateKey -> stateMark, for everybody with a page open */
+  const watched = new Map();
   let watcher = null;
 
   /** The page an entry is previewed on: its own address, or for the site's settings entry (config `settings`) the page that shows it. */
   const pageOf = (c, id, summary) => summary.url ?? (config.settings?.collection === c.id && config.settings.entry === id ? config.settings.page : null);
 
+  /** What the dev server says, without this server's folders. */
+  const plain = (text) => site.plain(text, devPaths.roots());
+
+  const draw = createDraw(app, entries, { site, coll, pageOf, devPaths, plain, borrow, giveBack, here: () => server !== null });
+
   // --- CMS side ------------------------------------------------------------------------------------------------
   function apiRoutes(router) {
     // the section gallery's throwaway pages (gallery.mjs), before /preview/:c/:id would take its path
     gallery.routes(router);
+    draw.routes(router);
     router.add('GET', '/preview/:c/:id', (ctx) => {
       const c = coll(ctx.params.c);
       if (!c) throw notFound('No such collection.');
@@ -216,15 +236,18 @@ export function createPreview(app, entries) {
   /** The signed-in viewer on the preview origin, or null. */
   function viewer(req) {
     const token = parseCookies(req.headers.cookie)[PREVIEW_COOKIE];
-    if (!token || token.length > 100) return null;
-    const row = db.prepare('SELECT * FROM preview_sessions WHERE token_hash = ?').get(sha256(token));
+    return token && token.length <= 100 ? viewerOf(sha256(token)) : null;
+  }
+  /** The same by the cookie's hash; `rank`: the role they have now. */
+  function viewerOf(hash) {
+    const row = db.prepare('SELECT * FROM preview_sessions WHERE token_hash = ?').get(hash);
     if (!row) return null;
     if (!sessions.alive(row.session_id)) {
       db.prepare('DELETE FROM preview_sessions WHERE token_hash = ?').run(row.token_hash);
       return null;
     }
     const user = users.get(row.user_id);
-    return user && !user.disabled ? { row, user: users.toPublic(user) } : null;
+    return user && !user.disabled ? { row, user: users.toPublic(user), rank: `${user.role}/${user.custom_role ?? ''}` } : null;
   }
 
   /**
@@ -331,14 +354,51 @@ export function createPreview(app, entries) {
     }
   }
 
-  /** Pass one request to the dev server; resolves when the answer is finished. */
+  const pages = site ? createPages({ site, filesOf: ({ userId, c, id }) => ({ ...gallery.files(), ...stateFiles(userId, c, id) }), plain }) : null;
+  const sameState = (a, b) => !!a && !!b && stateKey(a.userId, a.c, a.id) === stateKey(b.userId, b.c, b.id);
+
+  /** In the clone's lock: it shows this person's state of this entry, and its dev server runs. Its port. */
+  async function showFor(userId, c, id) {
+    const wasRunning = site.running;
+    const at = Date.now();
+    const changed = await site.show({ ...gallery.files(), ...stateFiles(userId, c, id) });
+    shown = { userId, c, id };
+    watched.set(stateKey(userId, c, id), stateMark(shown));
+    const port = await site.start();
+    if (changed) late = wasRunning && !(await site.settle(at));
+    return port;
+  }
+
+  /** The person and entry whose preview a drawing (draw.mjs) took the clone from; a page load has the clone for itself. */
+  let lent = null;
+  async function borrow(userId, c, id) {
+    const of = shown;
+    if (of && !sameState(of, { userId, c, id })) lent ??= of;
+    return showFor(userId, c, id);
+  }
+  /** After a drawing: the clone shows that person's state again, as it is now, so their page and its updates go on. */
+  function giveBack() {
+    if (!lent) return;
+    site.lock
+      .run(async () => {
+        const to = lent;
+        lent = null;
+        if (to && site.running && !closing) await showFor(to.userId, to.c, to.id);
+      })
+      // their state cannot be shown now (an unsafe link): their next page load says so
+      .catch(() => {});
+  }
+
+  /** Pass one request to the dev server; resolves when the answer is finished: was the page drawn? */
   function forward(req, res, port) {
-    return new Promise((resolve) => {
+    let ok = true;
+    return new Promise((done) => {
+      const resolve = () => done(ok);
       // the browser left while this waited for the clone (a page with many frames, navigated away): 'close' has
       // fired already and would never fire again, so waiting for it would hold the clone's lock for good
       if (res.destroyed || req.destroyed || res.writableEnded) return resolve();
       const headers = {};
-      for (const [k, v] of Object.entries(req.headers)) if (!HOP.has(k)) headers[k] = v;
+      for (const [k, v] of Object.entries(req.headers)) if (!HOP.has(k) && k !== KEY_HEADER) headers[k] = v;
       headers.host = `127.0.0.1:${port}`;
       if (headers.origin) headers.origin = `http://127.0.0.1:${port}`;
       delete headers.referer;
@@ -350,11 +410,17 @@ export function createPreview(app, entries) {
         const out = {};
         for (const [k, v] of Object.entries(r.headers)) if (!HOP.has(k) && k !== 'x-frame-options') out[k] = v;
         if (out.location) out.location = String(out.location).replace(`http://127.0.0.1:${port}`, '');
+        if (r.statusCode >= 500) ok = false;
+        else {
+          let tail = '';
+          r.on('data', (d) => void (tail = (tail + d.toString('latin1')).slice(-200)));
+          r.on('end', () => BROKE.test(tail) && (ok = false));
+        }
         out['x-robots-tag'] = 'noindex, nofollow';
         out['cache-control'] = 'no-store';
         // only the editor may frame a preview; the site's own CSP (if any) still applies alongside
         out['content-security-policy'] = [out['content-security-policy'], framedBy].flat().filter(Boolean);
-        if (req.method === 'HEAD' || r.statusCode === 204 || r.statusCode === 304 || !agent.wants(r.headers)) {
+        if (req.method === 'HEAD' || r.statusCode === 204 || r.statusCode === 304 || !agent.wants(r.headers, r.statusCode >= 500)) {
           res.writeHead(r.statusCode, out);
           return r.pipe(res);
         }
@@ -365,6 +431,8 @@ export function createPreview(app, entries) {
           res,
           (length) => res.writeHead(r.statusCode, length === null ? out : { ...out, 'content-length': length }),
           () => page(res, 502, 'The preview is not answering', '<p>Try again in a moment.</p>', OWN_CSP),
+          // an error page names files: without the folders they stand in
+          r.statusCode >= 500 ? plain : undefined,
         );
       });
       res.on('close', resolve);
@@ -410,37 +478,42 @@ export function createPreview(app, entries) {
       if (devPaths.refusal(url)) return sendJson(res, 404, { error: 'not-found', message: 'Not found.' });
       if (!isDocument(req)) return await forward(req, res, await site.start());
       await site.lock.run(async () => {
-        const files = stateFiles(who.user.id, who.row.collection, who.row.entry_id);
-        const wasRunning = site.running;
-        const at = Date.now();
-        const changed = await site.show({ ...gallery.files(), ...files });
-        shown = { userId: who.user.id, c: who.row.collection, id: who.row.entry_id };
-        watched = stateMark(shown);
-        const port = await site.start();
-        if (changed && wasRunning) await site.settle(at);
-        await forward(req, res, port);
+        lent = null;
+        const port = await showFor(who.user.id, who.row.collection, who.row.entry_id);
+        pages.making(who.row.token_hash, shown, late);
+        await pages.loaded(await forward(req, res, port));
       });
     } catch (e) {
       if (res.headersSent || closing) return res.destroy();
       if (e instanceof HttpError) return page(res, e.status, 'This draft cannot be previewed yet', `<p>${esc(e.message)}</p>`, OWN_CSP);
       console.error('[markstage] preview:', e?.stack ?? e);
       // the site's own error (e.g. an entry its schema refuses) is what the writer needs to see
-      const detail = String(e?.message ?? '')
-        .replace(/\x1b\[[0-9;]*m/g, '')
-        .replaceAll(`${site.dir}/`, '')
-        .slice(-3000);
+      const detail = plain(e?.message ?? '').slice(-3000);
       page(res, 500, 'The preview could not start', `<p>The site's preview server stopped with this message:</p><pre style="white-space:pre-wrap;font-size:13px">${esc(detail)}</pre>`, OWN_CSP);
     }
   }
 
+  /** the open sockets: server.close() waits for them and closeAllConnections() does not know them */
+  const sockets = new Set();
+  /** the pages' sockets: whose each is ({hash: the preview cookie's, rank}) */
+  const live = new Map();
+  /** Closes the sockets of whoever may not have one any more: signed out, timed out, turned off, or of another role. */
+  function recheck() {
+    for (const [socket, { hash, rank }] of live) if (viewerOf(hash)?.rank !== rank) socket.destroy();
+  }
   /** The dev server's HMR websocket, for signed-in viewers only. */
   function upgrade(req, socket, head) {
-    const refuse = (status) => socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+    if (closing) return socket.destroy();
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+    // closed for good once the answer has gone out, whatever the other side does
+    const refuse = (status) => void socket.resume().end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`, () => socket.destroy());
     socket.on('error', () => socket.destroy());
     if (!previewHosts.has(String(req.headers.host ?? ''))) return refuse('421 Misdirected Request');
     // a page on another origin must not open a socket into someone's preview
     if (req.headers.origin && !previewOrigins.includes(req.headers.origin)) return refuse('403 Forbidden');
-    if (!viewer(req)) return refuse('401 Unauthorized');
+    const who = viewer(req);
+    if (!who) return refuse('401 Unauthorized');
     let at;
     try {
       at = new URL(req.url ?? '/', pv.origin);
@@ -450,35 +523,74 @@ export function createPreview(app, entries) {
     if (devPaths.refusal(at)) return refuse('404 Not Found');
     if (!site.running) return refuse('503 Service Unavailable');
     site.touch();
+    live.set(socket, { hash: who.row.token_hash, rank: who.rank });
     const port = site.port;
+    // each page hears only what is about the state it shows (hmr.mjs)
+    const page = pages.join(who.row.token_hash, (bytes) => void (socket.writable && socket.write(bytes)));
     const up = net.connect(port, '127.0.0.1', () => {
       const headers = { ...req.headers, host: `127.0.0.1:${port}`, cookie: siteCookies(req.headers.cookie) };
       if (headers.origin) headers.origin = `http://127.0.0.1:${port}`;
+      // a compressed message could not be read on its way
+      delete headers['sec-websocket-extensions'];
       const lines = Object.entries(headers).flatMap(([k, v]) => (v === '' || v == null ? [] : [v].flat().map((x) => `${k}: ${x}`)));
       up.write(`${req.method} ${req.url} HTTP/1.1\r\n${lines.join('\r\n')}\r\n\r\n`);
+    });
+    // what the browser sends goes on once the dev server speaks WebSocket: before that it would read it as requests
+    let switched = false;
+    const patience = setTimeout(() => switched || socket.destroy(), 30_000);
+    up.on('data', (d) => {
+      const out = page.filter(d);
+      if (out.length && !socket.write(out)) up.pause();
+      if (switched || !page.filter.switched()) return;
+      switched = true;
       if (head?.length) up.write(head);
-      up.pipe(socket);
       socket.pipe(up);
     });
+    socket.on('drain', () => up.resume());
+    up.on('end', () => socket.end());
     up.on('error', () => socket.destroy());
-    socket.on('close', () => up.destroy());
+    up.on('close', () => socket.destroy());
+    socket.on('close', () => {
+      clearTimeout(patience);
+      live.delete(socket);
+      page.close();
+      up.destroy();
+    });
   }
 
-  /** After an autosave: if the clone shows this user's state of this entry, rewrite it so HMR refreshes the frame. */
+  /**
+   * This person's state of this entry changed (an autosave, a push): when the clone shows it, or they have its page
+   * open, the clone shows it as it is now and the dev server's word reloads their page. Not the others' (hmr.mjs).
+   */
   function refresh(userId, cId, id) {
-    if (!site?.running || shown?.userId !== userId || shown.c !== cId || shown.id !== id) return;
-    watched = stateMark(shown);
-    clearTimeout(refreshTimer);
-    refreshTimer = setTimeout(() => {
-      site.lock
-        .run(async () => {
-          if (shown?.userId === userId && shown.c === cId && shown.id === id) await site.show({ ...gallery.files(), ...stateFiles(userId, cId, id) });
-        })
-        .catch(() => {});
-    }, 300);
+    const of = { userId, c: cId, id };
+    const key = stateKey(userId, cId, id);
+    const followed = () => sameState(shown, of) || pages.open().some((p) => sameState(p, of));
+    if (!site?.running || !followed()) return;
+    watched.set(key, stateMark(of));
+    clearTimeout(refreshes.get(key));
+    refreshes.set(
+      key,
+      setTimeout(() => {
+        refreshes.delete(key);
+        site.lock
+          .run(async () => {
+            if (closing || !site.running || !followed()) return;
+            const at = Date.now();
+            const changed = await site.show({ ...gallery.files(), ...stateFiles(userId, cId, id) });
+            shown = of;
+            // in the lock: the next page waits until the dev server has read this
+            if (changed) late = !(await site.settle(at));
+            // the clone held these files already (it showed somebody else's page of them): nothing for it to say
+            else pages.reload(of);
+          })
+          .catch(() => {});
+      }, 300),
+    );
   }
 
   const sweep = () => {
+    recheck();
     db.prepare('DELETE FROM preview_tickets WHERE expires_at < ?').run(app.clock());
     db.prepare('DELETE FROM preview_states WHERE at < ?').run(app.clock() - STATE_MS);
     for (const r of db.prepare('SELECT token_hash, session_id FROM preview_sessions').all()) {
@@ -486,12 +598,17 @@ export function createPreview(app, entries) {
     }
   };
   let sweeper = null;
-  /** The listener's process: a state of the shown entry pushed or autosaved on another process refreshes the frame. */
+  /** The listener's process: a state of an open page pushed or autosaved on another process refreshes it. */
   const watch = () => {
-    if (!site?.running || !shown) return;
-    const now = stateMark(shown);
-    if (watched === null) watched = now;
-    else if (now !== watched) refresh(shown.userId, shown.c, shown.id);
+    recheck();
+    if (!site?.running) return;
+    const people = new Map([shown, ...pages.open()].filter(Boolean).map((p) => [stateKey(p.userId, p.c, p.id), p]));
+    for (const key of watched.keys()) if (!people.has(key)) watched.delete(key);
+    for (const [key, p] of people) {
+      const now = stateMark(p);
+      if (!watched.has(key)) watched.set(key, now);
+      else if (watched.get(key) !== now) refresh(p.userId, p.c, p.id);
+    }
   };
 
   let server = null;
@@ -499,6 +616,7 @@ export function createPreview(app, entries) {
   let warming = Promise.resolve(null);
   return {
     site,
+    draw,
     get warming() {
       return warming;
     },
@@ -535,10 +653,13 @@ export function createPreview(app, entries) {
       closing = true;
       clearInterval(sweeper);
       clearInterval(watcher);
-      clearTimeout(refreshTimer);
+      for (const t of refreshes.values()) clearTimeout(t);
+      refreshes.clear();
       if (server) {
         server.closeAllConnections?.();
+        for (const s of sockets) s.destroy();
         await new Promise((r) => server.close(() => r()));
+        server = null;
       }
       await site?.close();
     },

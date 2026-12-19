@@ -243,6 +243,27 @@ export function createEntries(app) {
   }
 
   /**
+   * The text a save would write, after every check a save makes, and nothing written: the person may edit the entry,
+   * `build` makes the new text, `guard` and the site's own checks pass it. A save (below) goes on to write it; the
+   * preview draws a page from it (preview/draw.mjs), so a draft is held to the same rules by the same code.
+   */
+  async function prepare(ctx, c, id, current, { build, can: canOverride, allowStatus = false, check }) {
+    const summary = store.summarize(c, id, current.text);
+    const can = canOverride ?? assertEditable(ctx, c, summary);
+    if (check) check(summary, can);
+    const built = await build(current);
+    let text = stampModified(c, current.text, keepPrivate(ctx.user, c, id, current.text, built.text));
+    const checked = {};
+    if (text === current.text) return { text, changedBlocks: 0, checked, summary };
+    guard(ctx, c, current.text, text, can, { allowStatus, out: checked, id });
+    // who set each lock the save changed, and when: the server's word, not the editor's
+    if (checked.lockChanges?.length) text = stampLocks(c, app.converter, text, checked.lockChanges, { by: ctx.user?.name ?? 'Markstage', at: nowIso(app.clock()).replace(/\.\d{3}Z$/, 'Z') });
+    if (checked.synced?.stamp) text = app.library.synced.stamp(c, text);
+    await validate(c, id, text);
+    return { text, changedBlocks: built.changedBlocks, checked, summary };
+  }
+
+  /**
    * Save an entry: inside the repo lock, check the version, build the new text from the current one, guard it,
    * write and commit. Returns {version, changedBlocks, commit, before, after}.
    */
@@ -250,19 +271,8 @@ export function createEntries(app) {
     return repoLock.run(async () => {
       const current = store.read(c, id);
       if (version !== current.version) throw conflict('This entry changed since you opened it. Reload to see the latest.', { version: current.version });
-      const summary = store.summarize(c, id, current.text);
-      const can = canOverride ?? assertEditable(ctx, c, summary);
-      if (check) check(summary, can);
-      const built = await build(current);
-      let text = stampModified(c, current.text, keepPrivate(ctx.user, c, id, current.text, built.text));
-      const { changedBlocks } = built;
+      const { text, changedBlocks, checked, summary } = await prepare(ctx, c, id, current, { build, can: canOverride, allowStatus, check });
       if (text === current.text) return { version: current.version, changedBlocks: 0, commit: null, before: current.text, after: text, summary };
-      const checked = {};
-      guard(ctx, c, current.text, text, can, { allowStatus, out: checked, id });
-      // who set each lock the save changed, and when: the server's word, not the editor's
-      if (checked.lockChanges?.length) text = stampLocks(c, app.converter, text, checked.lockChanges, { by: ctx.user?.name ?? 'Markstage', at: nowIso(app.clock()).replace(/\.\d{3}Z$/, 'Z') });
-      if (checked.synced?.stamp) text = app.library.synced.stamp(c, text);
-      await validate(c, id, text);
       const written = store.write(c, id, text);
       const commit = await git.commit([written.rel], message ?? `Update ${c.id}/${id}`, authorOf(ctx.user));
       audit.log(ctx, action, { target: `${c.id}/${id}`, detail: { commit } });
@@ -682,7 +692,7 @@ export function createEntries(app) {
   /** The text a new entry would be written as, with nothing checked or written: {entryId, text}. */
   const previewNew = (ctx, c, args) => newEntryText(ctx, c, args, { preview: true });
 
-  return { routes, saveEntry, createEntry, createMany, previewNew, textFromBody, stampModified, view, parse, guard, validate, assertEditable, permissions, authorOf, injectionChanged, privateKeys, redactText, redactData, keepPrivate };
+  return { routes, prepare, saveEntry, createEntry, createMany, previewNew, textFromBody, stampModified, view, parse, guard, validate, assertEditable, permissions, authorOf, injectionChanged, privateKeys, redactText, redactData, keepPrivate };
 }
 
 /** `now` written the way `was` is: a date, or a date and time in UTC with "Z" or "+00:00"; null for anything else. */

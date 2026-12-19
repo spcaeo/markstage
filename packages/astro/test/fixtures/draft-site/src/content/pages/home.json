@@ -1,0 +1,37 @@
+{
+  "title": "Home",
+  "uri": "/",
+  "updated": "2026-03-04",
+  "sections": [
+    {
+      "discriminant": "hero",
+      "value": {
+        "heading": "Welcome",
+        "lead": "The first words.",
+        "tone": "light",
+        "picture": "/dot.svg"
+      }
+    },
+    {
+      "discriminant": "cards",
+      "value": {
+        "heading": "What we do",
+        "items": [
+          {
+            "title": "One"
+          },
+          {
+            "title": "Two"
+          }
+        ]
+      }
+    },
+    {
+      "discriminant": "counter",
+      "value": {
+        "heading": "Count",
+        "start": 3
+      }
+    }
+  ]
+}

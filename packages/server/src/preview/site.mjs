@@ -4,6 +4,7 @@
 // and kept running, so the first page a writer opens after a restart or a deploy does not wait for it. One clone per
 // server; callers serialize "show this state, then render" through `lock`.
 import { execFile, spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -91,12 +92,18 @@ export function createPreviewSite(app) {
 
   let proc = null;
   let port = null;
+  // what only this server and its dev server know: the key to have a page drawn with unsaved changes (draw.mjs)
+  let drawKey = null;
   let starting = null;
   // after close() no dev server may start (or outlive it): one still starting is killed when it is up
   let closed = false;
   let lastUse = 0;
   let output = '';
   let syncedHead = null;
+  /** when a file of the clone last changed: for a while after it, what the dev server says is about that (hmr.mjs) */
+  let changedAt = 0;
+  /** what show() was last asked to show */
+  let files = {};
   /** repo-relative path -> sha1 of the text this clone shows instead of HEAD */
   const written = new Map();
 
@@ -139,6 +146,24 @@ export function createPreviewSite(app) {
     fs.writeFileSync(marker, stamp);
   }
 
+  /**
+   * What the dev server says, to show: without terminal colours and the folders of this server: the clone's, the
+   * content repo's and `more` (dev-paths.mjs: the packages linked from outside), by their real places too.
+   */
+  function plain(text, more = []) {
+    // a folder right under "/" is nobody's ("/node_modules/" also stands in the middle of other paths)
+    const dirs = [dir, pv.dir, config.contentRoot, ...more.filter((d) => path.dirname(path.dirname(d)) !== path.dirname(d))].flatMap((d) => {
+      try {
+        return [d, fs.realpathSync(d)];
+      } catch {
+        // not there (yet)
+        return [d];
+      }
+    });
+    // the longer one first: one may end in the other ("/private/var/…" and "/var/…")
+    return [...new Set(dirs)].sort((a, b) => b.length - a.length).reduce((t, d) => t.replaceAll(`file://${d}/`, '').replaceAll(`${d}/`, ''), String(text).replace(/\x1b\[[0-9;]*m/g, ''));
+  }
+
   /** Bring the clone to the content repo's HEAD (only when HEAD moved). Returns true when files changed. */
   async function syncHead() {
     await ensureClone();
@@ -146,8 +171,17 @@ export function createPreviewSite(app) {
     const head = await git(config.contentRoot, 'rev-parse', 'HEAD');
     if (head === syncedHead) return false;
     await git(dir, 'fetch', '--quiet', 'origin', 'HEAD');
-    await git(dir, 'reset', '--quiet', '--hard', 'FETCH_HEAD');
-    syncedHead = await git(dir, 'rev-parse', 'HEAD');
+    const next = await git(dir, 'rev-parse', 'FETCH_HEAD');
+    // known before the files change: the dev server may speak of them while git is still at it (hmr.mjs)
+    syncedHead = next;
+    changedAt = Date.now();
+    try {
+      await git(dir, 'reset', '--quiet', '--hard', next);
+    } catch (e) {
+      syncedHead = null;
+      throw e;
+    }
+    changedAt = Date.now();
     written.clear();
     await ensureModules();
     return true;
@@ -157,7 +191,8 @@ export function createPreviewSite(app) {
    * Make the clone show HEAD plus `files` ({ repoRelativePath: text }). Files shown for an earlier state go back to
    * HEAD. Returns true when anything on disk changed.
    */
-  async function show(files) {
+  async function show(wanted) {
+    files = wanted;
     let changed = await syncHead();
     for (const rel of [...written.keys()]) {
       if (rel in files) continue;
@@ -176,22 +211,27 @@ export function createPreviewSite(app) {
       written.set(rel, h);
       changed = true;
     }
+    if (changed) changedAt = Date.now();
     return changed;
   }
 
-  /** After a write, wait until the running dev server has re-read the files (see preview.settleFile). */
+  /**
+   * After a write, wait until the running dev server has re-read the files (see preview.settleFile). False when it was
+   * not seen to in its time: it may say so later.
+   */
   async function settle(since) {
-    if (!proc) return;
+    if (!proc) return true;
     const file = pv.settleFile ? path.join(dir, pv.settleFile) : null;
     const until = Date.now() + pv.settleMs;
     while (Date.now() < until) {
       try {
-        if (file && fs.statSync(file).mtimeMs > since) return;
+        if (file && fs.statSync(file).mtimeMs > since) return true;
       } catch {
         // not written yet
       }
       await sleep(50);
     }
+    return false;
   }
 
   async function waitReady(p, child, pipesClosed) {
@@ -256,7 +296,7 @@ export function createPreviewSite(app) {
 
   function spawnDev(p) {
     const argv = pv.command.map((a) => a.replaceAll('{port}', String(p)));
-    const env = { ...Object.fromEntries(ENV_ALLOW.filter((k) => process.env[k] !== undefined).map((k) => [k, process.env[k]])), ...pv.env, MARKSTAGE_PREVIEW: '1' };
+    const env = { ...Object.fromEntries(ENV_ALLOW.filter((k) => process.env[k] !== undefined).map((k) => [k, process.env[k]])), ...pv.env, MARKSTAGE_PREVIEW: '1', MARKSTAGE_DRAW_KEY: (drawKey = crypto.randomBytes(32).toString('base64url')) };
     output = '';
     log(`$ ${argv.join(' ')}\n`);
     const child = spawn(argv[0], argv.slice(1), { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
@@ -333,6 +373,22 @@ export function createPreviewSite(app) {
     checkIdle: () => (idle() ? stop() : null),
     get port() {
       return port;
+    },
+    get drawKey() {
+      return drawKey;
+    },
+    plain,
+    get head() {
+      return syncedHead;
+    },
+    get files() {
+      return files;
+    },
+    get changedAt() {
+      return changedAt;
+    },
+    set changedAt(at) {
+      changedAt = at;
     },
     get running() {
       return Boolean(proc);

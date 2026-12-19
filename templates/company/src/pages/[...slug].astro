@@ -3,11 +3,13 @@
 // then its slug). A page wins over a topic at the same address, so a topic's hub can be a hand-made landing page.
 // Each kind is drawn by its own layout, owned by its area.
 import { getCollection } from 'astro:content';
+import { draftOf } from '@markstage/astro/draft';
 import PageLayout from '../layouts/PageLayout.astro';
 import PostLayout from '../layouts/PostLayout.astro';
 import TopicLayout from '../layouts/TopicLayout.astro';
 import { isLive } from '../lib/live';
 import { postPath, slugParam } from '../lib/paths';
+import { page as schema } from '../lib/schema/pages';
 
 export async function getStaticPaths() {
   const [pages, posts, topics] = await Promise.all([getCollection('pages', isLive), getCollection('posts', isLive), getCollection('topics')]);
@@ -32,7 +34,9 @@ export async function getStaticPaths() {
   return routes;
 }
 const props = Astro.props;
+// in the editor, the page with the changes not saved yet; in a build, the entry as it is
+const page = props.kind === 'page' ? await draftOf(props.entry, { schema }) : null;
 ---
-{props.kind === 'page' && <PageLayout page={props.entry} />}
+{page && <PageLayout page={page} />}
 {props.kind === 'topic' && <TopicLayout topic={props.entry} />}
 {props.kind === 'post' && <PostLayout post={props.entry} topic={props.topic} />}

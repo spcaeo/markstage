@@ -694,7 +694,7 @@ CMS origin (<code>GET</code>/<code>HEAD</code> only, <code>.json</code>, at most
 <code>404</code> before there is one (the editor then shows what it knows of the page). Nothing else outside the base path
 is served. Keep protected entries out of that file (point 4).</li></ol>
 <h2 id="preview-render">Preview render</h2>
-<p>The preview on its own origin (<code>preview.origin</code>), one URL per entry, with the editor's unsaved state, the site's own dev server in dev mode, and the agent script it runs: docs/API-PREVIEW.md.</p>
+<p>The preview on its own origin (<code>preview.origin</code>), one URL per entry, with the editor's unsaved state, the site's own dev server in dev mode, the page drawn with changes not saved yet (<code>POST preview/:c/:id/draw</code>), and the agent script it runs: docs/API-PREVIEW.md.</p>
 <h2 id="compatibility-with-todays-dev-api">Compatibility with today's dev API</h2>
 <p>The production server also answers the old routes (session + CSRF rules apply to the POST), mapped to the
 configured <code>compat.collection</code> (on the pilot site: <code>posts</code>):</p>

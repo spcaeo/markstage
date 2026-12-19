@@ -39,9 +39,10 @@ export function createAgent(config, cmsOrigins) {
     return true;
   }
 
-  /** Would this upstream response get the agent? (an uncompressed HTML page of a sane size) */
-  function wants(headers) {
-    if (!available()) return false;
+  /** Would this upstream response get the agent? (an uncompressed HTML page of a sane size) `edited`: asked for a page
+   *  that is changed on its way in any case (pipeInjected's `edit`), also where there is no agent to add. */
+  function wants(headers, edited = false) {
+    if (!edited && !available()) return false;
     if (!/^text\/html\b/i.test(String(headers['content-type'] ?? ''))) return false;
     const enc = String(headers['content-encoding'] ?? 'identity').toLowerCase();
     if (enc !== 'identity') return false;
@@ -52,9 +53,9 @@ export function createAgent(config, cmsOrigins) {
   /**
    * Pipe an upstream HTML response to `res` with the agent added. `writeHead(length)` sends the status and headers
    * (length null: unknown); the body is buffered since its length changes. An overlong body goes through as it came.
-   * `broken()` answers when the upstream breaks off before anything was sent.
+   * `broken()` answers when the upstream breaks off before anything was sent. `edit(html)`: the page before that.
    */
-  function pipeInjected(up, res, writeHead, broken) {
+  function pipeInjected(up, res, writeHead, broken, edit = (html) => html) {
     const chunks = [];
     let size = 0;
     let passthrough = false;
@@ -71,7 +72,8 @@ export function createAgent(config, cmsOrigins) {
     up.on('end', () => {
       if (!up.complete || res.headersSent !== passthrough) return;
       if (passthrough) return res.end();
-      const body = Buffer.from(injectTag(Buffer.concat(chunks).toString('utf8'), tag), 'utf8');
+      const html = edit(Buffer.concat(chunks).toString('utf8'));
+      const body = Buffer.from(available() ? injectTag(html, tag) : html, 'utf8');
       writeHead(body.length);
       res.end(body);
     });

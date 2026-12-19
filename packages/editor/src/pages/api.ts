@@ -22,3 +22,7 @@ export const saveChanges = (collection: string, id: string, changes: Change[], v
     method: 'PUT',
     body: JSON.stringify({ version, changes }),
   });
+
+/** The page as it would be with these unsaved changes, drawn in memory (docs/API-PREVIEW.md); nothing is saved. */
+export const drawDraft = (collection: string, id: string, changes: Change[], version: string, signal: AbortSignal) =>
+  request<{ used: boolean; html?: string }>(`preview/${enc(collection)}/${enc(id)}/draw`, { method: 'POST', body: JSON.stringify({ baseVersion: version, changes }), signal });

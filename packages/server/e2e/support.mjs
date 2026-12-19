@@ -82,6 +82,9 @@ export const CANVAS_SERVER_PORTS = [PORT_BASE + 36, PORT_BASE + 38];
 export const CANVAS_STARTER_PORT = PORT_BASE + 40;
 // Settings → Search & AI and Tracking (head.e2e.mjs): its server +22
 export const HEAD_UI_PORT = PORT_BASE + 22;
+// the page follows the panel before a save (panel-on-page.e2e.mjs): its server +24, its preview +26 (its dev servers
+// take the Library's) and an `astro dev` +28, inside DEV_PORTS (the files run one at a time)
+export const PANEL_PAGE_PORTS = [PORT_BASE + 24, PORT_BASE + 26, PORT_BASE + 28];
 export const SHOTS = process.env.MARKSTAGE_E2E_SHOTS ?? null;
 
 async function loadPlaywright() {

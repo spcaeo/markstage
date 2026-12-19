@@ -8,9 +8,21 @@
 //   editor -> page  { markstage: 'page:on', values, locked? }             start, with the stored value of each field
 //                                                                         (`locked`: the paths the person may not
 //                                                                         change: a click picks them, never edits)
+//   editor -> page  { markstage: 'page:wait', gone }                      the entry's sections changed and the page is to
+//                                                                         be drawn with them: nothing new is edited or
+//                                                                         picked until page:on. What is being typed goes
+//                                                                         on (the editor knows where it belongs), but in
+//                                                                         the sections `gone`, which were taken out
 //   editor -> page  { markstage: 'page:values', values }                  values changed in the panel
 //   editor -> page  { markstage: 'page:reveal', path? | section? }        scroll to it and outline it
 //   editor -> page  { markstage: 'page:track', on }                       a Library drag over the page began / ended
+//   editor -> page  { markstage: 'page:draw', id, html, base? }           the page with unsaved changes (draft-view.ts):
+//                                                                         the sections that changed are swapped in
+//                                                                         (draw.ts); `base`: the page as it was loaded
+//   page -> editor  { markstage: 'page:drawn', id, ok, busy?, failed?, fields }   done (what the page binds now), or
+//                                                                         not. After it nothing on the page is edited or
+//                                                                         picked until page:on says what the fields hold:
+//                                                                         "sections.0" may be another section now
 //   editor -> page  { markstage: 'page:scroll', by }                      scroll by this many pixels (near an edge)
 //   page -> editor  { markstage: 'page:rects', rects, height }            where each section is drawn: after track on,
 //                                                                         and after each scroll or resize while on
@@ -20,6 +32,7 @@
 //   page -> editor  { markstage: 'page:pick', path, kind }                clicked a field the panel edits
 //   page -> editor  { markstage: 'page:section', index }                  clicked elsewhere in a section
 //   page -> editor  { markstage: 'page:editing', on }                     typing in place started / ended
+//   page -> editor  { markstage: 'page:waiting' }                         a field was clicked after page:wait
 //   page -> editor  { markstage: 'page:key', key, shift? }                a key the editor owns, pressed on the page (the
 //                                                                         frame has the keyboard, so the editor never
 //                                                                         sees it): ⌘S (the editor takes the keyboard
@@ -34,6 +47,7 @@
 import { onRequest, post } from '../device/agent';
 import { looksLikeHtml } from '../looks-html';
 import { editorKey, onPageControl } from './keys';
+import { draw, type DrawState } from './draw';
 import type { BoundField, SectionRect, ToPage } from './types';
 
 const STYLE = `
@@ -94,6 +108,10 @@ export function install(win: Window, send: (msg: object) => void): Agent {
   const doc = win.document;
   let values: Record<string, unknown> = {};
   let on = false;
+  // the sections were swapped: the numbers on the page are new, and what they hold comes with the next page:on
+  let waiting = false;
+  // it waits because the editor said so (page:wait): it is told when somebody clicks a field, so it can say why
+  let asked = false;
   let locked = new Set<string>();
   // the declared plain-text fields of a JSON entry (an author's name, bio): drawn as text, never as markup
   let plain = new Set<string>();
@@ -141,6 +159,7 @@ export function install(win: Window, send: (msg: object) => void): Agent {
     const html = asHtml(el, stored);
     // a markdown field's stored text is not markup: the drawn markup is what is edited
     const drawn = kindOf(el) === 'markdown';
+    drawing.typed.add(el);
     if (typeof stored === 'string' && !drawn) {
       if (html) el.innerHTML = stored;
       else el.textContent = stored;
@@ -184,6 +203,8 @@ export function install(win: Window, send: (msg: object) => void): Agent {
   function finishEdit(cancel = false): void {
     if (!editing) return;
     const { el, path, shown, original, drawn, start, sent } = editing;
+    // first: the field loses the focus below, which would end it once more
+    editing = null;
     if (cancel) {
       if (drawn ? sent !== start : values[path] !== original) send({ markstage: 'page:edit', path, value: original });
       values[path] = original;
@@ -191,7 +212,6 @@ export function install(win: Window, send: (msg: object) => void): Agent {
     }
     el.removeAttribute('contenteditable');
     el.classList.remove('ms-editing');
-    editing = null;
     send({ markstage: 'page:editing', on: false });
   }
 
@@ -216,6 +236,11 @@ export function install(win: Window, send: (msg: object) => void): Agent {
     const inLink = (e.target as Element | null)?.closest?.('a, button, form, summary, label');
     if (f || inLink) e.preventDefault();
     if (f && editing?.el === f) return;
+    if (waiting) {
+      finishEdit();
+      if (f && asked) send({ markstage: 'page:waiting' });
+      return;
+    }
     if (f && inline(f)) {
       e.stopPropagation();
       startEdit(f);
@@ -277,12 +302,14 @@ export function install(win: Window, send: (msg: object) => void): Agent {
 
   /** Shows panel edits on the page: text fields take the new stored value (until the page is drawn again). */
   function showValues(next: Record<string, unknown>): void {
+    if (waiting) return;
     for (const [path, v] of Object.entries(next)) {
       if (values[path] === v) continue;
       values[path] = v;
       if (editing?.path === path || typeof v !== 'string') continue;
       for (const el of doc.querySelectorAll<HTMLElement>(`[data-ms-field="${CSS.escape(path)}"]`)) {
         if (!inline(el)) continue;
+        drawing.typed.add(el);
         if (asHtml(el, v)) el.innerHTML = v;
         else el.textContent = v;
       }
@@ -323,18 +350,52 @@ export function install(win: Window, send: (msg: object) => void): Agent {
     }
   }
 
+  // what the page was drawn from, once the editor has drawn it with unsaved changes
+  const drawing: DrawState = { source: null, id: 0, typed: new Set() };
+  /** Shows a drawing with unsaved changes; never while the writer types here: the editor sends it again after. */
+  function show(msg: Extract<ToPage, { markstage: 'page:draw' }>): void {
+    if (editing) return send({ markstage: 'page:drawn', id: msg.id, ok: false, busy: true });
+    let why: string | null;
+    try {
+      why = draw(win, drawing, msg);
+    } catch (e) {
+      console.warn('[markstage] the unsaved changes could not be shown on the page:', e);
+      why = 'failed';
+    }
+    // swapped, or broken half-way: what was known of the fields goes with the old numbers
+    if (why === null || why === 'failed') {
+      waiting = true;
+      asked = false;
+      values = {};
+    }
+    if (hover && !hover.isConnected) hover = null;
+    if (hoverSection && !hoverSection.isConnected) hoverSection = null;
+    queueRects();
+    send({ markstage: 'page:drawn', id: msg.id, ok: why === null, ...(why === 'failed' ? { failed: true } : {}), fields: bound().fields });
+  }
+
   const receive = (msg: ToPage | null) => {
     if (!msg || typeof msg !== 'object' || typeof msg.markstage !== 'string' || !msg.markstage.startsWith('page:')) return;
-    if (msg.markstage === 'page:hello') send({ markstage: 'page:ready', path: win.location.pathname, ...bound() });
+    if (msg.markstage === 'page:hello') send({ markstage: 'page:ready', path: win.location.pathname, ...bound(), drawn: drawing.id });
     else if (msg.markstage === 'page:on') {
+      waiting = false;
+      asked = false;
       values = { ...msg.values };
       locked = new Set(Array.isArray(msg.locked) ? msg.locked.filter((p): p is string => typeof p === 'string') : []);
       plain = new Set(Array.isArray(msg.plain) ? msg.plain.filter((p): p is string => typeof p === 'string') : []);
       for (const el of doc.querySelectorAll<HTMLElement>('[data-ms-field]')) el.classList.toggle('ms-locked', locked.has(el.dataset.msField!));
+      // its section was taken out while it was typed in
+      if (editing && locked.has(editing.path)) finishEdit();
       on = true;
       if (!style.isConnected) doc.head.append(style);
+    } else if (msg.markstage === 'page:wait') {
+      waiting = true;
+      asked = true;
+      const of = editing?.el.closest<HTMLElement>('[data-ms-section]')?.dataset.msSection;
+      if (of !== undefined && Array.isArray(msg.gone) && msg.gone.includes(Number(of))) finishEdit();
     } else if (msg.markstage === 'page:values') showValues(msg.values);
     else if (msg.markstage === 'page:reveal') reveal(msg);
+    else if (msg.markstage === 'page:draw' && Number.isInteger(msg.id) && typeof msg.html === 'string') show(msg);
     else if (msg.markstage === 'page:track') track(msg.on === true);
     else if (msg.markstage === 'page:scroll' && Number.isFinite(msg.by)) win.scrollBy(0, Math.max(-200, Math.min(200, msg.by)));
     else if (msg.markstage === 'page:off') off();

@@ -330,6 +330,45 @@ the same types and keys as the Post settings above, and they are edited in the e
   them on every other path too, and an author whose posts still name them is not deleted or given a new id through
   the entry routes (docs/API-AUTHORS.md).
 
+### Panel changes on the page before a save
+
+In the pages editor, what is typed on the page shows at once. For the panel's other changes (a tone, a layout, a
+picture, a list, a section added or moved) to show before a save too, the route that draws the pages passes its entry
+through `draftOf()`:
+
+```astro
+---
+import { draftOf } from '@markstage/astro/draft';
+import { page as schema } from '../lib/schema/pages';   // the schema the collection is declared with
+
+const page = await draftOf(Astro.props.page, { schema });
+---
+<PageLayout page={page} />
+```
+
+- `schema` gives the unsaved data the same defaults and shape as the saved entry; a function (`({ image }) => …`) works
+  too. Leave it out only when the route uses the file's data as it is written. `collection` and `id` are needed only when
+  the entry's own are not Markstage's.
+- It gives back the entry it was given in every other request and in every build: the built site is the same, byte for
+  byte, with or without it.
+- Draw the page from what `draftOf()` returns, and keep none of it outside the request: not in a variable of a module.
+  That is why the site asks for it by name: many sites keep the data they read, and Markstage putting a draft in
+  `getCollection()` by itself would leave one person's unsaved words in that memory.
+- **Pictures.** With Astro's `image()` in the schema, a picture changed in the panel must be a picture file inside the
+  site (jpeg, png, apng, tiff, webp, gif, svg, avif), not in `node_modules` or a hidden folder. It may be named as Astro
+  takes it: from the entry's folder, by an alias (`~/assets/a.png`) or from the site's folder (`/src/assets/a.png`). One
+  that cannot be read is a grey box on the page until it is put right. An SVG the saved page
+  already has can still be drawn as a component (`<Icon />`); a new one is its address and size until the save, so
+  a route that draws SVGs as components should also cope with a plain image.
+- The page's address must be a plain path (no `?`, `#`, `//` or hidden part), or it is not drawn before the save.
+- The page's sections must be marked (`bindSection(i)`, docs/SECTIONS.md) and stand side by side in one element.
+- **Scripts.** A section put in anew gets its component's script run for it alone: while it runs, `document.querySelector`
+  and the like find only what is in that section. For a script that is not a component's, listen for
+  `markstage:section` on the document (`event.target` is the new section).
+- Without it, or when a page cannot be drawn, the page shows the panel's changes after the save.
+
+How it works and what is checked: docs/API-PREVIEW.md "The page with unsaved changes".
+
 ### Structured data: `schema`
 
 Any collection may map its fields to a schema.org type, so the page's structured data is built from the entry at build

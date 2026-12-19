@@ -4,6 +4,35 @@ What changed in each Markstage release, in plain words. The newest is first. Ver
 [semantic versioning](https://semver.org); while Markstage is 0.x, a minor version may change how things work.
 docs/RELEASES.md says how a release is made.
 
+## 0.15.0 (19 December 2026)
+
+### Added
+
+- The page shows what you change in the panel before you save. A section's tone, layout, alignment or picture, its
+  lists, a section added, moved or deleted, and undo and redo: about half a second after the change the page follows,
+  and only the sections that changed are touched, so the page does not jump, reload or take the cursor away. Nothing is
+  saved until you save. The drafts are checked as a save is, live in memory for one drawing, and only the person who
+  made them gets the page back. A picture must be a picture file of the site and the page a plain address of it, the
+  number of drawings and checks at once is limited, and a drawing leaves the preview somebody else has open as it was.
+  Pictures may be named by an alias or from the site's folder, as in Astro; one that cannot be read is a grey box and the
+  rest of the page is drawn. While a section you added, moved or deleted is on its way to the page, the page waits a
+  moment before you can type on it again; words you are typing there are kept, in their own section.
+  A site asks for it with one line in the route that draws its pages, `draftOf()` from
+  `@markstage/astro/draft` (docs/CONFIG.md "Panel changes on the page before a save"); the company template has it, and
+  a build is the same, byte for byte, with or without it. Without it, the page shows the changes after the save, as
+  before. (#35)
+
+### Fixed
+
+- Two people with the preview open at once no longer make each other's page load again and again. A page is now drawn
+  again only when what that person would see has changed.
+- The server stops when it is told to, also while somebody has a preview page open.
+- A click in an article's list of contents lands on its heading on a slow computer too. When the page grew more than a
+  second after the click, the scroll stopped short of the heading.
+- With two people previewing, a stylesheet saved to the site reaches both pages, and a page that fails shows its error
+  only to the person who opened it, without the server's folders.
+- An open preview page stops following the site when its person signs out, is turned off or gets another role.
+
 ## 0.14.0 (19 December 2026)
 
 ### Added

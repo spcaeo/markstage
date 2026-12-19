@@ -23,6 +23,7 @@ export const ROUTES = [
   { kind: 'server', route: 'preview/gallery' },
   { kind: 'server', route: 'preview/gallery/*' },
   { kind: 'dev', route: 'preview/:c/:id', methods: ['GET'] },
+  { kind: 'dev', route: 'preview/:c/:id/draw', methods: ['POST'] },
   { kind: 'dev', route: 'collections', methods: ['GET'] },
   { kind: 'dev', route: 'collections/:c/schema', methods: ['GET'] },
   { kind: 'dev', route: 'collections/:c/import', methods: ['POST'] },

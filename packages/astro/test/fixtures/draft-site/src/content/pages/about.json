@@ -1,0 +1,12 @@
+{
+  "title": "About",
+  "uri": "/about/",
+  "sections": [
+    {
+      "discriminant": "hero",
+      "value": {
+        "heading": "About us"
+      }
+    }
+  ]
+}

@@ -71,9 +71,11 @@ export interface BoundField {
 export type ToPage =
   | { markstage: 'page:hello' }
   | { markstage: 'page:on'; values: Record<string, unknown>; locked?: string[]; plain?: string[] }
+  | { markstage: 'page:wait'; gone: number[] }
   | { markstage: 'page:values'; values: Record<string, unknown> }
   | { markstage: 'page:reveal'; path?: string; section?: number }
   | { markstage: 'page:track'; on: boolean }
+  | { markstage: 'page:draw'; id: number; html: string; base?: string }
   | { markstage: 'page:scroll'; by: number }
   | { markstage: 'page:off' };
 
@@ -88,11 +90,13 @@ export interface SectionRect {
 }
 
 export type FromPage =
-  | { markstage: 'page:ready'; path: string; fields: BoundField[]; sections: number[] }
+  | { markstage: 'page:ready'; path: string; fields: BoundField[]; sections: number[]; drawn?: number }
+  | { markstage: 'page:drawn'; id: number; ok: boolean; busy?: boolean; failed?: boolean; fields?: BoundField[] }
   | { markstage: 'page:edit'; path: string; value: string; drawn?: boolean }
   | { markstage: 'page:pick'; path: string; kind: BoundField['kind'] }
   | { markstage: 'page:section'; index: number }
   | { markstage: 'page:editing'; on: boolean }
+  | { markstage: 'page:waiting' }
   | { markstage: 'page:key'; key: PageKey; shift?: boolean }
   | { markstage: 'page:rects'; rects: SectionRect[]; height: number }
   | { markstage: 'page:stale' };

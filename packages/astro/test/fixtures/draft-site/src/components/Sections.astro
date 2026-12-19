@@ -1,0 +1,37 @@
+---
+import { bindSection, sectionBinder } from '@markstage/astro/bind';
+import Counter from './Counter.astro';
+
+const { sections } = Astro.props;
+---
+{sections.map((s, i) => {
+  const b = sectionBinder(i);
+  const v = s.value;
+  const Icon = v.icon;
+  // a page that fails to draw, for the tests
+  if (v.heading === 'BREAK THE PAGE') throw new Error('This section cannot be drawn.');
+  return (
+    <section class:list={['band', `band--${s.discriminant}`]} data-tone={v.tone} data-align={v.align} {...bindSection(i)}>
+      <h2 class="heading" {...b('heading')}>{v.heading}</h2>
+      {v.lead && <p class="lead" {...b('lead')}>{v.lead}</p>}
+      {v.note && <div class="note" {...b('note', 'markdown')} set:html={v.note.split('\n\n').map((p) => `<p>${p}</p>`).join('')} />}
+      {v.picture && <img class="picture" src={v.picture} alt="" width="40" height="40" {...b('picture', 'image')} />}
+      {v.photo && <img class="photo" src={v.photo.src} alt="" width={v.photo.width} height={v.photo.height} {...b('photo', 'image')} />}
+      {Icon && <Icon class="icon" />}
+      {s.discriminant === 'cards' && (
+        <ul class:list={['cards', `cards--${v.variant}`]} {...b('items', 'list')}>
+          {v.items.map((it, n) => <li class="card" {...b(`items.${n}.title`)}>{it.title}</li>)}
+        </ul>
+      )}
+      {s.discriminant === 'counter' && <Counter start={v.start} />}
+    </section>
+  );
+})}
+<style>
+  .band { padding: 120px 40px; min-height: 260px; }
+  .band[data-tone='dark'] { background: rgb(20, 20, 30); color: rgb(250, 250, 250); }
+  .band[data-align='center'] { text-align: center; }
+  .band--cards { min-height: 0; }
+  .cards--grid { display: grid; grid-template-columns: 1fr 1fr; }
+  .cards--list { display: block; }
+</style>

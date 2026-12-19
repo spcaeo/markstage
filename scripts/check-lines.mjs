@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MAX = 1000;
-const SKIP = new Set(['node_modules', 'dist', '.astro', '.git', '.public-export']);
+const SKIP = new Set(['node_modules', 'dist', '.astro', '.astro-cache', '.git', '.public-export']);
 const EXT = /\.(mjs|js|ts|astro|css|json|md)$/;
 
 function* files(dir) {

@@ -1,0 +1,11 @@
+---
+// a page whose route does not ask for unsaved changes
+import { getEntry } from 'astro:content';
+import Layout from '../components/Layout.astro';
+import Sections from '../components/Sections.astro';
+
+const page = await getEntry('pages', 'plain');
+---
+<Layout title={page.data.title}>
+  <Sections sections={page.data.sections} />
+</Layout>
